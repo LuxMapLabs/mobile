@@ -319,7 +319,7 @@ fun WorkOrderDetailScreen(
                 is WorkOrderDetailUiState.Empty ->
                     LuxEmptyState(
                         title = "Không tìm thấy lệnh này",
-                        message = "Lệnh có thể đã bị huỷ hoặc không còn thuộc địa bàn của bạn.",
+                        message = "Lệnh có thể đã bị hủy hoặc không còn thuộc địa bàn của bạn.",
                         actionLabel = "Quay lại",
                         onAction = onBack,
                         modifier = Modifier.align(Alignment.Center),

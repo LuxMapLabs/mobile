@@ -146,7 +146,7 @@ fun severityFromWire(value: String): WorkOrderPriority =
 // System v2.0 mục 6.3 chỉ nói "work-order status" là 1 variant của Status Badge, không cho bảng
 // màu cụ thể - các cặp bg/text dưới đây dùng lại đúng những giá trị đã có ở badge sync (mục trên),
 // không tự bịa màu mới, chỉ ánh xạ theo ngữ nghĩa (mở/mới = xám, đang xử lý = cam, hoàn tất/đã
-// duyệt = xanh lá, huỷ = đỏ).
+// duyệt = xanh lá, hủy = đỏ).
 enum class WorkOrderStatus { OPEN, ASSIGNED, IN_PROGRESS, DONE, VERIFIED, CANCELLED }
 
 fun WorkOrderStatus.label(): String =
@@ -156,7 +156,7 @@ fun WorkOrderStatus.label(): String =
         WorkOrderStatus.IN_PROGRESS -> "Đang thực hiện"
         WorkOrderStatus.DONE -> "Đã nộp"
         WorkOrderStatus.VERIFIED -> "Đã nghiệm thu"
-        WorkOrderStatus.CANCELLED -> "Đã huỷ"
+        WorkOrderStatus.CANCELLED -> "Đã hủy"
     }
 
 fun WorkOrderStatus.icon(): ImageVector =

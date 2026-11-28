@@ -43,7 +43,7 @@ class LuxOverlaysTest {
         }
         composeRule.onNodeWithText("Đăng xuất khỏi thiết bị này?").assert(isHeading)
         composeRule.onNodeWithText("Còn 3 mục chưa đồng bộ sẽ bị xoá.").assertExists()
-        composeRule.onNodeWithText("Huỷ").assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithText("Hủy").assertHeightIsAtLeast(48.dp).performClick()
         composeRule.onNodeWithText("Đăng xuất").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, dismissed)
         assertEquals(1, confirmed)

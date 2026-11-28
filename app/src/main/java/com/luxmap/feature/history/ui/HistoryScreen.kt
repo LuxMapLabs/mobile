@@ -90,7 +90,7 @@ fun HistoryScreen(
         topBar = {
             LuxTabHero(
                 title = "Lịch sử",
-                subtitle = "Các lệnh đã hoàn tất hoặc đã huỷ",
+                subtitle = "Các lệnh đã hoàn tất hoặc đã hủy",
                 unreadNotificationCount = unreadNotificationCount,
                 onNotificationsClick = onOpenNotifications,
             )
@@ -181,7 +181,7 @@ private fun HistoryLoading() {
 private fun HistoryEmpty(onRetry: () -> Unit) {
     LuxEmptyState(
         title = "Chưa có lịch sử",
-        message = "Các lệnh bạn đã hoàn tất hoặc đã huỷ sẽ hiện ở đây.",
+        message = "Các lệnh bạn đã hoàn tất hoặc đã hủy sẽ hiện ở đây.",
         icon = Icons.Rounded.History,
         actionLabel = "Làm mới",
         onAction = onRetry,

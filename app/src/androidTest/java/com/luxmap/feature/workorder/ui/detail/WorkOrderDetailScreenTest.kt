@@ -208,7 +208,7 @@ class WorkOrderDetailScreenTest {
     @Test
     fun a_cancelled_work_order_shows_its_status_but_no_current_stage() {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail(woStatus = "cancelled")))
-        composeRule.onNodeWithText("Đã huỷ").assertExists()
+        composeRule.onNodeWithText("Đã hủy").assertExists()
         composeRule.onNodeWithText("Giai đoạn hiện tại", substring = true).assertDoesNotExist()
     }
 

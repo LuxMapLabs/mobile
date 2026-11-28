@@ -47,7 +47,7 @@ fun LuxConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissLabel: String = "Huỷ",
+    dismissLabel: String = "Hủy",
     destructive: Boolean = false,
     confirmModifier: Modifier = Modifier,
     onDismissRequest: () -> Unit = onDismiss,
