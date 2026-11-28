@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.luxmap.core.theme.BadgeTextStyle
 import com.luxmap.core.theme.LuxTheme
 
 data class BottomNavItem(
@@ -36,7 +35,7 @@ fun BottomNavBar(
                 label = {
                     Text(
                         text = item.label,
-                        style = BadgeTextStyle,
+                        style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

@@ -34,12 +34,12 @@ class LuxButtonsTest {
                     PrimaryButton(text = "Chính", onClick = {})
                     LuxSecondaryButton(text = "Phụ", onClick = {})
                     LuxTextButton(text = "Chữ", onClick = {})
-                    LuxDestructiveButton(text = "Huỷ đặc", onClick = {})
-                    LuxDestructiveButton(text = "Huỷ viền", onClick = {}, filled = false)
+                    LuxDestructiveButton(text = "Hủy đặc", onClick = {})
+                    LuxDestructiveButton(text = "Hủy viền", onClick = {}, filled = false)
                 }
             }
         }
-        listOf("Chính", "Phụ", "Chữ", "Huỷ đặc", "Huỷ viền").forEach { label ->
+        listOf("Chính", "Phụ", "Chữ", "Hủy đặc", "Hủy viền").forEach { label ->
             composeRule
                 .onNodeWithText(label)
                 .assertHasClickAction()

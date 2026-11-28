@@ -371,7 +371,7 @@ private fun NotificationType.label(): String =
         NotificationType.WORK_ORDER_OVERDUE -> "Quá hạn"
         NotificationType.WORK_ORDER_RETURNED -> "Trả lại"
         NotificationType.WORK_ORDER_UNASSIGNED -> "Thu hồi"
-        NotificationType.WORK_ORDER_CANCELLED -> "Đã huỷ"
+        NotificationType.WORK_ORDER_CANCELLED -> "Đã hủy"
         NotificationType.WORK_ORDER_COMPLETED -> "Hoàn thành"
         NotificationType.WORK_ORDER_VERIFIED -> "Đã nghiệm thu"
         NotificationType.SURVEY_RETURNED,

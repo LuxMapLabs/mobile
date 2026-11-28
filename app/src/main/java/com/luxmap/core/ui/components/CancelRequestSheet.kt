@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
-import com.luxmap.core.theme.BodyStrongTextStyle
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Radius
 import com.luxmap.core.theme.Spacing
@@ -58,7 +57,7 @@ fun CancelRequestSheet(
         onDismiss = onDismiss,
         contentModifier = Modifier.clearFocusOnTapOutside(),
     ) {
-        Text(text = "Lý do", style = BodyStrongTextStyle, color = MaterialTheme.colorScheme.onSurface)
+        Text(text = "Lý do", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             CANCEL_REASON_OPTIONS.forEach { reason ->
                 CancelReasonRow(
@@ -127,7 +126,7 @@ private fun CancelReasonRow(
     ) {
         Text(
             text = label,
-            style = BodyStrongTextStyle,
+            style = MaterialTheme.typography.titleSmall,
             color = if (selected) outColors.text else MaterialTheme.colorScheme.onSurface,
         )
     }

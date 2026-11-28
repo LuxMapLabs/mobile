@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.luxmap.core.theme.LabelTextStyle
 import com.luxmap.core.theme.Spacing
 
 data class Requirement(val label: String, val met: Boolean)
@@ -39,7 +38,11 @@ fun RequirementList(
                         },
                     modifier = Modifier.size(18.dp),
                 )
-                Text(text = item.label, style = LabelTextStyle, modifier = Modifier.padding(start = Spacing.sm))
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(start = Spacing.sm),
+                )
             }
         }
     }

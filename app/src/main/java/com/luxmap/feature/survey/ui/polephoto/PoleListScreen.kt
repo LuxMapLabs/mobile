@@ -33,17 +33,14 @@ import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +67,7 @@ import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
+import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
@@ -285,7 +283,6 @@ fun PoleListScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReportMethodSheet(
     poleId: String,
@@ -296,19 +293,13 @@ private fun ReportMethodSheet(
     onChooseVideoGallery: () -> Unit,
     onChooseSkip: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.lg)) {
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
-            ) {
-                Text(text = "Báo lỗi cột", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = poleId,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    LuxBottomSheet(title = "Báo lỗi cột", onDismiss = onDismiss) {
+        Text(
+            text = poleId,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(modifier = Modifier.fillMaxWidth()) {
             ReportMethodOption(icon = Icons.Rounded.PhotoCamera, label = "Chụp ảnh", onClick = onChoosePhoto)
             ReportMethodOption(icon = Icons.Rounded.PhotoLibrary, label = "Chọn từ thư viện", onClick = onChooseGallery)
             ReportMethodOption(icon = Icons.Rounded.Videocam, label = "Quay video", onClick = onChooseVideo)
@@ -333,8 +324,7 @@ private fun ReportMethodOption(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = Spacing.lg),
+                .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {

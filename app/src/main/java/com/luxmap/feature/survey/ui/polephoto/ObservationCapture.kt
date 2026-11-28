@@ -21,14 +21,11 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -45,6 +42,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LightStatusBarIcons
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
+import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PoleIdentificationDetails
@@ -273,20 +271,14 @@ fun RoutePoleCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SkipReasonSheet(
     poleId: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.lg)) {
-            Text(
-                text = "Vì sao bỏ qua $poleId?",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.sm),
-            )
+    LuxBottomSheet(title = "Vì sao bỏ qua $poleId?", onDismiss = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             SKIP_REASONS.forEach { reason ->
                 Text(
                     text = reason,
@@ -296,7 +288,7 @@ fun SkipReasonSheet(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .clickable(role = Role.Button) { onPick(reason) }
-                            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                            .padding(vertical = Spacing.md),
                 )
             }
         }
