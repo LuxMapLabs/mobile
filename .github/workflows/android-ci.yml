@@ -37,6 +37,9 @@ jobs:
         timeout-minutes: 15
         run: ./gradlew testLocalDebugUnitTest --continue
 
+      - name: Compile instrumented tests
+        run: ./gradlew compileLocalDebugAndroidTestKotlin
+
       - name: Upload unit test report
         if: always()
         uses: actions/upload-artifact@v7
