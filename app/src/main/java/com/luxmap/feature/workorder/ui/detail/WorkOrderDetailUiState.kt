@@ -29,7 +29,6 @@ sealed interface WorkOrderDetailUiState {
         val justSubmitted: Boolean = false,
         val hasDraft: Boolean = false,
         val draftError: String? = null,
-        val orderPoles: OrderPolesUiState = OrderPolesUiState.Loading,
         val poleReferences: List<PoleReference> = emptyList(),
         val poleMeasurements: List<PoleMeasurement> = emptyList(),
         val poleAttachments: List<PoleGpsAttachment> = emptyList(),

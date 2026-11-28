@@ -207,7 +207,6 @@ fun WorkOrderDetailRoute(
         },
         onRetryAttachment = viewModel::retryAttachment,
         onRetry = viewModel::retry,
-        onRetryPoles = viewModel::retryPoles,
         onOpenSurvey = onStartSurvey,
         modifier = modifier,
     )
@@ -232,7 +231,6 @@ fun WorkOrderDetailScreen(
     onMeasurePole: (String) -> Unit = {},
     onRetryAttachment: (String) -> Unit = {},
     onRetry: () -> Unit = {},
-    onRetryPoles: () -> Unit = {},
     onOpenSurvey: (String) -> Unit = {},
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
@@ -305,7 +303,6 @@ fun WorkOrderDetailScreen(
                     WorkOrderDetailContent(
                         state = uiState,
                         onOpenSurvey = onOpenSurvey,
-                        onRetryPoles = onRetryPoles,
                         onNavigateFault = onNavigateFault,
                         onReportNoteChanged = onReportNoteChanged,
                         onMaterialsUsedChanged = onMaterialsUsedChanged,
@@ -535,7 +532,6 @@ private fun SubmitConfirmationSheet(
 private fun WorkOrderDetailContent(
     state: WorkOrderDetailUiState.Success,
     onOpenSurvey: (String) -> Unit,
-    onRetryPoles: () -> Unit,
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onReportNoteChanged: (String) -> Unit,
     onMaterialsUsedChanged: (String) -> Unit,
