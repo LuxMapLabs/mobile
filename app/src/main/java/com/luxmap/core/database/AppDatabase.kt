@@ -29,6 +29,8 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsDao
 
 // Entities are added here task by task as each feature's Room schema lands —
 // keeping the list here is the single place that shows the whole local schema.
+const val DATABASE_VERSION = 35
+
 @Database(
     entities = [
         SyncQueueEntity::class,
@@ -46,7 +48,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsDao
         LocalSurveyPoleSkipEntity::class,
         LocalOfflineSnapshotEntity::class,
     ],
-    version = 35,
+    version = DATABASE_VERSION,
     exportSchema = false,
 )
 @TypeConverters(InstantConverters::class)

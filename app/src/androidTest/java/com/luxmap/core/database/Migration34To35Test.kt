@@ -41,7 +41,7 @@ class Migration34To35Test {
             }
             val after =
                 Room.databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(MIGRATION_34_35)
+                    .addMigrations(*chainToLatest(MIGRATION_34_35))
                     .build()
             val row = after.historyCacheDao().all("U-1").single()
             assertEquals("WO-1", row.workOrderId)
