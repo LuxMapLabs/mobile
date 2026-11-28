@@ -48,8 +48,9 @@ class PolePhotoLargeFontTest {
                         poles =
                             listOf(
                                 PoleListRowState("POLE-XA-PHUOC-HIEP-0047", 1, "normal", "S-1", SyncStatus.DONE)
-                                    .copy(aiVerdict = PoleAiVerdict.INCONCLUSIVE),
-                                PoleListRowState("POLE-XA-PHUOC-HIEP-0048", 2, "normal", null, SyncStatus.FAILED),
+                                    .copy(aiVerdict = PoleAiVerdict.INCONCLUSIVE, observation = Observation.ON),
+                                PoleListRowState("POLE-XA-PHUOC-HIEP-0048", 2, "normal", null, SyncStatus.FAILED)
+                                    .copy(observation = Observation.OFF),
                             ),
                     ),
                 onCapturePole = { _, _ -> },

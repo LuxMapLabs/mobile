@@ -110,8 +110,12 @@ class WorkOrderIotDeviceTest {
         screenshot.outputStream().use {
             composeRule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
         }
-        composeRule.onNodeWithContentDescription("Điều hướng").performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals(10.97 to 106.49, navigated) }
+        if (inspection) {
+            composeRule.onNodeWithContentDescription("Điều hướng").assertDoesNotExist()
+        } else {
+            composeRule.onNodeWithContentDescription("Điều hướng").performScrollTo().performClick()
+            composeRule.runOnIdle { assertEquals(10.97 to 106.49, navigated) }
+        }
         if (inspection) {
             composeRule.onNodeWithText("Có sự cố").performScrollTo().performClick()
             composeRule.runOnIdle { assertEquals(fault.faultId to "fault_present", outcome) }

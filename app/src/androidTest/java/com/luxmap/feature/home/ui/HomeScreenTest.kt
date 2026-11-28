@@ -93,14 +93,15 @@ class HomeScreenTest {
     }
 
     @Test
-    fun an_expired_schedule_shows_late_instead_of_due_today() {
+    fun an_expired_schedule_shows_late_and_keeps_the_due_date() {
         val scheduled = LocalDate.now().minusDays(3).toString()
         setContent(uiState = successWith(item("WO-LOCK", scheduled = scheduled, due = LocalDate.now().toString())))
         composeTestRule.onNodeWithText(
             "Quá lịch ${DateFormatUtils.formatPlainDate(scheduled)}",
             useUnmergedTree = true,
         ).assertExists()
-        composeTestRule.onNodeWithText("Hạn hôm nay", useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Hạn hôm nay", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("Đã khoá", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

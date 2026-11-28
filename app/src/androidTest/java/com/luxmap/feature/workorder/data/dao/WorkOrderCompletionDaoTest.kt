@@ -15,6 +15,7 @@ import com.luxmap.feature.workorder.data.sync.CompleteWorkOrderSyncHandler
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EVIDENCE_REPLACEMENT_REQUIRED
 import com.luxmap.feature.workorder.data.sync.UploadWorkOrderEvidenceSyncHandler
+import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -195,7 +196,11 @@ class WorkOrderCompletionDaoTest {
                         database.syncQueueDao(),
                         setOf(
                             UploadWorkOrderEvidenceSyncHandler(api, dao),
-                            CompleteWorkOrderSyncHandler(api, dao, mockk(relaxed = true)),
+                            CompleteWorkOrderSyncHandler(
+                                api,
+                                dao,
+                                mockk<PoleGpsRepository> { coEvery { legacyCompletionPayload(any()) } returns null },
+                            ),
                         ),
                     )
 
