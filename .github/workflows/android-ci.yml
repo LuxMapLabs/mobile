@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   checks:
-    name: Lint, Unit Tests & Test Compile
+    name: Lint & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
