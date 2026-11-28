@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.luxmap.core.theme.LabelTextStyle
 import com.luxmap.core.theme.Radius
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.Success600
@@ -90,7 +89,7 @@ private fun FilledTile(
         ) {
             Text(
                 text = "Chụp ảnh",
-                style = LabelTextStyle,
+                style = MaterialTheme.typography.labelSmall,
                 color = Color.White,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
@@ -140,7 +139,7 @@ private fun AddTile(
         )
         Text(
             text = "Chụp ảnh",
-            style = LabelTextStyle,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
         )
     }

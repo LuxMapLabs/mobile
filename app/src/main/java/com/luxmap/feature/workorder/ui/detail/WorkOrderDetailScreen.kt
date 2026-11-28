@@ -74,9 +74,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.common.openInMaps
 import com.luxmap.core.theme.AssetCondition
-import com.luxmap.core.theme.BodyStrongTextStyle
 import com.luxmap.core.theme.Dimens
-import com.luxmap.core.theme.LabelTextStyle
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Radius
 import com.luxmap.core.theme.Spacing
@@ -961,12 +959,12 @@ private fun PreStartRequirementsPreview(kind: WorkOrderTaskKind) {
         Column(modifier = Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = "Cần chuẩn bị để nghiệm thu",
-                style = BodyStrongTextStyle,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = "Theo cấu hình của Quản lý. Nhập sau khi bắt đầu.",
-                style = LabelTextStyle,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -983,8 +981,16 @@ private fun PreStartRequirementsPreview(kind: WorkOrderTaskKind) {
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = item.title, style = BodyStrongTextStyle, color = MaterialTheme.colorScheme.onSurface)
-                    Text(text = item.hint, style = LabelTextStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = item.hint,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 StatusBadge(
                     text = if (item.required) "Bắt buộc" else "Không bắt buộc",
