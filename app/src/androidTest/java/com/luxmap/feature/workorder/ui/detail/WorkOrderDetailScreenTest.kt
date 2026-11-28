@@ -110,7 +110,6 @@ class WorkOrderDetailScreenTest {
         onFaultOutcomeSelected: (String, String) -> Unit = { _, _ -> },
         onSubmit: () -> Unit = {},
         submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
-        onRetryPoles: () -> Unit = {},
         onOpenMap: (String, Double?, Double?, Boolean) -> Unit = { _, _, _, _ -> },
         onCaptureEvidence: () -> Unit = {},
         onRemoveEvidence: (String) -> Unit = {},
@@ -136,7 +135,6 @@ class WorkOrderDetailScreenTest {
                     onFaultOutcomeSelected = onFaultOutcomeSelected,
                     onSubmit = onSubmit,
                     submitEvents = submitEvents,
-                    onRetryPoles = onRetryPoles,
                     onOpenMap = onOpenMap,
                     onCaptureEvidence = onCaptureEvidence,
                     onRemoveEvidence = onRemoveEvidence,
@@ -147,48 +145,6 @@ class WorkOrderDetailScreenTest {
                 )
             }
         }
-    }
-
-    @Test
-    fun inspection_without_faults_shows_target_pole_and_map_action_before_start() {
-        var opened: String? = null
-        val pole = PoleListItem("POLE-0214", 3, 10.0, 106.0, "normal", note = "Cạnh cầu")
-        setContent(
-            uiState =
-                WorkOrderDetailUiState.Success(
-                    detail =
-                        inspectionDetail(
-                            emptyList(),
-                        ).copy(woStatus = "assigned", allowedActions = listOf("start")),
-                    orderPoles = OrderPolesUiState.Success(listOf(pole), true),
-                ),
-            onOpenMap = { id, _, _, _ -> opened = id },
-        )
-        composeRule.onNodeWithText("Cột trong phạm vi lệnh (1)").assertExists()
-        composeRule.onNodeWithText("POLE-0214").assertExists()
-        composeRule.onNodeWithText("Toạ độ: 10.000000, 106.000000").assertExists()
-        composeRule.onNodeWithText("Danh sách đã lưu, chưa cập nhật").assertExists()
-        composeRule.onNodeWithContentDescription("Thông tin cột POLE-0214").performScrollTo().performClick()
-        composeRule.onNodeWithText("Đường đi").assertExists()
-        composeRule.onNodeWithText("Xem trên bản đồ").performClick()
-        assertEquals("POLE-0214", opened)
-    }
-
-    @Test
-    fun pole_failure_can_retry_without_replacing_the_detail() {
-        var retries = 0
-        setContent(
-            uiState =
-                WorkOrderDetailUiState.Success(
-                    detail = repairDetail(),
-                    orderPoles = OrderPolesUiState.Error("Mất kết nối"),
-                ),
-            onRetryPoles = { retries++ },
-        )
-        composeRule.onNodeWithText("Sửa đèn tuyến A").assertExists()
-        composeRule.onNodeWithText("Mất kết nối").assertExists()
-        composeRule.onNodeWithText("Thử lại").performScrollTo().performClick()
-        assertEquals(1, retries)
     }
 
     @Test
@@ -290,7 +246,7 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun a_passed_schedule_is_flagged_on_the_schedule_row_even_when_the_due_date_is_later() {
+    fun a_passed_schedule_is_flagged_but_stays_workable_even_when_the_due_date_is_later() {
         val yesterday = LocalDate.now().minusDays(1).toString()
         val later = LocalDate.now().plusDays(4).toString()
         val detail =
@@ -298,7 +254,8 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("Đã quá lịch").assertExists()
         composeRule.onNodeWithText("Đã qua lịch").assertExists()
-        composeRule.onNodeWithText("Quá hạn", substring = true).assertExists()
+        composeRule.onNodeWithText("vẫn làm và nộp báo cáo được", substring = true).assertExists()
+        composeRule.onNodeWithText("Quá hạn nộp báo cáo").assertDoesNotExist()
     }
 
     @Test
@@ -427,14 +384,10 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun tapping_dieu_huong_invokes_onNavigateFault_with_the_fault_coordinates() {
-        var navigated: Pair<Double, Double>? = null
-        setContent(
-            uiState = WorkOrderDetailUiState.Success(detail = repairDetail()),
-            onNavigateFault = { lat, lng -> navigated = lat to lng },
-        )
-        composeRule.onNodeWithContentDescription("Điều hướng").performClick()
-        assertEquals(10.97 to 106.49, navigated)
+    fun repair_faults_do_not_show_location_or_navigation() {
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail()))
+        composeRule.onNodeWithContentDescription("Điều hướng").assertDoesNotExist()
+        composeRule.onNodeWithText("Toạ độ", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -445,10 +398,11 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun a_fault_without_coordinates_says_so_and_has_no_severity_badge() {
+    fun a_fault_without_coordinates_shows_no_location_note_and_no_severity_badge() {
         val noLocation = repairDetail().faults.single().copy(lat = 0.0, lng = 0.0)
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail().copy(faults = listOf(noLocation))))
-        composeRule.onNodeWithText("Chưa có toạ độ").assertExists()
+        composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
+        composeRule.onNodeWithText("Chưa có toạ độ").assertDoesNotExist()
         composeRule.onNodeWithText("Cao").assertDoesNotExist()
     }
 
@@ -647,7 +601,7 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun an_inspection_past_its_schedule_keeps_outcome_choices_visible_but_locked() {
+    fun an_inspection_past_its_schedule_keeps_outcome_choices_enabled() {
         val yesterday = LocalDate.now().minusDays(1).toString()
         val detail = inspectionDetail(listOf(fault("FAULT-1", "POLE-0047"))).copy(scheduledDate = yesterday)
         setContent(
@@ -657,13 +611,13 @@ class WorkOrderDetailScreenTest {
                     faultOutcomes = mapOf("FAULT-1" to "fault_present"),
                 ),
         )
-        composeRule.onNodeWithText("Có sự cố").assertIsNotEnabled()
+        composeRule.onNodeWithText("Có sự cố").assertIsEnabled()
     }
 
     @Test
     fun gps_pole_shows_identification_and_keeps_old_coordinates() {
         val item =
-            com.luxmap.feature.survey.data.PoleListItem(
+            PoleListItem(
                 "P-1", 2, 10.0, 106.0, "normal", segmentId = "S1", note = "Cạnh cầu",
                 fixtureType = "led_road_lamp", lampWatt = 100, lampCount = 2, fixtureCount = 1, nearSensitivePoi = true,
             )

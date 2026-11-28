@@ -55,8 +55,6 @@ class WorkOrderDetailViewModel
         private val _uiState = MutableStateFlow<WorkOrderDetailUiState>(WorkOrderDetailUiState.Loading)
         val uiState: StateFlow<WorkOrderDetailUiState> = _uiState.asStateFlow()
 
-        private val orderPolesState = MutableStateFlow<OrderPolesUiState>(OrderPolesUiState.Loading)
-
         private val detailState = MutableStateFlow<WorkOrderDetail?>(null)
         private val poleReferencesState =
             MutableStateFlow<List<com.luxmap.feature.workorder.polegps.data.PoleReference>>(emptyList())
@@ -67,7 +65,6 @@ class WorkOrderDetailViewModel
         private val submitEventChannel = Channel<ReportSubmitEvent>(Channel.BUFFERED)
         val submitEvents = submitEventChannel.receiveAsFlow()
 
-        private var polesJob: Job? = null
         private var loadJob: Job? = null
         private val draftMutex = Mutex()
         private var draftJob: Job? = null
@@ -136,9 +133,6 @@ class WorkOrderDetailViewModel
                         // Saves the route's poles on the device while there is signal, so the
                         // survey can still be walked if it drops later.
                         if (detail.taskKind == "survey") launch { poleListRepository.poles(workOrderId) }
-                        if (detail.taskKind in setOf("inspection", "repair")) {
-                            retryPoles()
-                        }
                     }
                 }
                 combine(
@@ -162,8 +156,7 @@ class WorkOrderDetailViewModel
                             PoleGpsData(measurements, attachments, references),
                         )
                     }
-                    .combine(orderPolesState) { data, poles -> data to poles }
-                    .collect { (data, poles) ->
+                    .collect { data ->
                         val (latestDetail, evidence, completion, isOnline, poleGpsData) = data
                         if (latestDetail != null) {
                             val current = _uiState.value as? WorkOrderDetailUiState.Success
@@ -176,7 +169,6 @@ class WorkOrderDetailViewModel
                                     poleMeasurements = poleGpsData.measurements,
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
-                                    orderPoles = poles,
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
@@ -185,7 +177,6 @@ class WorkOrderDetailViewModel
                                     poleMeasurements = poleGpsData.measurements,
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
-                                    orderPoles = poles,
                                 )
                             val restoredDraft =
                                 completion?.takeIf {
@@ -213,33 +204,6 @@ class WorkOrderDetailViewModel
                         }
                     }
             }
-
-        fun retryPoles() {
-            if (detailState.value?.taskKind !in setOf("inspection", "repair") || polesJob?.isActive == true) return
-            orderPolesState.value = OrderPolesUiState.Loading
-            polesJob =
-                viewModelScope.launch {
-                    val result =
-                        try {
-                            poleListRepository.poles(workOrderId)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Result.failure(e)
-                        }
-                    orderPolesState.value =
-                        result.fold(
-                            onSuccess = {
-                                if (it.poles.isEmpty()) {
-                                    OrderPolesUiState.Empty
-                                } else {
-                                    OrderPolesUiState.Success(it.poles, it.isStale)
-                                }
-                            },
-                            onFailure = { OrderPolesUiState.Error(it.message ?: "Không tải được danh sách cột") },
-                        )
-                }
-        }
 
         fun retryAttachment(attachmentId: String) {
             viewModelScope.launch { poleGpsRepository.retryAttachment(workOrderId, attachmentId) }
