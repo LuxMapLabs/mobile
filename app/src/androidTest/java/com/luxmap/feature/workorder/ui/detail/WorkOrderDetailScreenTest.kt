@@ -290,7 +290,7 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun a_passed_schedule_is_flagged_on_the_schedule_row_even_when_the_due_date_is_later() {
+    fun a_passed_schedule_is_flagged_but_stays_workable_even_when_the_due_date_is_later() {
         val yesterday = LocalDate.now().minusDays(1).toString()
         val later = LocalDate.now().plusDays(4).toString()
         val detail =
@@ -298,7 +298,8 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("Đã quá lịch").assertExists()
         composeRule.onNodeWithText("Đã qua lịch").assertExists()
-        composeRule.onNodeWithText("Quá hạn", substring = true).assertExists()
+        composeRule.onNodeWithText("vẫn làm và nộp báo cáo được", substring = true).assertExists()
+        composeRule.onNodeWithText("Quá hạn nộp báo cáo").assertDoesNotExist()
     }
 
     @Test
@@ -427,14 +428,10 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun tapping_dieu_huong_invokes_onNavigateFault_with_the_fault_coordinates() {
-        var navigated: Pair<Double, Double>? = null
-        setContent(
-            uiState = WorkOrderDetailUiState.Success(detail = repairDetail()),
-            onNavigateFault = { lat, lng -> navigated = lat to lng },
-        )
-        composeRule.onNodeWithContentDescription("Điều hướng").performClick()
-        assertEquals(10.97 to 106.49, navigated)
+    fun repair_faults_do_not_show_location_or_navigation() {
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail()))
+        composeRule.onNodeWithContentDescription("Điều hướng").assertDoesNotExist()
+        composeRule.onNodeWithText("Toạ độ", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -445,10 +442,11 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun a_fault_without_coordinates_says_so_and_has_no_severity_badge() {
+    fun a_fault_without_coordinates_shows_no_location_note_and_no_severity_badge() {
         val noLocation = repairDetail().faults.single().copy(lat = 0.0, lng = 0.0)
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail().copy(faults = listOf(noLocation))))
-        composeRule.onNodeWithText("Chưa có toạ độ").assertExists()
+        composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
+        composeRule.onNodeWithText("Chưa có toạ độ").assertDoesNotExist()
         composeRule.onNodeWithText("Cao").assertDoesNotExist()
     }
 
@@ -647,7 +645,7 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun an_inspection_past_its_schedule_keeps_outcome_choices_visible_but_locked() {
+    fun an_inspection_past_its_schedule_keeps_outcome_choices_enabled() {
         val yesterday = LocalDate.now().minusDays(1).toString()
         val detail = inspectionDetail(listOf(fault("FAULT-1", "POLE-0047"))).copy(scheduledDate = yesterday)
         setContent(
@@ -657,7 +655,7 @@ class WorkOrderDetailScreenTest {
                     faultOutcomes = mapOf("FAULT-1" to "fault_present"),
                 ),
         )
-        composeRule.onNodeWithText("Có sự cố").assertIsNotEnabled()
+        composeRule.onNodeWithText("Có sự cố").assertIsEnabled()
     }
 
     @Test
