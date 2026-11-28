@@ -42,7 +42,7 @@ class Migration27To28Test {
             }
             val after =
                 Room.databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(MIGRATION_27_28)
+                    .addMigrations(*chainToLatest(MIGRATION_27_28))
                     .build()
             val dao = after.luxReadingDao()
             val old = dao.observeByWorkOrder("W").first().single()

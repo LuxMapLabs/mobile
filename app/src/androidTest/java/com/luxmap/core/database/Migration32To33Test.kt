@@ -48,7 +48,7 @@ class Migration32To33Test {
             }
             val after =
                 Room.databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(MIGRATION_32_33)
+                    .addMigrations(*chainToLatest(MIGRATION_32_33))
                     .build()
             val dao = after.polePhotoDao()
             assertNull(dao.byId("PH1")!!.engineerObservation)
