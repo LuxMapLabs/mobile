@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -111,7 +111,7 @@ private fun PhotoTile(
 ) {
     val state = photo.uploadStatus.toTileState()
     val badge = state.colors()
-    Column(modifier = Modifier.width(TileSize), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier = Modifier.widthIn(min = TileSize), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Box(modifier = Modifier.size(TileSize)) {
             AsyncImage(
                 model = File(photo.filePath),

@@ -108,7 +108,7 @@ fun LuxTabHero(
         applyStatusBarInset = true,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f).padding(top = Spacing.sm, end = Spacing.xl)) {
+            Column(modifier = Modifier.weight(1f).padding(top = Spacing.sm, end = Spacing.xxxl)) {
                 Text(
                     text = "LUXMAP VẬN HÀNH",
                     style = MaterialTheme.typography.labelMedium,
