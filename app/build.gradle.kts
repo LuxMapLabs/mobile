@@ -24,12 +24,12 @@ val releaseKeystorePath = releaseSecret("RELEASE_KEYSTORE_PATH")
 
 android {
     namespace = "com.luxmap"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.luxmap"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "1.0"
 
