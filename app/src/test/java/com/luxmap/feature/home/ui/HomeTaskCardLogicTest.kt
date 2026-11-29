@@ -30,12 +30,29 @@ private fun item(
 
 class HomeTaskCardLogicTest {
     @Test
-    fun `expired schedule takes precedence over due today`() {
+    fun `a late schedule keeps the status badge and flags the schedule line`() {
         val scheduled = "2026-11-13"
+        val late = item(due = TODAY.toString(), scheduled = scheduled, status = "in_progress")
         assertTrue(workOrderScheduleWindow(scheduled, TODAY).isPastSchedule)
+        assertEquals(HomeTaskBadge.Status("in_progress"), homeTaskBadge(late, null, TODAY))
+        val line = homeDateLine(late, TODAY)
+        assertTrue(line.isScheduleLate)
+        assertEquals("Làm: 13/11/2026, trễ lịch", line.scheduled)
+        assertTrue(line.isDueToday)
+    }
+
+    @Test
+    fun `a finished order is never flagged late`() {
+        val line = homeDateLine(item(scheduled = "2026-11-13", status = "done"), TODAY)
+        assertFalse(line.isScheduleLate)
+        assertEquals("Làm: 13/11/2026", line.scheduled)
+    }
+
+    @Test
+    fun `a late order past its due date shows overdue`() {
         assertEquals(
-            HomeTaskBadge.Late("Quá lịch 13/11/2026"),
-            homeTaskBadge(item(due = TODAY.toString(), scheduled = scheduled), null, TODAY),
+            HomeTaskBadge.Overdue,
+            homeTaskBadge(item(due = "2026-11-15", scheduled = "2026-11-13"), null, TODAY),
         )
     }
 

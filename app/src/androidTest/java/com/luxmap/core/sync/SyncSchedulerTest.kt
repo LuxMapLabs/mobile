@@ -3,6 +3,7 @@ package com.luxmap.core.sync
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -75,7 +76,9 @@ class SyncSchedulerTest {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WorkManagerSyncTrigger.SYNC_WORK_NAME,
                 ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<SyncWorker>().build(),
+                OneTimeWorkRequestBuilder<SyncWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .build(),
             )
 
             scheduler.reschedulePeriodicSync()

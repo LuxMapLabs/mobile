@@ -55,9 +55,6 @@ sealed interface HomeTaskBadge {
 
     data class Locked(val text: String) : HomeTaskBadge
 
-    // Past its scheduled date but still workable: a warning, not a lock.
-    data class Late(val text: String) : HomeTaskBadge
-
     data object Overdue : HomeTaskBadge
 
     data class Status(val woStatus: String) : HomeTaskBadge
@@ -69,25 +66,21 @@ fun homeTaskBadge(
     today: LocalDate,
 ): HomeTaskBadge {
     val lock = homeScheduleLock(item, today)
-    val late = homeScheduleLate(item, today)
     return when {
         syncState != null -> HomeTaskBadge.Sync(syncState)
         lock != null -> HomeTaskBadge.Locked(lock)
-        late != null -> HomeTaskBadge.Late(late)
         dueDateLabel(item.dueDate, today).isOverdue -> HomeTaskBadge.Overdue
         else -> HomeTaskBadge.Status(item.woStatus)
     }
 }
 
-internal fun homeScheduleLate(
+internal fun isScheduleLate(
     item: WorkOrderSummaryItem,
     today: LocalDate,
-): String? {
-    if (item.woStatus !in setOf("assigned", "in_progress")) return null
-    val scheduled = item.scheduledDate ?: return null
-    if (!workOrderScheduleWindow(scheduled, today).isPastSchedule) return null
-    return "Quá lịch ${DateFormatUtils.formatPlainDate(scheduled)}"
-}
+): Boolean =
+    item.woStatus in setOf("assigned", "in_progress") &&
+        item.scheduledDate != null &&
+        workOrderScheduleWindow(item.scheduledDate, today).isPastSchedule
 
 internal fun homeScheduleLock(
     item: WorkOrderSummaryItem,
@@ -109,6 +102,7 @@ data class HomeDateLine(
     val due: String?,
     val isOverdue: Boolean,
     val isDueToday: Boolean,
+    val isScheduleLate: Boolean = false,
 )
 
 private fun String?.isValidDate(): Boolean =
@@ -124,11 +118,16 @@ fun homeDateLine(
     item: WorkOrderSummaryItem,
     today: LocalDate,
 ): HomeDateLine {
+    val late = item.scheduledDate.isValidDate() && isScheduleLate(item, today)
     val scheduled =
-        item.scheduledDate.takeIf { it.isValidDate() }?.let { "Làm: ${DateFormatUtils.formatPlainDate(it)}" }
-    if (!item.dueDate.isValidDate()) return HomeDateLine(scheduled, null, isOverdue = false, isDueToday = false)
+        item.scheduledDate.takeIf { it.isValidDate() }?.let {
+            "Làm: ${DateFormatUtils.formatPlainDate(it)}" + if (late) ", trễ lịch" else ""
+        }
+    if (!item.dueDate.isValidDate()) {
+        return HomeDateLine(scheduled, null, isOverdue = false, isDueToday = false, isScheduleLate = late)
+    }
     val due = dueDateLabel(item.dueDate, today)
-    return HomeDateLine(scheduled, due.text, isOverdue = due.isOverdue, isDueToday = due.isToday)
+    return HomeDateLine(scheduled, due.text, isOverdue = due.isOverdue, isDueToday = due.isToday, isScheduleLate = late)
 }
 
 private val SYNC_STATUS =
@@ -146,12 +145,6 @@ private fun HomeTaskBadgeView(badge: HomeTaskBadge) {
             val text = if (badge.state == CompletionSyncState.PENDING) "Đã nộp, chờ đồng bộ" else status.label()
             StatusBadge(text = text, colors = status.badgeColors(), icon = status.icon())
         }
-        is HomeTaskBadge.Late ->
-            StatusBadge(
-                text = badge.text,
-                colors = BadgeColors(MaterialTheme.colorScheme.surfaceContainerHigh, LuxTheme.colors.dueToday),
-                icon = Icons.Rounded.EventBusy,
-            )
         is HomeTaskBadge.Locked ->
             StatusBadge(
                 text = badge.text,
@@ -255,7 +248,13 @@ fun HomeTaskCard(
                 if (dates.scheduled == null && dates.due == null) {
                     DateText(Icons.Rounded.EventAvailable, "Chưa có lịch", neutral)
                 }
-                dates.scheduled?.let { DateText(Icons.Rounded.EventAvailable, it, neutral) }
+                dates.scheduled?.let {
+                    if (dates.isScheduleLate) {
+                        DateText(Icons.Rounded.EventBusy, it, LuxTheme.colors.dueToday)
+                    } else {
+                        DateText(Icons.Rounded.EventAvailable, it, neutral)
+                    }
+                }
                 dates.due?.takeUnless { badge is HomeTaskBadge.Locked }?.let {
                     DateText(
                         if (dates.isOverdue) Icons.Rounded.EventBusy else Icons.Rounded.Schedule,

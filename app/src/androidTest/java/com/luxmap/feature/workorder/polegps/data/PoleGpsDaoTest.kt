@@ -81,7 +81,7 @@ class PoleGpsDaoTest {
         }
 
     @Test
-    fun pole_list_cache_puts_unplaced_poles_last() =
+    fun pole_list_cache_keeps_the_api_order() =
         runTest {
             val cache = db.poleListCacheDao()
             cache.insertAll(
@@ -91,6 +91,6 @@ class PoleGpsDaoTest {
                     LocalPoleListItemEntity("WO-1", "P-1", 1, 1.0, 1.0, "normal"),
                 ),
             )
-            assertEquals(listOf("P-1", "P-2", "P-null"), cache.byWorkOrder("WO-1").map { it.poleId })
+            assertEquals(listOf("P-null", "P-2", "P-1"), cache.byWorkOrder("WO-1").map { it.poleId })
         }
 }
