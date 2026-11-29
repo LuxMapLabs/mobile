@@ -93,7 +93,7 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: >-
-          ./gradlew assembleServerRelease
+          ./gradlew assembleServerRelease bundleServerRelease
           -PversionCode=${{ steps.meta.outputs.version_code }}
           -PversionName=${{ steps.meta.outputs.version_name }}
 
@@ -144,6 +144,14 @@ jobs:
         with:
           name: luxmap-server-${{ steps.meta.outputs.version_name }}
           path: ${{ steps.out.outputs.apk }}
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload signed AAB for Google Play
+        uses: actions/upload-artifact@v7
+        with:
+          name: luxmap-server-aab-${{ steps.meta.outputs.version_name }}
+          path: app/build/outputs/bundle/serverRelease/app-server-release.aab
           retention-days: 14
           if-no-files-found: error
 
