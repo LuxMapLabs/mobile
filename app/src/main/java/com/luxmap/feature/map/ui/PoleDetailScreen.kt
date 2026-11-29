@@ -536,6 +536,7 @@ private fun sampleDetailDim() =
                 PoleDetailFrame("FRM-88213", "2026-08-19T12:00:00Z", "/api/v1/frames/FRM-88213/thumbnail"),
             ),
         note = null,
+        dimThresholdRatio = 0.8,
     )
 
 private fun sampleDetailNormal() =
@@ -574,6 +575,7 @@ private fun sampleDetailNormal() =
                 PoleDetailFrame("FRM-88301", "2026-08-19T12:00:00Z", "/api/v1/frames/FRM-88301/thumbnail"),
             ),
         note = null,
+        dimThresholdRatio = 0.8,
     )
 
 private fun sampleDetailOut() =
@@ -612,6 +614,7 @@ private fun sampleDetailOut() =
             ),
         recentFrames = emptyList(),
         note = null,
+        dimThresholdRatio = 0.8,
     )
 
 @Preview(showBackground = true)

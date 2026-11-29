@@ -19,6 +19,8 @@ data class PoleDetailDto(
     // null when the pole has no IoT node - always null in practice (IoT sits at the cabinet).
     @SerialName("iot_node") val iotNode: PoleDetailIotNodeDto? = null,
     @SerialName("luminance_history") val luminanceHistory: List<PoleDetailLuminancePointDto> = emptyList(),
+    // Null when the pole has no active luminance baseline.
+    @SerialName("luminance_baseline") val luminanceBaseline: PoleDetailLuminanceBaselineDto? = null,
     // Always empty in practice - runtime is measured per feeder, not per pole.
     @SerialName("runtime_history") val runtimeHistory: List<PoleDetailRuntimePointDto> = emptyList(),
     @SerialName("open_faults") val openFaults: List<PoleDetailFaultDto> = emptyList(),
@@ -63,6 +65,12 @@ data class PoleDetailLuminancePointDto(
     // Null when the pole had no usable baseline or was not observed at this point.
     @SerialName("baseline_ratio") val baselineRatio: Double? = null,
     @SerialName("classified_as") val classifiedAs: String,
+)
+
+@Serializable
+data class PoleDetailLuminanceBaselineDto(
+    // Ratio of the current luminance threshold to the baseline (0.8 = 80%).
+    @SerialName("dim_threshold_ratio") val dimThresholdRatio: Double? = null,
 )
 
 @Serializable

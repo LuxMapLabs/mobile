@@ -52,7 +52,11 @@ fun LuminanceTrendCard(
     ) {
         Text(text = "Xu hướng độ sáng", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(Spacing.sm))
-        LuminanceTrendChart(history = points, status = detail.fixtureStatus)
+        LuminanceTrendChart(
+            history = points,
+            status = detail.fixtureStatus,
+            dimThresholdRatio = detail.dimThresholdRatio,
+        )
         Spacer(Modifier.height(Spacing.sm))
         Text(
             text = trendCaption(points),
@@ -65,6 +69,7 @@ fun LuminanceTrendCard(
 private fun LuminanceTrendChart(
     history: List<PoleLuminancePoint>,
     status: AssetCondition,
+    dimThresholdRatio: Double?,
     modifier: Modifier = Modifier,
 ) {
     if (history.isEmpty()) {
@@ -82,18 +87,17 @@ private fun LuminanceTrendChart(
     // what's passed in, never assume exactly 7.
     val points = history
     val values = points.map { it.baselineRatio!! * 100.0 }
+    val thresholdPercent = dimThresholdRatio?.times(100.0)
     val latestPercent = values.last().toInt()
     val lineColor = status.trendColor()
     val gridLineColor = MaterialTheme.colorScheme.outlineVariant
     val thresholdLineColor = LuxTheme.colors.warning
 
-    // Baseline (100%) and threshold (80%) are always part of the scale, so max-min is at
-    // least 20 even when every data point is identical or there's only 1 point — no need to
-    // special-case "divide by zero" for the vertical scale. coerceAtLeast is just a defensive
-    // floor in case that invariant ever changes.
-    val maxVal = maxOf(values.max(), BASELINE_PERCENT)
-    val minVal = minOf(values.min(), THRESHOLD_PERCENT)
-    val range = (maxVal - minVal).coerceAtLeast(1.0)
+    // The scale always covers the 100% baseline, every plotted value, and the active dim
+    // threshold when one exists. Without a threshold, data that sits exactly at 100% makes
+    // min == max; LuminanceTrendScale.rangePercent floors the range at 1 so the y-axis math
+    // stays finite and never divides by zero.
+    val scale = luminanceTrendScale(values, thresholdPercent)
 
     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
 
@@ -104,7 +108,8 @@ private fun LuminanceTrendChart(
                 .height(CHART_HEIGHT)
                 .semantics { contentDescription = "Độ sáng gần nhất: $latestPercent%" },
     ) {
-        fun yFor(percent: Double): Float = (size.height * (1f - ((percent - minVal) / range))).toFloat()
+        fun yFor(percent: Double): Float =
+            (size.height * (1f - ((percent - scale.minPercent) / scale.rangePercent))).toFloat()
 
         drawLine(
             color = gridLineColor,
@@ -113,13 +118,15 @@ private fun LuminanceTrendChart(
             strokeWidth = GRID_LINE_WIDTH.toPx(),
             pathEffect = dashEffect,
         )
-        drawLine(
-            color = thresholdLineColor,
-            start = Offset(0f, yFor(THRESHOLD_PERCENT)),
-            end = Offset(size.width, yFor(THRESHOLD_PERCENT)),
-            strokeWidth = GRID_LINE_WIDTH.toPx(),
-            pathEffect = dashEffect,
-        )
+        if (thresholdPercent != null) {
+            drawLine(
+                color = thresholdLineColor,
+                start = Offset(0f, yFor(thresholdPercent)),
+                end = Offset(size.width, yFor(thresholdPercent)),
+                strokeWidth = GRID_LINE_WIDTH.toPx(),
+                pathEffect = dashEffect,
+            )
+        }
 
         if (points.size == 1) {
             // A single point has no line to draw (0 segments) — just show where it sits.
@@ -156,11 +163,30 @@ private fun trendCaption(history: List<PoleLuminancePoint>): String {
 
 private fun AssetCondition.trendColor(): Color = markerFill()
 
+internal data class LuminanceTrendScale(
+    val minPercent: Double,
+    val maxPercent: Double,
+) {
+    val rangePercent: Double get() = (maxPercent - minPercent).coerceAtLeast(1.0)
+}
+
+internal fun luminanceTrendScale(
+    values: List<Double>,
+    thresholdPercent: Double?,
+): LuminanceTrendScale {
+    var minVal = minOf(values.minOrNull() ?: BASELINE_PERCENT, BASELINE_PERCENT)
+    var maxVal = maxOf(values.maxOrNull() ?: BASELINE_PERCENT, BASELINE_PERCENT)
+    if (thresholdPercent != null) {
+        minVal = minOf(minVal, thresholdPercent)
+        maxVal = maxOf(maxVal, thresholdPercent)
+    }
+    return LuminanceTrendScale(minPercent = minVal, maxPercent = maxVal)
+}
+
 private val CHART_HEIGHT = 96.dp
 private val GRID_LINE_WIDTH = 1.dp
 private val TREND_LINE_WIDTH = 2.5.dp
 private val END_DOT_RADIUS = 4.5.dp
 private const val MAX_TREND_POINTS = 7
 private const val BASELINE_PERCENT = 100.0
-private const val THRESHOLD_PERCENT = 80.0
 private const val TREND_FLAT_THRESHOLD_PERCENT = 5

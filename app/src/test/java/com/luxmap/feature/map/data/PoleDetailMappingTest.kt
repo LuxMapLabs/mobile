@@ -6,7 +6,9 @@ import com.luxmap.feature.map.data.dto.PoleDetailDto
 import com.luxmap.feature.map.data.dto.PoleDetailFixtureDto
 import com.luxmap.feature.map.data.dto.PoleDetailIotNodeDto
 import com.luxmap.feature.map.data.dto.PoleDetailLocationDto
+import com.luxmap.feature.map.data.dto.PoleDetailLuminanceBaselineDto
 import com.luxmap.feature.map.data.dto.PoleDetailLuminancePointDto
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -26,6 +28,8 @@ private fun minimalDto() =
     )
 
 class PoleDetailMappingTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
     @Test
     fun `maps a pole with no location, no fixture and no iot node to all-null fields`() {
         val detail = minimalDto().toPoleDetail()
@@ -93,5 +97,64 @@ class PoleDetailMappingTest {
         val detail = dto.toPoleDetail()
 
         assertNull(detail.luminanceHistory.single().baselineRatio)
+    }
+
+    @Test
+    fun `maps the luminance_baseline dim_threshold_ratio`() {
+        val dto =
+            minimalDto().copy(
+                luminanceBaseline = PoleDetailLuminanceBaselineDto(dimThresholdRatio = 0.7),
+            )
+
+        assertEquals(0.7, dto.toPoleDetail().dimThresholdRatio!!, 0.0)
+    }
+
+    @Test
+    fun `maps a null or missing luminance_baseline to a null dim threshold`() {
+        assertNull(minimalDto().copy(luminanceBaseline = null).toPoleDetail().dimThresholdRatio)
+        assertNull(minimalDto().toPoleDetail().dimThresholdRatio)
+    }
+
+    @Test
+    fun `maps a luminance_baseline without dim_threshold_ratio to a null dim threshold`() {
+        val dto = minimalDto().copy(luminanceBaseline = PoleDetailLuminanceBaselineDto())
+
+        assertNull(dto.toPoleDetail().dimThresholdRatio)
+    }
+
+    @Test
+    fun `decodes dim_threshold_ratio from luminance_baseline`() {
+        val dto =
+            json.decodeFromString<PoleDetailDto>(
+                """
+                {"pole_id":"POLE-1","commune_id":"COM-001",
+                 "current_status":{"fixture_status":"unknown"},
+                 "luminance_baseline":{"dim_threshold_ratio":0.7}}
+                """.trimIndent(),
+            )
+
+        assertEquals(0.7, dto.toPoleDetail().dimThresholdRatio!!, 0.0)
+    }
+
+    @Test
+    fun `decodes null and missing luminance_baseline as null`() {
+        val withNull =
+            json.decodeFromString<PoleDetailDto>(
+                """
+                {"pole_id":"POLE-1","commune_id":"COM-001",
+                 "current_status":{"fixture_status":"unknown"},
+                 "luminance_baseline":null}
+                """.trimIndent(),
+            )
+        val missing =
+            json.decodeFromString<PoleDetailDto>(
+                """
+                {"pole_id":"POLE-1","commune_id":"COM-001",
+                 "current_status":{"fixture_status":"unknown"}}
+                """.trimIndent(),
+            )
+
+        assertNull(withNull.toPoleDetail().dimThresholdRatio)
+        assertNull(missing.toPoleDetail().dimThresholdRatio)
     }
 }

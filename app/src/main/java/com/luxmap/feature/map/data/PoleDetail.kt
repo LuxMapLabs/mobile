@@ -34,6 +34,7 @@ data class PoleDetail(
     val openFaults: List<PoleDetailFault>,
     val recentFrames: List<PoleDetailFrame>,
     val note: String?,
+    val dimThresholdRatio: Double? = null,
 )
 
 data class PoleLuminancePoint(
@@ -84,6 +85,7 @@ fun PoleDetailDto.toPoleDetail(): PoleDetail =
         openFaults = openFaults.map { it.toPoleDetailFault() },
         recentFrames = recentFrames.map { it.toPoleDetailFrame() },
         note = note,
+        dimThresholdRatio = luminanceBaseline?.dimThresholdRatio,
     )
 
 private fun PoleDetailLuminancePointDto.toPoleLuminancePoint() =
