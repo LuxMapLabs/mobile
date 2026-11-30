@@ -88,6 +88,7 @@ class WorkOrderPoleGpsDtoTest {
                     poleLocations = listOf(PoleLocationRequestDto("P-1", 10.5, 106.5, 4.5, "2026-11-13T02:00:00Z")),
                 ),
             )
+        assertTrue(!with.contains("observed_lamp_state"))
         assertTrue(with.contains("\"pole_id\":\"P-1\""))
         assertTrue(with.contains("\"accuracy_m\":4.5"))
         assertTrue(with.contains("\"captured_at\":\"2026-11-13T02:00:00Z\""))

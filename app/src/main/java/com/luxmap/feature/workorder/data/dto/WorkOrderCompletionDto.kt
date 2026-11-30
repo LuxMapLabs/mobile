@@ -24,6 +24,7 @@ data class PoleLocationRequestDto(
     val lng: Double,
     @SerialName("accuracy_m") val accuracyM: Double?,
     @SerialName("captured_at") val capturedAt: String,
+    @SerialName("observed_lamp_state") val observedLampState: String? = null,
 )
 
 @Serializable

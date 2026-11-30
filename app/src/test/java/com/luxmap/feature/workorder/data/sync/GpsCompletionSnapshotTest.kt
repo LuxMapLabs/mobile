@@ -110,6 +110,31 @@ class GpsCompletionSnapshotTest {
         }
 
     @Test
+    fun `GPS completion sends the lamp label from the snapshot`() =
+        runTest {
+            prepare("done")
+            assertEquals(SyncOpResult.Done, handler.handle(labelledPayload("off")))
+            coVerify { api.complete("WO-GPS", match { it.poleLocations!!.single().observedLampState == "off" }) }
+        }
+
+    @Test
+    fun `an accepted GPS report whose lamp label differs is a conflict and the same label is done`() =
+        runTest {
+            prepare("done")
+            val location = WorkOrderPoleLocationDto("P-1", 10.0, 106.0, 3.0, "2026-11-18T02:00:00Z", "on")
+            coEvery { api.detail("WO-GPS") } returns
+                WorkOrderDetailDto(
+                    "WO-GPS", "GPS", "pole_gps_update", "done", reportNote = "Đã đo vị trí cột",
+                    poleLocations = listOf(location),
+                )
+            assertTrue(handler.handle(labelledPayload("off")) is SyncOpResult.Conflict)
+            assertEquals(SyncOpResult.Done, handler.handle(labelledPayload("on")))
+        }
+
+    private fun labelledPayload(state: String) =
+        payload.replace("02:00:00Z\"", "02:00:00Z\",\"observed_lamp_state\":\"$state\"")
+
+    @Test
     fun `an already completed GPS order with a different report preserves a conflict`() =
         runTest {
             prepare("done")

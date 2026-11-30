@@ -76,6 +76,44 @@ class PoleGpsRepositoryTest {
         }
 
     @Test
+    fun `saveCapturedPhoto stores the lamp label and clears it when the retake has none`() =
+        runTest {
+            val saved = mutableListOf<LocalPoleGpsMeasurementEntity>()
+            coEvery { dao.upsertDeviceMeasurement(capture(saved)) } returns Unit
+            val at = Instant.ofEpochSecond(9)
+            repository.saveCapturedPhoto("WO-1", "P-1", "/f/1.jpg", 10.0, 106.0, 5.0, at, ObservedLampState.OFF)
+            repository.saveCapturedPhoto("WO-1", "P-1", "/f/2.jpg", 10.0, 106.0, 5.0, at)
+            assertEquals(listOf("off", null), saved.map { it.observedLampState })
+        }
+
+    @Test
+    fun `lamp labels are sent only for poles that accept them`() =
+        runTest {
+            coEvery { sync.cached("WO-1") } returns
+                WorkOrderDetailDto(
+                    workOrderId = "WO-1",
+                    title = "t",
+                    taskKind = "pole_gps_update",
+                    woStatus = "in_progress",
+                    poleIds = listOf("P-1", "P-2", "P-3", "P-4"),
+                    lampStatePoleIds = listOf("P-1", "P-3", "P-4"),
+                )
+            coEvery { dao.measurements("WO-1") } returns
+                listOf(
+                    row("P-1", MeasurementSourceColumn.DEVICE).copy(observedLampState = "on"),
+                    row("P-2", MeasurementSourceColumn.DEVICE).copy(observedLampState = "off"),
+                    row("P-3", MeasurementSourceColumn.DEVICE),
+                    row("P-4", MeasurementSourceColumn.SERVER).copy(observedLampState = "unknown"),
+                )
+            val sent = repository.completionPoleLocations("WO-1")!!
+            assertEquals(listOf("on", null, null, null), sent.map { it.observedLampState })
+            assertEquals(
+                listOf(true, false, true, true),
+                repository.poleReferences("WO-1").map { it.acceptsLampState },
+            )
+        }
+
+    @Test
     fun `measurements are mapped with their source`() =
         runTest {
             coEvery { dao.measurements("WO-1") } returns
