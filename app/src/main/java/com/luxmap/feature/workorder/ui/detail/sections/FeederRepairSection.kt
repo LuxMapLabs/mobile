@@ -59,7 +59,7 @@ internal fun FeederRepairSection(
         LuxCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text(
-                    text = "Báo trước khi ngắt điện để hệ thống không ghi lỗi trong lúc sửa.",
+                    text = "Hệ thống tạm ngưng chẩn đoán mạch trong lúc sửa. Ứng dụng không ngắt điện.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -98,7 +98,7 @@ internal fun FeederRepairSection(
     finishing?.let { feederId ->
         LuxConfirmDialog(
             title = "Kết thúc sửa mạch?",
-            message = "Mạch $feederId sẽ được theo dõi lỗi trở lại. Hãy chắc chắn đã đóng điện và sửa xong.",
+            message = "Mạch $feederId sẽ được chẩn đoán trở lại. Hãy chắc chắn việc sửa đã xong.",
             confirmLabel = "Sửa xong",
             dismissLabel = "Chưa xong",
             onConfirm = {
