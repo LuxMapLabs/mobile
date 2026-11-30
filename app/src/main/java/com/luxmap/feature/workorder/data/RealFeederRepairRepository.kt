@@ -33,6 +33,11 @@ class RealFeederRepairRepository
 
         override suspend fun known(workOrderId: String): List<FeederRepair> = read(workOrderId).map { it.toDomain() }
 
+        override suspend fun options(workOrderId: String): List<String> =
+            snapshots.get(optionsKey(workOrderId))
+                ?.let { runCatching { Json.decodeFromString<List<String>>(it.json) }.getOrNull() }
+                .orEmpty()
+
         override suspend fun start(
             workOrderId: String,
             feederId: String?,
@@ -66,6 +71,10 @@ class RealFeederRepairRepository
                         rows.filter { it.endedAt != null || (feederId != null && it.feederId != feederId) }
                     }
                 }
+                if (action == "start" && outcome is FeederRepairOutcome.SelectFeeder && known(workOrderId).isEmpty()) {
+                    val json = Json.encodeToString(outcome.feederIds)
+                    snapshots.put(LocalOfflineSnapshotEntity(optionsKey(workOrderId), json, Instant.now()))
+                }
                 outcome
             }
 
@@ -84,6 +93,8 @@ class RealFeederRepairRepository
             snapshots.get(key(workOrderId))
                 ?.let { runCatching { Json.decodeFromString<List<FeederRepairDto>>(it.json) }.getOrNull() }
                 .orEmpty()
+
+        private fun optionsKey(workOrderId: String) = "feeder_options:$workOrderId"
 
         private fun key(workOrderId: String) = "feeder_repair:$workOrderId"
     }

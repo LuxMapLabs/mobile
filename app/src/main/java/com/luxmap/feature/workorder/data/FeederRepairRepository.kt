@@ -29,6 +29,8 @@ sealed interface FeederRepairOutcome {
 interface FeederRepairRepository {
     suspend fun known(workOrderId: String): List<FeederRepair>
 
+    suspend fun options(workOrderId: String): List<String>
+
     suspend fun start(
         workOrderId: String,
         feederId: String? = null,

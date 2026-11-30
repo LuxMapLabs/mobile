@@ -106,6 +106,15 @@ class RealFeederRepairRepositoryTest {
                 FeederRepairOutcome.SelectFeeder(listOf("FDR-001", "FDR-002")),
                 repository.start("WO-1"),
             )
+            assertEquals(listOf("FDR-001", "FDR-002"), repository.options("WO-1"))
+        }
+
+    @Test
+    fun `a finish that lists only the open feeders does not replace the choices`() =
+        runTest {
+            refuse(409, "WORK_ORDER_FEEDER_SELECTION_REQUIRED", """{"feeder_ids":["FDR-001"]}""")
+            repository.finish("WO-1")
+            assertTrue(repository.options("WO-1").isEmpty())
         }
 
     @Test
