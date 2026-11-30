@@ -39,11 +39,11 @@ class LampStateCardTest {
     @Test
     fun label_defaults_to_not_recorded_and_can_be_chosen_and_cleared() {
         show(accepts = true)
-        rule.onNodeWithText("Không ghi nhận").performScrollTo().assertIsSelected()
+        rule.onNodeWithText("Không rõ").performScrollTo().assertIsSelected()
         rule.onNodeWithText("Đèn tắt").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(ObservedLampState.OFF, selected.value) }
         rule.onNodeWithText("Đèn tắt").assertIsSelected()
-        rule.onNodeWithText("Không ghi nhận").performScrollTo().performClick()
+        rule.onNodeWithText("Không rõ").performScrollTo().performClick()
         rule.runOnIdle { assertNull(selected.value) }
     }
 

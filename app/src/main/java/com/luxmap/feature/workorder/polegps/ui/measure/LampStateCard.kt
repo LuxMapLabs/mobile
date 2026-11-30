@@ -19,14 +19,14 @@ internal fun ObservedLampState?.label(): String =
     when (this) {
         ObservedLampState.ON -> "Đèn sáng"
         ObservedLampState.OFF -> "Đèn tắt"
-        null -> "Không ghi nhận"
+        null -> "Không rõ"
     }
 
 private val SEGMENTS =
     listOf(
         LuxSegment<ObservedLampState?>(ObservedLampState.ON, "Đèn sáng", Icons.Rounded.WbIncandescent),
         LuxSegment<ObservedLampState?>(ObservedLampState.OFF, "Đèn tắt", Icons.Rounded.Lightbulb),
-        LuxSegment<ObservedLampState?>(null, "Không ghi nhận"),
+        LuxSegment<ObservedLampState?>(null, "Không rõ"),
     )
 
 @Composable
