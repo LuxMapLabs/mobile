@@ -113,6 +113,7 @@ import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
 import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
+import com.luxmap.feature.workorder.ui.detail.sections.FeederRepairSection
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionOutcomeBadge
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionSection
 import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsSection
@@ -132,8 +133,16 @@ fun WorkOrderDetailRoute(
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: WorkOrderDetailViewModel = hiltViewModel(),
+    feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val feederRepairState by feederRepairViewModel.uiState.collectAsState()
+    val feederAvailability =
+        (uiState as? WorkOrderDetailUiState.Success)?.feederRepairAvailability() ?: FeederRepairAvailability.HIDDEN
+    val feederRepairClosed = (uiState as? WorkOrderDetailUiState.Success)?.feederRepairClosed() == true
+    LaunchedEffect(feederRepairClosed) {
+        if (feederRepairClosed) feederRepairViewModel.onOrderNoLongerRepairable()
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var evidenceRequest by remember { mutableStateOf<EvidenceKind?>(null) }
@@ -206,6 +215,17 @@ fun WorkOrderDetailRoute(
         onRetryAttachment = viewModel::retryAttachment,
         onRetry = viewModel::retry,
         onOpenSurvey = onStartSurvey,
+        feederRepair = {
+            FeederRepairSection(
+                state = feederRepairState,
+                availability = feederAvailability,
+                onStart = feederRepairViewModel::start,
+                onFinish = feederRepairViewModel::finish,
+                onStartAnother = feederRepairViewModel::startAnother,
+                onFeederChosen = feederRepairViewModel::onFeederChosen,
+                onDismissChoice = feederRepairViewModel::dismissChoice,
+            )
+        },
         modifier = modifier,
     )
 }
@@ -231,6 +251,7 @@ fun WorkOrderDetailScreen(
     onRetry: () -> Unit = {},
     onOpenSurvey: (String) -> Unit = {},
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
+    feederRepair: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showSubmitConfirm by rememberSaveable { mutableStateOf(false) }
@@ -315,6 +336,7 @@ fun WorkOrderDetailScreen(
                             scope.launch { snackbarHostState.showSnackbar(message) }
                         },
                         onOpenMap = onOpenMap,
+                        feederRepair = feederRepair,
                     )
                 is WorkOrderDetailUiState.Empty ->
                     LuxEmptyState(
@@ -542,6 +564,7 @@ private fun WorkOrderDetailContent(
     onRetryAttachment: (String) -> Unit,
     onAttachmentFeedback: (String) -> Unit,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit,
+    feederRepair: @Composable () -> Unit,
 ) {
     val detail = state.detail
     val kind = workOrderTaskKindFromWire(detail.taskKind)
@@ -664,6 +687,7 @@ private fun WorkOrderDetailContent(
                 if (status == WorkOrderStatus.ASSIGNED) {
                     PreStartRequirementsPreview(kind = kind)
                 }
+                feederRepair()
                 val photos = state.localEvidence.filter { it.kind == "after" }
                 if (canComplete || photos.isNotEmpty()) {
                     RepairCompletionSection(

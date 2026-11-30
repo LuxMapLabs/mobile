@@ -210,6 +210,15 @@ class FeederRepairViewModelTest {
     }
 
     @Test
+    fun `the open repair is dropped once the report is submitted or the order ended`() {
+        assertFalse(state().feederRepairClosed())
+        assertFalse(state().copy(isOnline = false).feederRepairClosed())
+        assertTrue(state().copy(localCompletion = completion("pending")).feederRepairClosed())
+        listOf("done", "verified", "cancelled").forEach { assertTrue(state(status = it).feederRepairClosed()) }
+        assertFalse(state(kind = "inspection", status = "done").feederRepairClosed())
+    }
+
+    @Test
     fun `a returned order can repair its feeder again`() {
         val returned = state().let { it.copy(detail = it.detail.copy(reviewNote = "Sửa lại")) }
         assertEquals(

@@ -19,6 +19,13 @@ internal fun WorkOrderDetailUiState.Success.feederRepairAvailability(): FeederRe
         else -> FeederRepairAvailability.AVAILABLE
     }
 
+internal fun WorkOrderDetailUiState.Success.feederRepairClosed(): Boolean =
+    detail.taskKind == "repair" &&
+        (
+            detail.woStatus in setOf("done", "verified", "cancelled") ||
+                feederRepairAvailability() == FeederRepairAvailability.REPORT_SUBMITTED
+        )
+
 internal fun FeederRepairAvailability.message(): String? =
     when (this) {
         FeederRepairAvailability.HIDDEN, FeederRepairAvailability.AVAILABLE -> null
