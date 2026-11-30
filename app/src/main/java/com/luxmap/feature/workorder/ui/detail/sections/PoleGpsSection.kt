@@ -50,6 +50,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.ui.corridorListLabel
+import com.luxmap.feature.workorder.polegps.ui.measure.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -319,6 +320,13 @@ private fun PoleGpsItem(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
             )
+            if (reference.acceptsLampState) {
+                Text(
+                    "Trạng thái đèn: ${it.observedLampState.label()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
+                )
+            }
             corridorListLabel(it.corridor)?.let { label ->
                 val outside = it.corridor is CorridorCheck.Outside
                 Row(

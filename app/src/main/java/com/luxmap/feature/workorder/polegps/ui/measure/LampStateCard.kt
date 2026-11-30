@@ -1,0 +1,48 @@
+package com.luxmap.feature.workorder.polegps.ui.measure
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.WbIncandescent
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.components.LuxSegment
+import com.luxmap.core.ui.components.LuxSegmented
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
+
+internal fun ObservedLampState?.label(): String =
+    when (this) {
+        ObservedLampState.ON -> "Đèn sáng"
+        ObservedLampState.OFF -> "Đèn tắt"
+        null -> "Không ghi nhận"
+    }
+
+private val SEGMENTS =
+    listOf(
+        LuxSegment<ObservedLampState?>(ObservedLampState.ON, "Đèn sáng", Icons.Rounded.WbIncandescent),
+        LuxSegment<ObservedLampState?>(ObservedLampState.OFF, "Đèn tắt", Icons.Rounded.Lightbulb),
+        LuxSegment<ObservedLampState?>(null, "Không ghi nhận"),
+    )
+
+@Composable
+internal fun LampStateCard(
+    selected: ObservedLampState?,
+    onSelect: (ObservedLampState?) -> Unit,
+    enabled: Boolean,
+) {
+    LuxCard(contentPadding = PaddingValues(Spacing.md)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(
+                text = "Trạng thái đèn khi chụp (tuỳ chọn)",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            LuxSegmented(segments = SEGMENTS, selected = selected, onSelect = onSelect, enabled = enabled)
+        }
+    }
+}

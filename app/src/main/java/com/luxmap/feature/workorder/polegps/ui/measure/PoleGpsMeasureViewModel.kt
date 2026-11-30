@@ -10,6 +10,7 @@ import com.luxmap.feature.workorder.polegps.data.GpsClock
 import com.luxmap.feature.workorder.polegps.data.GpsFix
 import com.luxmap.feature.workorder.polegps.data.GpsFixQuality
 import com.luxmap.feature.workorder.polegps.data.GpsFixSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.corridorCheck
@@ -33,7 +34,7 @@ import javax.inject.Inject
 class PoleGpsMeasureViewModel
     @Inject
     constructor(
-        savedStateHandle: SavedStateHandle,
+        private val savedStateHandle: SavedStateHandle,
         private val repository: PoleGpsRepository,
         private val fixSource: GpsFixSource,
         private val exif: PhotoGpsExif,
@@ -64,6 +65,26 @@ class PoleGpsMeasureViewModel
         val galleryFix: StateFlow<GpsFix?> = _galleryFix.asStateFlow()
         private val _galleryRejection = MutableStateFlow<String?>(null)
         val galleryRejection: StateFlow<String?> = _galleryRejection.asStateFlow()
+
+        private val _acceptsLampState = MutableStateFlow(false)
+        val acceptsLampState: StateFlow<Boolean> = _acceptsLampState.asStateFlow()
+        val lampState: StateFlow<ObservedLampState?> =
+            savedStateHandle.getStateFlow<ObservedLampState?>(LAMP_STATE_KEY, null)
+
+        init {
+            viewModelScope.launch {
+                _acceptsLampState.value = repository.poleReference(workOrderId, poleId)?.acceptsLampState == true
+            }
+        }
+
+        fun onLampStateSelected(state: ObservedLampState?) {
+            if (_isSaving.value) return
+            savedStateHandle[LAMP_STATE_KEY] = state
+        }
+
+        fun clearLampState() {
+            savedStateHandle[LAMP_STATE_KEY] = null
+        }
 
         fun onGalleryPhotoPicked(
             file: File,
@@ -341,6 +362,7 @@ class PoleGpsMeasureViewModel
                 lng = lng,
                 accuracyM = fix.accuracyM,
                 capturedAt = fix.capturedAt,
+                observedLampState = lampState.value.takeIf { _acceptsLampState.value },
             )
             savedPhoto = file.absolutePath
             pendingPhoto = null
@@ -353,5 +375,6 @@ class PoleGpsMeasureViewModel
 
         companion object {
             const val FIX_TIMEOUT_MILLIS = 10_000L
+            private const val LAMP_STATE_KEY = "observedLampState"
         }
     }
