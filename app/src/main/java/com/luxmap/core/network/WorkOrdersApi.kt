@@ -7,6 +7,8 @@ import com.luxmap.feature.survey.data.dto.PolePhotoReviewRequestDto
 import com.luxmap.feature.survey.data.dto.PolePhotoUploadResponseDto
 import com.luxmap.feature.workorder.data.dto.CompleteWorkOrderRequestDto
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
+import com.luxmap.feature.workorder.data.dto.FeederRepairDto
+import com.luxmap.feature.workorder.data.dto.FeederRepairRequestDto
 import com.luxmap.feature.workorder.data.dto.RequestCancellationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderItemDto
@@ -48,6 +50,12 @@ interface WorkOrdersApi {
     suspend fun start(
         @Path("id") id: String,
     ): WorkOrderDetailDto
+
+    @POST("api/v1/work-orders/{id}/repair")
+    suspend fun repairFeeder(
+        @Path("id") id: String,
+        @Body body: FeederRepairRequestDto,
+    ): FeederRepairDto
 
     @POST("api/v1/work-orders/{id}/complete")
     suspend fun complete(

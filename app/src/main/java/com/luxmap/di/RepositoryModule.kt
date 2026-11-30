@@ -20,6 +20,8 @@ import com.luxmap.feature.survey.data.PolePhotoRepository
 import com.luxmap.feature.survey.data.RealLuxReadingRepository
 import com.luxmap.feature.survey.data.RealPoleListRepository
 import com.luxmap.feature.survey.data.RealPolePhotoRepository
+import com.luxmap.feature.workorder.data.FeederRepairRepository
+import com.luxmap.feature.workorder.data.RealFeederRepairRepository
 import com.luxmap.feature.workorder.data.RealWorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.RealWorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.RealWorkOrderDraftRepository
@@ -56,6 +58,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWorkOrderDetailRepository(impl: RealWorkOrderDetailRepository): WorkOrderDetailRepository
+
+    @Binds
+    abstract fun bindFeederRepairRepository(impl: RealFeederRepairRepository): FeederRepairRepository
 
     @Binds
     abstract fun bindWorkOrderCompletionRepository(
