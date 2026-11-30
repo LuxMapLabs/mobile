@@ -210,3 +210,10 @@ val MIGRATION_34_35: Migration =
             db.execSQL("ALTER TABLE local_history_item ADD COLUMN communeName TEXT")
         }
     }
+
+val MIGRATION_35_36: Migration =
+    object : Migration(35, 36) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_pole_gps_measurement ADD COLUMN observedLampState TEXT")
+        }
+    }

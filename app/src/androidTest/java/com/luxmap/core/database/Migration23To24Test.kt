@@ -40,7 +40,7 @@ class Migration23To24Test {
                 )
                 execSQL(
                     "INSERT INTO local_pole_gps_measurement VALUES " +
-                        "('W', 'P', 10.0, 106.0, 5.0, 1000, 'device', '/photo.jpg', 'E', 'queued')",
+                        "('W', 'P', 10.0, 106.0, 5.0, 1000, 'device', '/photo.jpg', 'E', 'queued', NULL)",
                 )
                 execSQL(
                     "INSERT INTO local_work_order_evidence VALUES " +

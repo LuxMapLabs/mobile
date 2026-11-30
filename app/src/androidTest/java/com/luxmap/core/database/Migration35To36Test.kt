@@ -1,0 +1,53 @@
+package com.luxmap.core.database
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class Migration35To36Test {
+    @Test
+    fun upgrade_keeps_pole_measurements_and_leaves_the_lamp_label_empty() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "migration-35-36-test.db"
+            context.deleteDatabase(name)
+            Room.databaseBuilder(context, AppDatabase::class.java, name).build().apply {
+                openHelper.writableDatabase
+                close()
+            }
+            SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+                it.execSQL("DROP TABLE local_pole_gps_measurement")
+                it.execSQL(
+                    "CREATE TABLE local_pole_gps_measurement (workOrderId TEXT NOT NULL, poleId TEXT NOT NULL, " +
+                        "lat REAL NOT NULL, lng REAL NOT NULL, accuracyM REAL, capturedAt INTEGER NOT NULL, " +
+                        "source TEXT NOT NULL, photoFilePath TEXT, evidenceClientOpId TEXT, " +
+                        "evidenceUploadStatus TEXT, PRIMARY KEY(workOrderId, poleId))",
+                )
+                it.execSQL(
+                    "INSERT INTO local_pole_gps_measurement VALUES " +
+                        "('WO-1', 'P-1', 10.5, 106.5, NULL, 1000, 'device', '/photo.jpg', 'E', 'queued')",
+                )
+                it.version = 35
+            }
+            val after =
+                Room.databaseBuilder(context, AppDatabase::class.java, name)
+                    .addMigrations(*chainToLatest(MIGRATION_35_36))
+                    .build()
+            val row = after.poleGpsDao().measurements("WO-1").single()
+            assertEquals("P-1", row.poleId)
+            assertEquals(10.5, row.lat, 0.0)
+            assertEquals("/photo.jpg", row.photoFilePath)
+            assertEquals("queued", row.evidenceUploadStatus)
+            assertNull(row.observedLampState)
+            after.close()
+            context.deleteDatabase(name)
+        }
+}
