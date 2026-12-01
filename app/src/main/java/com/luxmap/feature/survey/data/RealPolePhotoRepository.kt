@@ -78,6 +78,7 @@ class RealPolePhotoRepository
             filePath: String,
             lat: Double,
             lng: Double,
+            observation: String?,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -89,6 +90,8 @@ class RealPolePhotoRepository
                     lat = lat,
                     lng = lng,
                     mediaType = "video",
+                    engineerObservation = observation,
+                    draftFinalCvState = observation?.takeIf { it == "on" || it == "off" },
                 )
             dao.insert(entity)
             dao.deleteSkip(workOrderId, poleId)

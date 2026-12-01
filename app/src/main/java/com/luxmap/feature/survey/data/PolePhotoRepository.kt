@@ -30,6 +30,7 @@ interface PolePhotoRepository {
         filePath: String,
         lat: Double,
         lng: Double,
+        observation: String? = null,
     ): LocalPolePhotoEntity
 
     // Fetches the AI classification result for an already-uploaded photo and persists it

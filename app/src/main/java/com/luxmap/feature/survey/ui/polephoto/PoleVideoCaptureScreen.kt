@@ -89,6 +89,7 @@ fun PoleVideoCaptureRoute(
     poleId: String,
     source: PoleVideoCaptureSource = PoleVideoCaptureSource.CAMERA,
     onDone: () -> Unit,
+    onNextPole: (poleId: String, handoff: String) -> Unit = { _, _ -> },
     viewModel: PoleVideoCaptureViewModel = hiltViewModel(),
     luxCardViewModel: LuxCardViewModel = hiltViewModel(),
     luxPairingViewModel: LuxMeterPairingViewModel = hiltViewModel(),
@@ -98,8 +99,19 @@ fun PoleVideoCaptureRoute(
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var previewFile by remember { mutableStateOf<File?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var observation by remember { mutableStateOf<Observation?>(null) }
+
+    fun saved(nextPoleId: String?) {
+        if (nextPoleId != null) {
+            onNextPole(nextPoleId, RouteHandoff(poleId, observation?.wireValue.orEmpty()).encode())
+        } else {
+            onDone()
+        }
+    }
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     val locationMissing by viewModel.locationMissing.collectAsState()
+    val saveFailed by viewModel.saveFailed.collectAsState()
+    val progress by viewModel.progress.collectAsState()
 
     val captureVideoLauncher =
         rememberLauncherForActivityResult(CaptureVideoWithDurationLimit(MAX_DURATION_LIMIT_SECONDS)) { success ->
@@ -131,6 +143,7 @@ fun PoleVideoCaptureRoute(
 
     fun closePreview() {
         previewFile?.delete()
+        previewFile = null
         onDone()
     }
 
@@ -161,15 +174,20 @@ fun PoleVideoCaptureRoute(
 
     val retryLocationLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            previewFile?.let { viewModel.onVideoCaptured(it, luxCardViewModel.recordedReading, onDone) }
+            val file = previewFile
+            val picked = observation
+            if (file != null && picked != null) {
+                viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, ::saved)
+            }
         }
 
     fun retryLocation() {
         val file = previewFile ?: return
+        val picked = observation ?: return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            viewModel.onVideoCaptured(file, luxCardViewModel.recordedReading, onDone)
+            viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, ::saved)
         } else {
             retryLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -208,19 +226,24 @@ fun PoleVideoCaptureRoute(
         if (fileToPreview != null) {
             PoleVideoPreview(
                 file = fileToPreview,
-                poleId = poleId,
+                poleId = routeTitle(poleId, progress),
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
                     } else {
                         null
                     },
-                isSaving = isSaving && !locationMissing,
+                isSaving = isSaving && !locationMissing && !saveFailed,
                 retakeLabel = if (source == PoleVideoCaptureSource.GALLERY) "Chọn video khác" else "Quay lại",
-                keepRetakeLabelOnOneLine = source == PoleVideoCaptureSource.GALLERY,
-                onConfirm = {
+                onObserve = { picked ->
+                    observation = picked
                     isSaving = true
-                    viewModel.onVideoCaptured(fileToPreview, luxCardViewModel.recordedReading, onDone)
+                    viewModel.onVideoCaptured(
+                        fileToPreview,
+                        picked.wireValue,
+                        luxCardViewModel.recordedReading,
+                        ::saved,
+                    )
                 },
                 onRetake = {
                     fileToPreview.delete()
@@ -232,13 +255,38 @@ fun PoleVideoCaptureRoute(
                 },
                 onClose = ::closePreview,
             )
+            if (saveFailed) {
+                LuxConfirmDialog(
+                    title = "Chưa lưu được video",
+                    message = "Video và nhãn chưa được ghi vào máy. Thử lưu lại, hoặc bỏ video này và quay lại.",
+                    confirmLabel = "Thử lưu lại",
+                    onConfirm = {
+                        observation?.let { picked ->
+                            viewModel.onVideoCaptured(
+                                fileToPreview,
+                                picked.wireValue,
+                                luxCardViewModel.recordedReading,
+                                ::saved,
+                            )
+                        }
+                    },
+                    onDismiss = {
+                        isSaving = false
+                        closePreview()
+                    },
+                    dismissLabel = "Bỏ video",
+                )
+            }
             if (locationMissing) {
                 LuxConfirmDialog(
                     title = "Chưa lấy được vị trí",
                     message = "Video cột cần vị trí GPS thật. Bật định vị rồi thử lại, hoặc bỏ video này.",
                     confirmLabel = "Thử lại",
                     onConfirm = ::retryLocation,
-                    onDismiss = ::closePreview,
+                    onDismiss = {
+                        isSaving = false
+                        closePreview()
+                    },
                     dismissLabel = "Bỏ video",
                 )
             }
@@ -259,8 +307,7 @@ private fun PoleVideoPreview(
     footer: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
-    keepRetakeLabelOnOneLine: Boolean,
-    onConfirm: () -> Unit,
+    onObserve: (Observation) -> Unit,
     onRetake: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -287,17 +334,21 @@ private fun PoleVideoPreview(
         onDispose { player.release() }
     }
 
-    PoleMediaPreviewFrame(
+    PoleMediaPreviewScaffold(
         poleId = poleId,
         isSaving = isSaving,
         footer = footer,
-        retakeLabel = retakeLabel,
-        keepRetakeLabelOnOneLine = keepRetakeLabelOnOneLine,
-        confirmLabel = "Dùng video này",
         onClose = onClose,
-        onRetake = onRetake,
-        onConfirm = onConfirm,
-        confirmEnabled = isValidForUpload,
+        actions = {
+            ObservationActions(
+                isSaving = isSaving,
+                retakeLabel = retakeLabel,
+                onObserve = onObserve,
+                onRetake = onRetake,
+                observeEnabled = isValidForUpload,
+                savedHint = "Chọn xong, video được lưu ngay.",
+            )
+        },
         warning =
             if (isReady && !isValidForUpload) {
                 if (!isValidDuration) {
@@ -308,10 +359,11 @@ private fun PoleVideoPreview(
             } else {
                 null
             },
-    ) {
-        AndroidView(
-            factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+        media = {
+            AndroidView(
+                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
+                modifier = Modifier.fillMaxSize(),
+            )
+        },
+    )
 }

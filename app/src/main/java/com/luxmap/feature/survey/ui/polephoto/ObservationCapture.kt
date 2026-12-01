@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -87,6 +88,8 @@ fun ObservationActions(
     retakeLabel: String,
     onObserve: (Observation) -> Unit,
     onRetake: () -> Unit,
+    observeEnabled: Boolean = true,
+    savedHint: String = "Chọn xong, ảnh được lưu ngay.",
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -104,20 +107,20 @@ fun ObservationActions(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = "Chọn theo mắt bạn thấy. Chọn xong, ảnh được lưu ngay.",
+            text = savedHint,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ObservationButton(
                 observation = Observation.ON,
-                enabled = !isSaving,
+                enabled = !isSaving && observeEnabled,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
             ObservationButton(
                 observation = Observation.OFF,
-                enabled = !isSaving,
+                enabled = !isSaving && observeEnabled,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
@@ -126,7 +129,7 @@ fun ObservationActions(
             text = Observation.UNSURE.label,
             leadingIcon = Observation.UNSURE.icon,
             onClick = { observe(Observation.UNSURE) },
-            enabled = !isSaving,
+            enabled = !isSaving && observeEnabled,
             modifier = Modifier.fillMaxWidth().testTag("observe_${Observation.UNSURE.wireValue}"),
         )
         LuxTextButton(
@@ -184,6 +187,7 @@ fun RoutePoleCard(
     previous: RouteHandoff?,
     cameraWasClosed: Boolean,
     onCapture: () -> Unit,
+    onRecordVideo: () -> Unit,
     onSkip: () -> Unit,
     onStop: () -> Unit,
     onOpenMap: () -> Unit,
@@ -268,6 +272,12 @@ fun RoutePoleCard(
                 trailingIcon = Icons.Rounded.PhotoCamera,
                 branded = true,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("route_capture"),
+            )
+            LuxSecondaryButton(
+                text = "Quay video cột này",
+                onClick = onRecordVideo,
+                leadingIcon = Icons.Rounded.Videocam,
+                modifier = Modifier.fillMaxWidth().testTag("route_record_video"),
             )
         }
         LuxSecondaryButton(
