@@ -32,13 +32,15 @@ class WorkOrderPoleGpsDtoTest {
               "download_url": "/api/v1/work-orders/WO-1/attachments/A-1"
             }
           ],
+          "lamp_state_pole_ids": ["P-1"],
           "pole_locations": [
             {
               "pole_id": "P-1",
               "lat": 10.5,
               "lng": 106.5,
               "accuracy_m": 4.5,
-              "captured_at": "2026-11-13T02:00:00Z"
+              "captured_at": "2026-11-13T02:00:00Z",
+              "observed_lamp_state": "off"
             }
           ]
         }
@@ -51,6 +53,8 @@ class WorkOrderPoleGpsDtoTest {
         assertEquals("/api/v1/work-orders/WO-1/attachments/A-1", dto.attachments.single().downloadUrl)
         assertEquals(2048L, dto.attachments.single().byteCount)
         assertEquals(4.5, dto.poleLocations.single().accuracyM!!, 0.0)
+        assertEquals(listOf("P-1"), dto.lampStatePoleIds)
+        assertEquals("off", dto.poleLocations.single().observedLampState)
     }
 
     @Test
@@ -62,6 +66,7 @@ class WorkOrderPoleGpsDtoTest {
         assertTrue(dto.poleIds.isEmpty())
         assertTrue(dto.attachments.isEmpty())
         assertTrue(dto.poleLocations.isEmpty())
+        assertTrue(dto.lampStatePoleIds.isEmpty())
     }
 
     @Test
@@ -83,6 +88,7 @@ class WorkOrderPoleGpsDtoTest {
                     poleLocations = listOf(PoleLocationRequestDto("P-1", 10.5, 106.5, 4.5, "2026-11-13T02:00:00Z")),
                 ),
             )
+        assertTrue(!with.contains("observed_lamp_state"))
         assertTrue(with.contains("\"pole_id\":\"P-1\""))
         assertTrue(with.contains("\"accuracy_m\":4.5"))
         assertTrue(with.contains("\"captured_at\":\"2026-11-13T02:00:00Z\""))

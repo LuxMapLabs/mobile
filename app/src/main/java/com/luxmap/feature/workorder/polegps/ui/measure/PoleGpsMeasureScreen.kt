@@ -49,6 +49,7 @@ import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.ui.polephoto.PoleMediaPreviewFrame
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.GpsFix
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import com.luxmap.feature.workorder.polegps.ui.corridorPreviewLabel
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,8 @@ fun PoleGpsMeasureRoute(
     var galleryError by rememberSaveable { mutableStateOf<String?>(null) }
     val galleryFix by viewModel.galleryFix.collectAsState()
     val galleryRejection by viewModel.galleryRejection.collectAsState()
+    val acceptsLampState by viewModel.acceptsLampState.collectAsState()
+    val lampState by viewModel.lampState.collectAsState()
     val scope = rememberCoroutineScope()
     val fromGallery = photoSource == PhotoSource.GALLERY
 
@@ -124,6 +127,7 @@ fun PoleGpsMeasureRoute(
         }
 
     fun launchGallery() {
+        viewModel.clearLampState()
         galleryError = null
         val needsPermission =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -155,6 +159,7 @@ fun PoleGpsMeasureRoute(
         }
 
     fun launchCamera() {
+        viewModel.clearLampState()
         val file = viewModel.outputFile(context.filesDir)
         pendingPath = file.absolutePath
         if (hasLocationPermission) viewModel.startWatchingLocation()
@@ -274,6 +279,9 @@ fun PoleGpsMeasureRoute(
             previousDistanceM = shownFix?.let(viewModel::distanceFromPrevious),
             retakeLabel = if (fromGallery) "Chọn ảnh khác" else "Chụp lại",
             fromGallery = fromGallery,
+            acceptsLampState = acceptsLampState,
+            lampState = lampState,
+            onLampStateSelected = viewModel::onLampStateSelected,
         )
         galleryRejection?.let { reason ->
             LuxConfirmDialog(
@@ -468,6 +476,9 @@ internal fun PhotoPreview(
     previousDistanceM: Double? = null,
     retakeLabel: String = "Chụp lại",
     fromGallery: Boolean = false,
+    acceptsLampState: Boolean = false,
+    lampState: ObservedLampState? = null,
+    onLampStateSelected: (ObservedLampState?) -> Unit = {},
 ) {
     PoleMediaPreviewFrame(
         poleId = poleLabel,
@@ -477,7 +488,12 @@ internal fun PhotoPreview(
         onClose = onClose,
         onRetake = onRetake,
         onConfirm = onConfirm,
-        footer = { MeasurementSummary(fix, corridor, previousDistanceM, fromGallery) },
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (acceptsLampState) LampStateCard(lampState, onLampStateSelected, enabled = !isSaving)
+                MeasurementSummary(fix, corridor, previousDistanceM, fromGallery)
+            }
+        },
     ) {
         AsyncImage(
             model = file,

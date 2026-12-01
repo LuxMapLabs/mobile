@@ -26,6 +26,7 @@ data class WorkOrderDetailDto(
     @SerialName("segment_id") val segmentId: String? = null,
     val attachments: List<WorkOrderAttachmentDto> = emptyList(),
     @SerialName("pole_locations") val poleLocations: List<WorkOrderPoleLocationDto> = emptyList(),
+    @SerialName("lamp_state_pole_ids") val lampStatePoleIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -65,6 +66,7 @@ data class WorkOrderPoleLocationDto(
     val lng: Double,
     @SerialName("accuracy_m") val accuracyM: Double? = null,
     @SerialName("captured_at") val capturedAt: String,
+    @SerialName("observed_lamp_state") val observedLampState: String? = null,
 )
 
 @Serializable

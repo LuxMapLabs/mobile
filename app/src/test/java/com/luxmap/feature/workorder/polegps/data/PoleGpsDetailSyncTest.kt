@@ -56,6 +56,21 @@ class PoleGpsDetailSyncTest {
         }
 
     @Test
+    fun `prefill keeps the lamp label reported before a return and null when not observed`() =
+        runTest {
+            val prefill = slot<List<LocalPoleGpsMeasurementEntity>>()
+            coEvery { dao.insertServerMeasurements(capture(prefill)) } returns Unit
+            val location = dto().poleLocations.single()
+            sync.store(
+                dto().copy(
+                    poleLocations =
+                        listOf(location.copy(observedLampState = "off"), location.copy(poleId = "P-2")),
+                ),
+            )
+            assertEquals(listOf("off", null), prefill.captured.map { it.observedLampState })
+        }
+
+    @Test
     fun `finished order drops its files and rows`() =
         runTest {
             sync.store(dto(status = "done"))
@@ -81,5 +96,15 @@ class PoleGpsDetailSyncTest {
             coEvery { dao.order("WO-2") } returns null
             assertEquals(listOf("P-1"), sync.cached("WO-1")!!.poleIds)
             assertNull(sync.cached("WO-2"))
+        }
+
+    @Test
+    fun `cached keeps the poles that accept a lamp label`() =
+        runTest {
+            val stored = slot<LocalPoleGpsOrderEntity>()
+            coEvery { dao.upsertOrder(capture(stored)) } returns Unit
+            sync.store(dto().copy(lampStatePoleIds = listOf("P-1")))
+            coEvery { dao.order("WO-1") } returns stored.captured
+            assertEquals(listOf("P-1"), sync.cached("WO-1")!!.lampStatePoleIds)
         }
 }

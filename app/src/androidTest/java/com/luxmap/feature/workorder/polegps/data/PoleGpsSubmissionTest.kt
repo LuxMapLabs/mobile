@@ -43,6 +43,7 @@ class PoleGpsSubmissionTest {
         coEvery { sync.cached("WO-1") } returns
             WorkOrderDetailDto(
                 "WO-1", "Đo GPS", "pole_gps_update", "in_progress", poleIds = listOf("P-1", "P-2"),
+                lampStatePoleIds = listOf("P-1"),
             )
         gps =
             PoleGpsRepository(
@@ -87,6 +88,20 @@ class PoleGpsSubmissionTest {
             assertEquals(1, submitted.evidenceClientOpIds!!.size)
             assertEquals(2, db.syncQueueDao().queuedRows().size)
             assertNotNull(db.workOrderCompletionDao().completionByWorkOrderId("WO-1"))
+        }
+
+    @Test
+    fun snapshot_keeps_lamp_labels_only_for_poles_that_accept_them() =
+        runTest {
+            measure("P-1")
+            measure("P-2", lat = 11.0)
+            listOf("P-1", "P-2").forEach { poleId ->
+                val row = db.poleGpsDao().measurements("WO-1").single { it.poleId == poleId }
+                db.poleGpsDao().upsertDeviceMeasurement(row.copy(observedLampState = "off"))
+            }
+            gps.stageCompletion(report)
+            val sent = payload().poleLocations!!.associate { it.poleId to it.observedLampState }
+            assertEquals(mapOf("P-1" to "off", "P-2" to null), sent)
         }
 
     @Test

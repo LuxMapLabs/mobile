@@ -8,6 +8,7 @@ import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.GpsClock
 import com.luxmap.feature.workorder.polegps.data.GpsFix
 import com.luxmap.feature.workorder.polegps.data.GpsFixSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import io.mockk.coEvery
@@ -121,6 +122,70 @@ class PoleGpsMeasureViewModelTest {
                 )
             }
             assertTrue(done)
+        }
+
+    private fun poleAccepting(accepts: Boolean) {
+        coEvery { repository.poleReference("WO-1", "P-1") } returns
+            PoleReference("P-1", 3, null, null, acceptsLampState = accepts)
+    }
+
+    private fun verifySavedLabel(expected: ObservedLampState?) =
+        coVerify(exactly = 1) {
+            repository.saveCapturedPhoto(any(), any(), any(), any(), any(), any(), any(), expected)
+        }
+
+    @Test
+    fun `the chosen lamp label is saved with the photo`() =
+        runTest {
+            poleAccepting(true)
+            val vm = viewModel()
+            assertTrue(vm.acceptsLampState.value)
+            vm.onLampStateSelected(ObservedLampState.OFF)
+            vm.onPhotoCaptured(File("p1.jpg"), hasLocationPermission = true) {}
+            verifySavedLabel(ObservedLampState.OFF)
+        }
+
+    @Test
+    fun `no choice saves no lamp label`() =
+        runTest {
+            poleAccepting(true)
+            viewModel().onPhotoCaptured(File("p1.jpg"), hasLocationPermission = true) {}
+            verifySavedLabel(null)
+        }
+
+    @Test
+    fun `a new photo starts without the previous lamp label`() =
+        runTest {
+            poleAccepting(true)
+            val vm = viewModel()
+            vm.onLampStateSelected(ObservedLampState.ON)
+            vm.clearLampState()
+            assertNull(vm.lampState.value)
+            vm.onPhotoCaptured(File("p1.jpg"), hasLocationPermission = true) {}
+            verifySavedLabel(null)
+        }
+
+    @Test
+    fun `a pole that already had a position never saves a lamp label`() =
+        runTest {
+            poleAccepting(false)
+            val vm = viewModel()
+            assertFalse(vm.acceptsLampState.value)
+            vm.onLampStateSelected(ObservedLampState.OFF)
+            vm.onPhotoCaptured(File("p1.jpg"), hasLocationPermission = true) {}
+            verifySavedLabel(null)
+        }
+
+    @Test
+    fun `a library photo keeps the chosen lamp label`() =
+        runTest {
+            poleAccepting(true)
+            every { photoLocation.read(any()) } returns PhotoLocation(10.1, 106.1, Instant.ofEpochSecond(42))
+            val vm = viewModel()
+            vm.onGalleryPhotoPicked(File("g.jpg")) {}
+            vm.onLampStateSelected(ObservedLampState.ON)
+            vm.confirmGalleryPhoto()
+            verifySavedLabel(ObservedLampState.ON)
         }
 
     @Test

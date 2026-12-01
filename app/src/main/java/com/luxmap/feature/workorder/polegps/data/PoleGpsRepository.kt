@@ -9,6 +9,7 @@ import com.luxmap.feature.survey.data.dao.PoleListCacheDao
 import com.luxmap.feature.survey.data.toDomain
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
+import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
@@ -40,6 +41,7 @@ data class PoleMeasurement(
     val photoFilePath: String? = null,
     val corridor: CorridorCheck = CorridorCheck.Unknown,
     val photoMissingOnServer: Boolean = false,
+    val observedLampState: ObservedLampState? = null,
 )
 
 data class PoleGpsAttachment(
@@ -56,6 +58,7 @@ data class PoleReference(
     val lat: Double?,
     val lng: Double?,
     val identification: com.luxmap.feature.survey.data.PoleListItem? = null,
+    val acceptsLampState: Boolean = false,
 )
 
 private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
@@ -69,6 +72,7 @@ private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
         photoFilePath = photoFilePath,
         corridor = corridorCheck(geomWkt, lat, lng),
         photoMissingOnServer = evidenceUploadStatus == PHOTO_MISSING_ON_SERVER,
+        observedLampState = ObservedLampState.fromWire(observedLampState),
     )
 
 private fun LocalWorkOrderAttachmentEntity.toDomain() =
@@ -135,6 +139,7 @@ class PoleGpsRepository
             lng: Double,
             accuracyM: Double?,
             capturedAt: Instant,
+            observedLampState: ObservedLampState? = null,
         ) {
             dao.upsertDeviceMeasurement(
                 LocalPoleGpsMeasurementEntity(
@@ -147,6 +152,7 @@ class PoleGpsRepository
                     source = MeasurementSourceColumn.DEVICE,
                     photoFilePath = filePath,
                     evidenceUploadStatus = "pending",
+                    observedLampState = observedLampState?.wire,
                 ),
             )
         }
@@ -270,7 +276,14 @@ class PoleGpsRepository
                 evidenceClientOpIds = ids,
                 poleLocations =
                     measurements.map {
-                        PoleLocationRequestDto(it.poleId, it.lat, it.lng, it.accuracyM, it.capturedAt.toString())
+                        PoleLocationRequestDto(
+                            it.poleId,
+                            it.lat,
+                            it.lng,
+                            it.accuracyM,
+                            it.capturedAt.toString(),
+                            order.lampLabelFor(it.poleId, ObservedLampState.fromWire(it.observedLampState)),
+                        )
                     },
             )
         }
@@ -314,6 +327,7 @@ class PoleGpsRepository
                     row?.lat,
                     row?.lng,
                     identification = row?.toDomain(),
+                    acceptsLampState = poleId in order.lampStatePoleIds,
                 )
             }
         }
@@ -325,10 +339,22 @@ class PoleGpsRepository
                 .filter { it.poleId in order.poleIds }
                 .map {
                     val capturedAt = if (it.capturedAt.isAfter(now)) now else it.capturedAt
-                    PoleLocationRequestDto(it.poleId, it.lat, it.lng, it.accuracyM, capturedAt.toString())
+                    PoleLocationRequestDto(
+                        it.poleId,
+                        it.lat,
+                        it.lng,
+                        it.accuracyM,
+                        capturedAt.toString(),
+                        order.lampLabelFor(it.poleId, it.observedLampState),
+                    )
                 }
         }
     }
+
+private fun WorkOrderDetailDto.lampLabelFor(
+    poleId: String,
+    state: ObservedLampState?,
+): String? = state?.wire?.takeIf { poleId in lampStatePoleIds }
 
 private fun queueRow(
     clientOpId: String,

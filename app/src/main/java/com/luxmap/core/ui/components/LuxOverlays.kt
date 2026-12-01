@@ -105,7 +105,7 @@ fun LuxSubmittedDialog(
     onDismiss: () -> Unit,
     title: String = "Đã nộp báo cáo",
     message: String =
-        "Báo cáo đã lưu trên máy và sẽ tự gửi lên khi có mạng. Quản lý sẽ duyệt báo cáo này.",
+        "Báo cáo đã được lưu và đang gửi cho Quản lý duyệt. Nếu chưa có mạng, máy giữ lại và tự gửi khi có mạng.",
     confirmLabel: String = "Đã hiểu",
 ) {
     Dialog(

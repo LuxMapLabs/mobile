@@ -184,7 +184,8 @@ private fun WorkOrderDetailDto.matchesGpsReport(
             val received = actual[sent.poleId]
             val sentAt = normalizedGpsTime(sent.capturedAt)
             received != null && sentAt != null && received.lat == sent.lat && received.lng == sent.lng &&
-                received.accuracyM == sent.accuracyM && normalizedGpsTime(received.capturedAt) == sentAt
+                received.accuracyM == sent.accuracyM && normalizedGpsTime(received.capturedAt) == sentAt &&
+                received.observedLampState == sent.observedLampState
         }
 }
 

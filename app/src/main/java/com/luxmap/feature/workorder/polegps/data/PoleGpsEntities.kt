@@ -48,6 +48,7 @@ data class LocalPoleGpsMeasurementEntity(
     val photoFilePath: String? = null,
     val evidenceClientOpId: String? = null,
     val evidenceUploadStatus: String? = null,
+    val observedLampState: String? = null,
 )
 
 @Entity(tableName = "local_pole_gps_route")

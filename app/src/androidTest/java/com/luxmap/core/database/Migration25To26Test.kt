@@ -23,7 +23,7 @@ class Migration25To26Test {
             val before = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
             before.openHelper.writableDatabase.execSQL(
                 "INSERT INTO local_pole_gps_measurement VALUES " +
-                    "('W', 'P', 10.0, 106.0, 5.0, 1000, 'device', '/photo.jpg', 'E', 'queued')",
+                    "('W', 'P', 10.0, 106.0, 5.0, 1000, 'device', '/photo.jpg', 'E', 'queued', NULL)",
             )
             before.close()
             SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use {

@@ -154,7 +154,7 @@ class WorkOrderDetailScreenTest {
         composeRule.runOnIdle { events.tryEmit(ReportSubmitEvent.SavedLocally) }
         composeRule.onNodeWithTag("submitted_dialog").assertExists()
         composeRule.onNodeWithText("Đã nộp báo cáo").assertExists()
-        composeRule.onNodeWithText("lưu trên máy và sẽ tự gửi lên khi có mạng", substring = true).assertExists()
+        composeRule.onNodeWithText("đang gửi cho Quản lý duyệt", substring = true).assertExists()
         composeRule.onNodeWithText("Nộp báo cáo thành công", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
         composeRule.onNodeWithTag("submitted_dialog").assertDoesNotExist()
@@ -755,6 +755,34 @@ class WorkOrderDetailScreenTest {
                 ),
         )
         composeRule.onNodeWithText("Nộp báo cáo").assertIsEnabled()
+    }
+
+    @Test
+    fun a_measured_pole_shows_its_lamp_label_only_when_it_accepts_one() {
+        fun measured(id: String) =
+            PoleMeasurement(
+                poleId = id,
+                lat = 10.0,
+                lng = 106.0,
+                accuracyM = 3.0,
+                capturedAt = Instant.ofEpochSecond(1),
+                source = MeasurementSource.DEVICE,
+                photoFilePath = "/data/local/tmp/$id.jpg",
+                observedLampState = com.luxmap.feature.workorder.polegps.data.ObservedLampState.OFF,
+            )
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = poleGpsDetail(poleIds = listOf("P-1", "P-2")),
+                    poleReferences =
+                        listOf(
+                            PoleReference("P-1", 1, null, null, acceptsLampState = true),
+                            PoleReference("P-2", 2, 10.0, 106.0),
+                        ),
+                    poleMeasurements = listOf(measured("P-1"), measured("P-2")),
+                ),
+        )
+        composeRule.onNodeWithText("Trạng thái đèn: Đèn tắt").assertExists()
     }
 
     @Test
