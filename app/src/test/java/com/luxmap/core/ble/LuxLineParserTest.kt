@@ -38,6 +38,19 @@ class LuxLineParserTest {
     }
 
     @Test
+    fun `parses a bare number line from the current firmware`() {
+        assertEquals(15.0, LuxLineParser.parse("15.00", 0L)?.lux)
+        assertEquals(0.83, LuxLineParser.parse(" 0.83\r", 0L)?.lux)
+    }
+
+    @Test
+    fun `returns null for a bare malformed number`() {
+        assertNull(LuxLineParser.parse(".", 0L))
+        assertNull(LuxLineParser.parse("1.2.3", 0L))
+        assertNull(LuxLineParser.parse("-1.0", 0L))
+    }
+
+    @Test
     fun `buffer returns complete lines only`() {
         val buffer = LuxLineBuffer()
 

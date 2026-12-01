@@ -6,7 +6,7 @@ data class LuxSample(
 )
 
 object LuxLineParser {
-    private val LINE_PATTERN = Regex("""^Lux:\s*([0-9.]+)$""")
+    private val LINE_PATTERN = Regex("""^(?:Lux:\s*)?([0-9.]+)$""")
 
     fun parse(
         line: String,
