@@ -268,6 +268,20 @@ class SyncQueueProcessorTest {
         }
 
     @Test
+    fun `an unreachable server never uses up the attempts of a row, however often a pass runs`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            coEvery { dao.queuedRows() } returns listOf(row(1, "OP-1", attemptCount = 7))
+            val processor =
+                SyncQueueProcessor(dao, setOf(handler("upload_work_order_evidence", SyncOpResult.Unavailable)))
+
+            repeat(20) { assertTrue(processor.processQueuedOps()) }
+
+            coVerify(exactly = 20) { dao.updateStatus(1, "queued", 7, null, any()) }
+            coVerify(exactly = 0) { dao.updateStatus(1, "failed", any(), any(), any()) }
+        }
+
+    @Test
     fun `cancellation is not swallowed by the handler error guard`() =
         runTest {
             val dao = mockk<SyncQueueDao>(relaxed = true)

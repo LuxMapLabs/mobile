@@ -5,6 +5,7 @@ import com.luxmap.core.network.errorCodeOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
 import com.luxmap.core.sync.SyncQueueManager
+import com.luxmap.core.sync.toSyncResult
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -40,11 +41,12 @@ class StartWorkOrderSyncHandler
                     // Already started (another device, or an earlier attempt that did reach the
                     // server): nothing left to do. Any other conflict means it can't be started.
                     e.code() == 409 && isInProgress(payload.workOrderId) -> SyncOpResult.Done
+                    e.toSyncResult() == SyncOpResult.Unavailable -> SyncOpResult.Unavailable
                     e.code() in 400..499 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
-                    else -> SyncOpResult.RetryLater
+                    else -> e.toSyncResult()
                 }
             } catch (e: IOException) {
-                SyncOpResult.RetryLater
+                e.toSyncResult()
             }
         }
 

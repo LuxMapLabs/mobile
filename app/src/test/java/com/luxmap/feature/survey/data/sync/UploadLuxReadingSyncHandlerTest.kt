@@ -161,7 +161,7 @@ class UploadLuxReadingSyncHandlerTest {
             coEvery { dao.byId("L1") } returns reading()
             coEvery { api.create(any()) } throws httpException(503)
 
-            assertEquals(SyncOpResult.RetryLater, handler.handle(payload))
+            assertEquals(SyncOpResult.Unavailable, handler.handle(payload))
         }
 
     @Test
@@ -170,7 +170,7 @@ class UploadLuxReadingSyncHandlerTest {
             coEvery { dao.byId("L1") } returns reading()
             coEvery { api.create(any()) } throws IOException("offline")
 
-            assertEquals(SyncOpResult.RetryLater, handler.handle(payload))
+            assertEquals(SyncOpResult.Unavailable, handler.handle(payload))
         }
 
     @Test

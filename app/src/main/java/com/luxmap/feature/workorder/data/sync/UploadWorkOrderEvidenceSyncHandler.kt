@@ -4,6 +4,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.network.errorCodeOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.core.sync.toSyncResult
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -61,10 +62,10 @@ class UploadWorkOrderEvidenceSyncHandler
                     409 -> SyncOpResult.Conflict(e.errorCodeOrNull() ?: "conflict")
                     400, 413, 415 -> SyncOpResult.Failed(EVIDENCE_REPLACEMENT_REQUIRED)
                     403, 404 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
-                    else -> SyncOpResult.RetryLater
+                    else -> e.toSyncResult()
                 }
             } catch (e: IOException) {
-                SyncOpResult.RetryLater
+                e.toSyncResult()
             }
         }
     }

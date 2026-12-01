@@ -4,6 +4,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.network.errorCodeOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.core.sync.toSyncResult
 import com.luxmap.feature.survey.data.dao.PolePhotoDao
 import com.luxmap.feature.survey.data.dto.PolePhotoReviewRequestDto
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
@@ -63,11 +64,11 @@ class SubmitPolePhotoReviewSyncHandler
                 SyncOpResult.Done
             } catch (e: HttpException) {
                 when (e.code()) {
-                    409, 400 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
-                    else -> SyncOpResult.RetryLater
+                    400, 403, 404, 409 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
+                    else -> e.toSyncResult()
                 }
             } catch (e: IOException) {
-                SyncOpResult.RetryLater
+                e.toSyncResult()
             }
         }
 

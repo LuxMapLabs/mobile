@@ -91,9 +91,24 @@ class SyncQueueManagerTest {
             every { dao.observePendingCount() } returns flowOf(2)
             val manager = SyncQueueManager(dao, trigger)
 
-            manager.syncWhenOnline(flowOf(false, true, false, true))
+            manager.syncWhenOnline(flowOf(false, true, false, true), flowOf(true))
 
             coVerify(exactly = 2) { trigger.triggerNow() }
+        }
+
+    @Test
+    fun `syncWhenOnline waits for a sign in, then sends what was waiting`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            val trigger = mockk<SyncTrigger>(relaxed = true)
+            every { dao.observePendingCount() } returns flowOf(2)
+            val manager = SyncQueueManager(dao, trigger)
+
+            manager.syncWhenOnline(flowOf(true), flowOf(false))
+            coVerify(exactly = 0) { trigger.triggerNow() }
+
+            manager.syncWhenOnline(flowOf(true), flowOf(false, true))
+            coVerify(exactly = 1) { trigger.triggerNow() }
         }
 
     @Test
@@ -104,7 +119,7 @@ class SyncQueueManagerTest {
             every { dao.observePendingCount() } returns flowOf(0)
             val manager = SyncQueueManager(dao, trigger)
 
-            manager.syncWhenOnline(flowOf(true))
+            manager.syncWhenOnline(flowOf(true), flowOf(true))
 
             coVerify(exactly = 0) { trigger.triggerNow() }
         }

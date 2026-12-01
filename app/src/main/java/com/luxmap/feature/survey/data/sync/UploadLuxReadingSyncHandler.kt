@@ -5,6 +5,7 @@ import com.luxmap.core.network.errorCodeOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
 import com.luxmap.core.sync.SyncQueueDao
+import com.luxmap.core.sync.toSyncResult
 import com.luxmap.feature.survey.data.dao.LuxReadingDao
 import com.luxmap.feature.survey.data.dao.PolePhotoDao
 import com.luxmap.feature.survey.data.dto.CreateLuxReadingRequestDto
@@ -52,13 +53,13 @@ class UploadLuxReadingSyncHandler
                     } catch (retry: HttpException) {
                         failureFor(retry)
                     } catch (retry: IOException) {
-                        SyncOpResult.RetryLater
+                        retry.toSyncResult()
                     }
                 } else {
                     failureFor(e, errorCode)
                 }
             } catch (e: IOException) {
-                SyncOpResult.RetryLater
+                e.toSyncResult()
             }
         }
 
@@ -98,7 +99,7 @@ class UploadLuxReadingSyncHandler
         ): SyncOpResult =
             when (e.code()) {
                 400, 403, 404, 409 -> SyncOpResult.Failed(errorCode ?: "HTTP ${e.code()}")
-                else -> SyncOpResult.RetryLater
+                else -> e.toSyncResult()
             }
 
         private fun LocalLuxReadingEntity.protocol(): LuxProtocolDto? {

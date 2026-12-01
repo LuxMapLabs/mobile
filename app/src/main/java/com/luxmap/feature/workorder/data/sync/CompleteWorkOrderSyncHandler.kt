@@ -5,6 +5,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.network.errorBodyOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.core.sync.toSyncResult
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.CompleteWorkOrderRequestDto
 import com.luxmap.feature.workorder.data.dto.FaultOutcomeRequestDto
@@ -142,14 +143,14 @@ class CompleteWorkOrderSyncHandler
                         SyncOpResult.Failed(POLE_EVIDENCE_REQUIRED)
                     }
                     e.code() == 409 -> resolveConflict(payload.workOrderId, completion, error?.code)
-                    e.code() == 400 || e.code() == 404 -> {
+                    e.code() in setOf(400, 403, 404) -> {
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(error?.code ?: "HTTP ${e.code()}")
                     }
-                    else -> SyncOpResult.RetryLater
+                    else -> e.toSyncResult()
                 }
             } catch (e: IOException) {
-                SyncOpResult.RetryLater
+                e.toSyncResult()
             }
         }
 
@@ -164,9 +165,9 @@ class CompleteWorkOrderSyncHandler
                 try {
                     api.detail(workOrderId)
                 } catch (e: HttpException) {
-                    return SyncOpResult.RetryLater
+                    return e.toSyncResult()
                 } catch (e: IOException) {
-                    return SyncOpResult.RetryLater
+                    return e.toSyncResult()
                 }
             if (remote.woStatus in setOf("done", "verified") && remote.holdsReportOf(completion)) {
                 dao.updateCompletionSubmitStatus(workOrderId, "synced")
