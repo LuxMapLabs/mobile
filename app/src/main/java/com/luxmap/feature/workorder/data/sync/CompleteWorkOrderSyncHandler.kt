@@ -182,7 +182,7 @@ class CompleteWorkOrderSyncHandler
         }
     }
 
-private const val POLE_EVIDENCE_REQUIRED = "POLE_EVIDENCE_REQUIRED"
+internal const val POLE_EVIDENCE_REQUIRED = "POLE_EVIDENCE_REQUIRED"
 
 private fun ApiErrorBody.poleIds(): List<String> =
     ((details as? JsonObject)?.get("pole_ids") as? JsonArray)

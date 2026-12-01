@@ -12,6 +12,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EVIDENCE_REPLACEMENT_REQUIRED
 import com.luxmap.feature.workorder.data.sync.EvidenceSyncPayload
+import com.luxmap.feature.workorder.data.sync.POLE_EVIDENCE_REQUIRED
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -166,23 +167,32 @@ interface WorkOrderCompletionDao {
         now: Instant,
     )
 
+    @Query("SELECT * FROM sync_queue WHERE clientOpId IN (:clientOpIds)")
+    suspend fun operations(clientOpIds: List<String>): List<SyncQueueEntity>
+
     @Query(
         "UPDATE sync_queue SET status = 'queued', attemptCount = 0, lastError = NULL, updatedAt = :now " +
-            "WHERE id = :id AND status = 'failed'",
+            "WHERE clientOpId IN (:clientOpIds) AND status = 'failed'",
     )
-    suspend fun resetFailedCompletion(
-        id: Long,
+    suspend fun resetFailedOperations(
+        clientOpIds: List<String>,
         now: Instant,
     )
 
     @Transaction
     suspend fun retryEvidenceSubmission(workOrderId: String): Boolean {
         val operation = failedEvidenceCompletion(workOrderId) ?: return false
-        val failed = failedPhotoOperations(operation)
-        if (failed.isEmpty() || failed.any { it.lastError != SYNC_ATTEMPTS_EXHAUSTED }) return false
-        val now = Instant.now()
-        for (photo in failed) resetRetryablePhoto(photo.clientOpId, now)
-        resetFailedCompletion(operation.id, now)
+        if (operation.lastError == POLE_EVIDENCE_REQUIRED) return false
+        val payload = Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
+        val parts =
+            operations(
+                payload.evidenceClientOpIds.orEmpty() +
+                    payload.poleMediaClientOpIds.orEmpty() +
+                    payload.poleReviewClientOpIds.orEmpty(),
+            ) + operation
+        val all = parts + operations(parts.mapNotNull { it.dependsOnClientOpId })
+        if (all.any { it.status == "conflict" || it.lastError == EVIDENCE_REPLACEMENT_REQUIRED }) return false
+        resetFailedOperations(all.map { it.clientOpId }.distinct(), Instant.now())
         updateCompletionSubmitStatus(workOrderId, "pending")
         return true
     }
@@ -190,8 +200,9 @@ interface WorkOrderCompletionDao {
     @Transaction
     suspend fun reopenEvidenceSubmission(workOrderId: String): List<String>? {
         val operation = failedEvidenceCompletion(workOrderId) ?: return null
-        val rejected = failedPhotoOperations(operation).filter { it.lastError == EVIDENCE_REPLACEMENT_REQUIRED }
-        if (rejected.isEmpty()) return null
+        val failed = failedPhotoOperations(operation)
+        val (rejected, resendable) = failed.partition { it.lastError == EVIDENCE_REPLACEMENT_REQUIRED }
+        if (resendable.isNotEmpty()) resetFailedOperations(resendable.map { it.clientOpId }, Instant.now())
         val files = rejected.mapNotNull { evidenceByClientOpId(it.clientOpId)?.filePath }
         for (photo in rejected) {
             deleteFailedOperation(photo.id)
