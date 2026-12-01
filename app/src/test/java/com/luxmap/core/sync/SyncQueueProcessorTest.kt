@@ -3,6 +3,7 @@ package com.luxmap.core.sync
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -239,5 +240,52 @@ class SyncQueueProcessorTest {
             assertTrue(processor.processQueuedOps())
 
             coVerify(exactly = 1) { dao.updateStatus(1, "queued", 1, null, any()) }
+        }
+
+    @Test
+    fun `a handler that throws is retried later and does not stop the rows behind it`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            coEvery { dao.queuedRows() } returns
+                listOf(row(1, "EV-1"), row(2, "COMP-1", "complete_work_order"))
+            val throwing =
+                object : SyncOpHandler {
+                    override val opType = "upload_work_order_evidence"
+
+                    override suspend fun handle(
+                        payloadJson: String,
+                        onProgress: suspend (Long, Long) -> Unit,
+                    ): SyncOpResult = throw IllegalArgumentException("Unable to create converter")
+                }
+            val processor = SyncQueueProcessor(dao, setOf(throwing, handler("complete_work_order", SyncOpResult.Done)))
+
+            assertTrue(processor.processQueuedOps())
+
+            coVerify(exactly = 1) {
+                dao.updateStatus(1, "queued", 1, "IllegalArgumentException: Unable to create converter", any())
+            }
+            coVerify(exactly = 1) { dao.updateStatus(2, "done", 0, null, any()) }
+        }
+
+    @Test
+    fun `cancellation is not swallowed by the handler error guard`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            coEvery { dao.queuedRows() } returns listOf(row(1, "EV-1"))
+            val cancelling =
+                object : SyncOpHandler {
+                    override val opType = "upload_work_order_evidence"
+
+                    override suspend fun handle(
+                        payloadJson: String,
+                        onProgress: suspend (Long, Long) -> Unit,
+                    ): SyncOpResult = throw CancellationException("worker stopped")
+                }
+            val processor = SyncQueueProcessor(dao, setOf(cancelling))
+
+            val thrown = runCatching { processor.processQueuedOps() }.exceptionOrNull()
+
+            assertTrue(thrown is CancellationException)
+            coVerify(exactly = 0) { dao.updateStatus(1, "queued", any(), any(), any()) }
         }
 }
