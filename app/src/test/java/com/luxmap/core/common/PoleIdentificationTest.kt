@@ -59,4 +59,19 @@ class PoleIdentificationTest {
             assertEquals(direction, poleDistanceLabel(0.0, 0.0, target.first, target.second)!!.substringAfter(", "))
         }
     }
+
+    @Test
+    fun `a pole shows its own code and falls back to the id`() {
+        assertEquals("TB-047", poleDisplayCode("POLE-0047", "TB-047"))
+        assertEquals("POLE-0047", poleDisplayCode("POLE-0047", null))
+        assertEquals("POLE-0047", poleDisplayCode("POLE-0047", "  "))
+    }
+
+    @Test
+    fun `a road shows its code, then its name, then its id`() {
+        assertEquals("DX-03", segmentDisplayLabel("SEG-3", "DX-03", "Đường liên thôn 3"))
+        assertEquals("Đường liên thôn 3", segmentDisplayLabel("SEG-3", null, "Đường liên thôn 3"))
+        assertEquals("SEG-3", segmentDisplayLabel("SEG-3", " ", null))
+        assertNull(segmentDisplayLabel(null, null, null))
+    }
 }

@@ -17,4 +17,7 @@ data class PoleListItemDto(
     @SerialName("lamp_count") val lampCount: Int? = null,
     @SerialName("fixture_count") val fixtureCount: Int? = null,
     @SerialName("near_sensitive_poi") val nearSensitivePoi: Boolean? = null,
+    @SerialName("external_ref") val externalRef: String? = null,
+    @SerialName("segment_external_ref") val segmentExternalRef: String? = null,
+    @SerialName("segment_name") val segmentName: String? = null,
 )

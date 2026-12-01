@@ -21,4 +21,7 @@ data class LocalPoleListItemEntity(
     val lampCount: Int? = null,
     val fixtureCount: Int? = null,
     val nearSensitivePoi: Boolean? = null,
+    val externalRef: String? = null,
+    val segmentExternalRef: String? = null,
+    val segmentName: String? = null,
 )

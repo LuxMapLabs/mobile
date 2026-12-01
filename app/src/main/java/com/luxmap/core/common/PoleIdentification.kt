@@ -18,6 +18,19 @@ fun polePositionLabel(
     return listOfNotNull(number, segment).joinToString(", ").ifEmpty { null }
 }
 
+// external_ref is the code the unit typed when importing the asset: it is what crews and managers
+// call the pole by, but it is unique per commune only, so it is for display and never an identifier.
+fun poleDisplayCode(
+    poleId: String,
+    externalRef: String?,
+): String = externalRef?.takeIf { it.isNotBlank() } ?: poleId
+
+fun segmentDisplayLabel(
+    segmentId: String?,
+    segmentExternalRef: String?,
+    segmentName: String?,
+): String? = listOf(segmentExternalRef, segmentName, segmentId).firstOrNull { !it.isNullOrBlank() }
+
 // fixture_type is a locked enum (Contract section 1): led_road_lamp is its only value. An unknown
 // code is left out rather than shown raw.
 private val FIXTURE_TYPE_LABELS = mapOf("led_road_lamp" to "Đèn LED")
