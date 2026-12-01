@@ -82,4 +82,30 @@ class SyncQueueManagerTest {
 
             assertEquals(instant, manager.lastSyncedAt.first())
         }
+
+    @Test
+    fun `syncWhenOnline triggers a sync each time the device comes online while rows are pending`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            val trigger = mockk<SyncTrigger>(relaxed = true)
+            every { dao.observePendingCount() } returns flowOf(2)
+            val manager = SyncQueueManager(dao, trigger)
+
+            manager.syncWhenOnline(flowOf(false, true, false, true))
+
+            coVerify(exactly = 2) { trigger.triggerNow() }
+        }
+
+    @Test
+    fun `syncWhenOnline does nothing when no row is waiting`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            val trigger = mockk<SyncTrigger>(relaxed = true)
+            every { dao.observePendingCount() } returns flowOf(0)
+            val manager = SyncQueueManager(dao, trigger)
+
+            manager.syncWhenOnline(flowOf(true))
+
+            coVerify(exactly = 0) { trigger.triggerNow() }
+        }
 }
