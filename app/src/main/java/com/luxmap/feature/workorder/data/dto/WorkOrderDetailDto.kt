@@ -9,6 +9,7 @@ data class WorkOrderDetailDto(
     val title: String,
     @SerialName("task_kind") val taskKind: String,
     @SerialName("wo_status") val woStatus: String,
+    @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("due_date") val dueDate: String? = null,
     @SerialName("scheduled_date") val scheduledDate: String? = null,
     val note: String? = null,

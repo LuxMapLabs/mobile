@@ -185,4 +185,33 @@ class CompletionRecoveryTest {
             assertNull(queue.statusOf("COMP-1"))
             assertTrue(dao.evidenceByClientOpId("EV-1") != null)
         }
+
+    @Test
+    fun aSurveyReportAndItsQueueRowAreSavedTogether() =
+        runTest {
+            val report = LocalWorkOrderCompletionEntity("WO-1", "note", null, null, "COMP-1", "pending")
+            op("start:WO-1", "start_work_order", "queued")
+
+            assertTrue(dao.stageCompletion(report, CompletionSyncPayload("WO-1")))
+
+            assertEquals("start:WO-1", queue.queuedRows().single { it.clientOpId == "COMP-1" }.dependsOnClientOpId)
+            assertFalse(dao.stageCompletion(report.copy(clientOpId = "COMP-2"), CompletionSyncPayload("WO-1")))
+            assertEquals("COMP-1", dao.completionByWorkOrderId("WO-1")?.clientOpId)
+        }
+
+    @Test
+    fun aReportLeftWithoutAQueueRowIsClearedSoItCanBeSubmittedAgain() =
+        runTest {
+            dao.insertOrReplaceCompletion(
+                LocalWorkOrderCompletionEntity("WO-1", "note", null, null, "COMP-1", "pending"),
+            )
+            dao.insertOrReplaceCompletion(
+                LocalWorkOrderCompletionEntity("WO-2", "note", null, null, "COMP-2", "synced"),
+            )
+
+            pass()
+
+            assertNull(dao.completionByWorkOrderId("WO-1"))
+            assertEquals("synced", dao.completionByWorkOrderId("WO-2")?.submitStatus)
+        }
 }

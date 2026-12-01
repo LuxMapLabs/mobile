@@ -96,9 +96,13 @@ class CompleteWorkOrderSyncHandler
             val outcomes = completion.faultOutcomesJson?.let { Json.decodeFromString<List<FaultOutcome>>(it) }
 
             return try {
+                // GET also resolves an interrupted POST whose server transaction already committed.
+                val remote = api.detail(payload.workOrderId)
+                if (payload.poleLocations == null && remote.alreadyReceived(completion, payload)) {
+                    dao.updateCompletionSubmitStatus(payload.workOrderId, "synced")
+                    return SyncOpResult.Done
+                }
                 if (payload.poleLocations != null) {
-                    // GET also resolves an interrupted POST whose server transaction already committed.
-                    val remote = api.detail(payload.workOrderId)
                     if (remote.taskKind != "pole_gps_update") {
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "conflict")
                         return SyncOpResult.Conflict("Loại công việc trên máy chủ đã thay đổi.")
@@ -117,8 +121,8 @@ class CompleteWorkOrderSyncHandler
                         return SyncOpResult.Conflict("Máy chủ đã nhận một báo cáo GPS khác. Cần đối chiếu.")
                     }
                 }
-                if (payload.poleLocations != null && !payload.postStarted) {
-                    payload = payload.copy(postStarted = true)
+                if (!payload.postStarted) {
+                    payload = payload.copy(postStarted = true, baselineUpdatedAt = remote.updatedAt)
                     dao.updateCompletionPayload(completion.clientOpId, Json.encodeToString(payload))
                 }
                 api.complete(
@@ -192,6 +196,17 @@ private fun ApiErrorBody.poleIds(): List<String> =
 private fun WorkOrderDetailDto.holdsReportOf(completion: LocalWorkOrderCompletionEntity) =
     reportNote?.trim() == completion.reportNote.trim() &&
         materialsUsed.orEmpty().trim() == completion.materialsUsed.orEmpty().trim()
+
+// A manager may have returned the report after it arrived but before this device heard about it. The order
+// changing since the first attempt tells that apart from an earlier round that used the same words.
+private fun WorkOrderDetailDto.alreadyReceived(
+    completion: LocalWorkOrderCompletionEntity,
+    payload: CompletionSyncPayload,
+): Boolean {
+    if (!payload.postStarted || !holdsReportOf(completion)) return false
+    val returned = woStatus == "in_progress" && !reviewNote.isNullOrBlank()
+    return woStatus in setOf("done", "verified") || (returned && updatedAt != payload.baselineUpdatedAt)
+}
 
 private fun WorkOrderDetailDto.matchesGpsReport(
     completion: LocalWorkOrderCompletionEntity,

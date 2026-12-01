@@ -23,6 +23,7 @@ class SyncQueueProcessor
             onRowProgress: suspend (clientOpId: String, bytesSent: Long, totalBytes: Long) -> Unit = { _, _, _ -> },
         ): Boolean =
             mutex.withLock {
+                dao.clearOrphanCompletions()
                 dao.reconcileCompletions()
                 var stillPending = false
                 val seenRowIds = mutableSetOf<Long>()
