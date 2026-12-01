@@ -11,11 +11,13 @@ interface SyncQueueDao {
     @Insert
     suspend fun insert(row: SyncQueueEntity): Long
 
-    // Evidence uploads can resume after a worker interruption because the API deduplicates their client operation IDs.
+    // These ops can resume after a worker interruption: the API deduplicates their client operation IDs
+    // (uploads, lux readings), ignores a repeated review, and a repeated start is resolved by the handler.
     @Query(
         "SELECT * FROM sync_queue WHERE status = 'queued' OR " +
             "(status = 'syncing' AND opType IN (" +
-            "'upload_work_order_evidence', 'upload_pole_photo', 'upload_pole_video')) OR " +
+            "'upload_work_order_evidence', 'upload_pole_photo', 'upload_pole_video', " +
+            "'upload_lux_reading', 'submit_pole_photo_review', 'start_work_order')) OR " +
             "(status = 'syncing' AND opType = 'complete_work_order' AND clientOpId IN (" +
             "SELECT completion.clientOpId FROM local_work_order_completion AS completion " +
             "INNER JOIN local_pole_gps_order AS gps ON gps.workOrderId = completion.workOrderId)) " +
