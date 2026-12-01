@@ -36,6 +36,7 @@ data class PoleListRowState(
     val aiStatus: String? = null,
     val cvState: String? = null,
     val confidence: Double? = null,
+    val mediaType: String = "photo",
 ) {
     // Every route pole needs an answer before "Hoàn tất": a labelled photo, a skip reason, or a
     // confirmed AI result for a video.
@@ -58,13 +59,14 @@ data class AiMismatch(
     val observation: Observation,
     val cvState: String?,
     val confidence: Double?,
+    val mediaType: String = "photo",
 )
 
 fun PoleListRowState.aiMismatch(): AiMismatch? {
     val seen = observation ?: return null
     val path = filePath ?: return null
     if (aiStatus == null || (isConclusive(cvState) && cvState == seen.wireValue)) return null
-    return AiMismatch(poleId, position, path, seen, cvState, confidence)
+    return AiMismatch(poleId, position, path, seen, cvState, confidence, mediaType)
 }
 
 sealed interface PoleListUiState {

@@ -82,7 +82,7 @@ class UploadPolePhotoSyncHandler
                                 SyncOpResult.Conflict(code ?: "conflict")
                             }
                         }
-                        400, 403, 404, 415 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
+                        400, 403, 404, 413, 415 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
                         else -> SyncOpResult.RetryLater
                     }
                 } catch (e: IOException) {

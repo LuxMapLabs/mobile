@@ -208,6 +208,7 @@ class PoleListViewModel
             val aiStatus: String?,
             val cvState: String?,
             val confidence: Double?,
+            val mediaType: String,
         )
 
         private fun load() {
@@ -256,6 +257,7 @@ class PoleListViewModel
                                                     aiStatus = photo.aiStatus,
                                                     cvState = photo.cvState,
                                                     confidence = photo.confidence,
+                                                    mediaType = photo.mediaType,
                                                 )
                                             }
                                         }
@@ -292,6 +294,7 @@ class PoleListViewModel
                                             aiStatus = info?.aiStatus,
                                             cvState = info?.cvState,
                                             confidence = info?.confidence,
+                                            mediaType = info?.mediaType ?: "photo",
                                         )
                                     },
                                 isStale = result.isStale,

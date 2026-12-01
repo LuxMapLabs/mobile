@@ -247,8 +247,14 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                 PoleSurveySummaryRoute(
                     viewModel = hiltViewModel(parentEntry),
                     onBack = { navController.popBackStack() },
-                    onRetake = { poleId ->
-                        navController.navigate(Routes.PolePhotoCapture.createRoute(summaryWorkOrderId, poleId))
+                    onRetake = { poleId, mediaType ->
+                        navController.navigate(
+                            if (mediaType == "video") {
+                                Routes.PoleVideoCapture.createRoute(summaryWorkOrderId, poleId)
+                            } else {
+                                Routes.PolePhotoCapture.createRoute(summaryWorkOrderId, poleId)
+                            },
+                        )
                     },
                     // Back to the work order the survey was opened from, past the pole list.
                     onSurveyCompleted = {
@@ -339,6 +345,11 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             popUpTo(backStackEntry.destination.id) { inclusive = true }
                         }
                     },
+                    onRecordVideo = { videoPoleId ->
+                        navController.navigate(
+                            Routes.PoleVideoCapture.createRoute(captureWorkOrderId, videoPoleId, route = true),
+                        )
+                    },
                 )
             }
             composable(
@@ -351,8 +362,13 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             type = NavType.StringType
                             defaultValue = "camera"
                         },
+                        navArgument("route") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
                     ),
             ) { backStackEntry ->
+                val captureVideoWorkOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
                 val captureVideoPoleId = backStackEntry.arguments?.getString("poleId") ?: return@composable
                 val captureVideoSource =
                     PoleVideoCaptureSource.entries.firstOrNull {
@@ -362,6 +378,18 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     poleId = captureVideoPoleId,
                     source = captureVideoSource,
                     onDone = { navController.popBackStack() },
+                    onNextPole = { nextPoleId, handoff ->
+                        navController.navigate(
+                            Routes.PolePhotoCapture.createRoute(
+                                captureVideoWorkOrderId,
+                                nextPoleId,
+                                route = true,
+                                saved = handoff,
+                            ),
+                        ) {
+                            popUpTo(Routes.PolePhotoCapture.route) { inclusive = true }
+                        }
+                    },
                 )
             }
             composable(

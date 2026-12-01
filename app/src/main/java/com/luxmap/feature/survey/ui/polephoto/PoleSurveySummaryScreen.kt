@@ -1,6 +1,8 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,7 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -25,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -48,7 +54,7 @@ import kotlin.math.roundToInt
 fun PoleSurveySummaryRoute(
     viewModel: PoleListViewModel,
     onBack: () -> Unit,
-    onRetake: (poleId: String) -> Unit,
+    onRetake: (poleId: String, mediaType: String) -> Unit,
     onSurveyCompleted: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -86,7 +92,7 @@ fun PoleSurveySummaryRoute(
 fun PoleSurveySummaryScreen(
     state: PoleListUiState.Success,
     onBack: () -> Unit,
-    onRetake: (poleId: String) -> Unit,
+    onRetake: (poleId: String, mediaType: String) -> Unit,
     onSubmit: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     showSubmitted: Boolean = false,
@@ -120,8 +126,8 @@ fun PoleSurveySummaryScreen(
                 item {
                     LuxBanner(
                         message =
-                            "Máy chủ chưa nhận ảnh của ${rejected.joinToString(", ") { it.poleId }}. " +
-                                "Quay lại danh sách để chụp lại hoặc bỏ qua cột.",
+                            "Máy chủ chưa nhận ảnh hoặc video của ${rejected.joinToString(", ") { it.poleId }}. " +
+                                "Quay lại danh sách để chụp hoặc quay lại, hoặc bỏ qua cột.",
                         tone = LuxBannerTone.WARNING,
                     )
                 }
@@ -130,7 +136,7 @@ fun PoleSurveySummaryScreen(
                 item {
                     LuxBanner(
                         message =
-                            "${state.awaitingAiCount} ảnh chưa được AI đọc (chưa tải lên). " +
+                            "${state.awaitingAiCount} cột chưa được AI đọc (ảnh hoặc video chưa tải lên). " +
                                 "Bạn vẫn gửi được, Quản lý sẽ đối chiếu sau.",
                         tone = LuxBannerTone.INFO,
                     )
@@ -139,7 +145,7 @@ fun PoleSurveySummaryScreen(
             if (mismatches.isEmpty() && state.aiReadCount > 0) {
                 item {
                     LuxBanner(
-                        message = "AI đồng ý với bạn ở tất cả ảnh đã đọc.",
+                        message = "AI đồng ý với bạn ở tất cả cột đã đọc.",
                         tone = LuxBannerTone.SUCCESS,
                     )
                 }
@@ -160,7 +166,7 @@ fun PoleSurveySummaryScreen(
                         mismatch = mismatch,
                         isKept = mismatch.poleId in keptPoleIds,
                         onKeep = { keptPoleIds = keptPoleIds + mismatch.poleId },
-                        onRetake = { onRetake(mismatch.poleId) },
+                        onRetake = { onRetake(mismatch.poleId, mismatch.mediaType) },
                     )
                 }
             }
@@ -210,12 +216,29 @@ private fun MismatchCard(
 ) {
     LuxCard(modifier = Modifier.testTag("mismatch_${mismatch.poleId}")) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            AsyncImage(
-                model = mismatch.filePath,
-                contentDescription = "Ảnh cột ${mismatch.poleId}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
-            )
+            if (mismatch.mediaType == "video") {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(88.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Videocam,
+                        contentDescription = "Video cột ${mismatch.poleId}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = mismatch.filePath,
+                    contentDescription = "Ảnh cột ${mismatch.poleId}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
                     text = mismatch.position?.let { "Cột $it, ${mismatch.poleId}" } ?: mismatch.poleId,
@@ -239,7 +262,13 @@ private fun MismatchCard(
         } else {
             LuxActionPair(
                 modifier = Modifier.padding(top = Spacing.md),
-                secondary = { LuxSecondaryButton(text = "Chụp lại", onClick = onRetake, modifier = it) },
+                secondary = {
+                    LuxSecondaryButton(
+                        text = if (mismatch.mediaType == "video") "Quay lại" else "Chụp lại",
+                        onClick = onRetake,
+                        modifier = it,
+                    )
+                },
                 primary = { LuxSecondaryButton(text = "Giữ nhãn của tôi", onClick = onKeep, modifier = it) },
             )
         }
@@ -252,7 +281,7 @@ private fun aiLabel(mismatch: AiMismatch): String =
             val confidence = mismatch.confidence?.let { " (${(it * 100).roundToInt()}%)" }.orEmpty()
             "AI: ${cvStateLabel(mismatch.cvState)}$confidence"
         }
-        null -> "AI không đọc được ảnh"
+        null -> if (mismatch.mediaType == "video") "AI không đọc được video" else "AI không đọc được ảnh"
         else -> "AI chưa kết luận được"
     }
 

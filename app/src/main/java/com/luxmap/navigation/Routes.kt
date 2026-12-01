@@ -58,13 +58,15 @@ sealed interface Routes {
     }
 
     data object PoleVideoCapture : Routes {
-        override val route = "survey/pole-videos/{workOrderId}/capture/{poleId}?source={source}"
+        override val route = "survey/pole-videos/{workOrderId}/capture/{poleId}?source={source}&route={route}"
 
+        // route = true: reached from the route pole card, so saving moves on to the next pole.
         fun createRoute(
             workOrderId: String,
             poleId: String,
             source: String = "camera",
-        ) = "survey/pole-videos/$workOrderId/capture/$poleId?source=$source"
+            route: Boolean = false,
+        ) = "survey/pole-videos/$workOrderId/capture/$poleId?source=$source&route=$route"
     }
 
     data object Map : Routes {
