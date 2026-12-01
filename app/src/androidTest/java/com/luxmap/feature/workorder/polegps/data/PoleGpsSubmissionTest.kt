@@ -333,7 +333,7 @@ class PoleGpsSubmissionTest {
         }
 
     @Test
-    fun interrupted_GPS_complete_is_selected_for_recovery() =
+    fun interrupted_complete_is_selected_for_recovery() =
         runTest {
             db.poleGpsDao().upsertOrder(LocalPoleGpsOrderEntity("WO-1", "{}", at))
             measure()
@@ -345,6 +345,6 @@ class PoleGpsSubmissionTest {
                 report.copy(workOrderId = "WO-OTHER", clientOpId = "COMP-OTHER"),
             )
             db.syncQueueDao().insert(operation.copy(id = 0, clientOpId = "COMP-OTHER", status = "syncing"))
-            assertFalse(db.syncQueueDao().queuedRows().any { it.clientOpId == "COMP-OTHER" })
+            assertTrue(db.syncQueueDao().queuedRows().any { it.clientOpId == "COMP-OTHER" })
         }
 }

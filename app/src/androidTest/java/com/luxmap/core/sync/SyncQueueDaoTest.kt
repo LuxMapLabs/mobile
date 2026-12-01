@@ -70,16 +70,17 @@ class SyncQueueDaoTest {
             dao.insert(row("START-1", opType = "start_work_order", status = "syncing"))
             dao.insert(row("REVIEW-1", opType = "submit_pole_photo_review", status = "syncing"))
             dao.insert(row("LUX-1", opType = "upload_lux_reading", status = "syncing"))
+            dao.insert(row("COMP-1", opType = "complete_work_order", status = "syncing"))
 
             val ids = dao.queuedRows().map { it.clientOpId }.toSet()
 
-            assertEquals(setOf("START-1", "REVIEW-1", "LUX-1"), ids)
+            assertEquals(setOf("START-1", "REVIEW-1", "LUX-1", "COMP-1"), ids)
         }
 
     @Test
-    fun queuedRowsLeavesAnInterruptedCompletionAloneBecauseSendingItAgainCanConflict() =
+    fun queuedRowsLeavesOtherInterruptedRowsAlone() =
         runTest {
-            dao.insert(row("COMP-1", opType = "complete_work_order", status = "syncing"))
+            dao.insert(row("OTHER-1", opType = "something_else", status = "syncing"))
 
             assertEquals(0, dao.queuedRows().size)
         }
