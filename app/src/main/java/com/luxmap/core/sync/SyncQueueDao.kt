@@ -3,6 +3,7 @@ package com.luxmap.core.sync
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -48,8 +49,49 @@ interface SyncQueueDao {
     @Query("SELECT * FROM sync_queue WHERE clientOpId IN (:clientOpIds)")
     fun observeStatusesFor(clientOpIds: List<String>): Flow<List<SyncQueueEntity>>
 
-    @Query("SELECT status FROM sync_queue WHERE clientOpId = :clientOpId LIMIT 1")
+    @Query("SELECT status FROM sync_queue WHERE clientOpId = :clientOpId ORDER BY id DESC LIMIT 1")
     suspend fun statusOf(clientOpId: String): String?
+
+    @Query(
+        "UPDATE sync_queue SET status = 'queued', attemptCount = 0, lastError = NULL, updatedAt = :now " +
+            "WHERE clientOpId = :clientOpId AND status NOT IN ('queued', 'syncing')",
+    )
+    suspend fun requeue(
+        clientOpId: String,
+        now: Instant,
+    )
+
+    @Query("UPDATE sync_queue SET status = 'done', lastError = NULL, updatedAt = :now WHERE clientOpId = :clientOpId")
+    suspend fun markDone(
+        clientOpId: String,
+        now: Instant,
+    )
+
+    @Query(
+        "SELECT clientOpId FROM sync_queue WHERE dependsOnClientOpId IN (:clientOpIds) " +
+            "AND status = 'failed' AND lastError = '$DEPENDENCY_FAILED'",
+    )
+    suspend fun blockedBy(clientOpIds: List<String>): List<String>
+
+    @Query(
+        "UPDATE local_work_order_completion SET submitStatus = 'pending' " +
+            "WHERE submitStatus = 'failed' AND clientOpId IN (:clientOpIds)",
+    )
+    suspend fun markCompletionsPending(clientOpIds: List<String>)
+
+    @Transaction
+    suspend fun releaseBlockedBy(
+        clientOpId: String,
+        now: Instant,
+    ) {
+        var parents = listOf(clientOpId)
+        while (parents.isNotEmpty()) {
+            val blocked = blockedBy(parents)
+            resetFailedOps(blocked, now)
+            markCompletionsPending(blocked)
+            parents = blocked
+        }
+    }
 
     // Only resets 'failed' rows, never 'conflict' - a conflict must stay for a human to resolve,
     // not get silently retried.

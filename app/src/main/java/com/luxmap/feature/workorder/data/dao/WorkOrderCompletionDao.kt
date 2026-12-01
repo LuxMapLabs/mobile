@@ -70,6 +70,9 @@ interface WorkOrderCompletionDao {
         clientOpId: String,
     ): String?
 
+    @Query("SELECT clientOpId FROM sync_queue WHERE clientOpId = 'start:' || :workOrderId AND status != 'done' LIMIT 1")
+    suspend fun startDependency(workOrderId: String): String?
+
     @Insert
     suspend fun insertSubmissionQueueRows(rows: List<SyncQueueEntity>)
 
@@ -85,6 +88,7 @@ interface WorkOrderCompletionDao {
         val evidence = evidenceForCompletion(workOrderId, kind)
         check(kind != "after" || evidence.isNotEmpty()) { "An after photo is required for repair completion" }
         val now = Instant.now()
+        val start = startDependency(workOrderId)
         val operations =
             buildList {
                 for (photo in evidence) {
@@ -97,11 +101,13 @@ interface WorkOrderCompletionDao {
                             "upload_work_order_evidence",
                             Json.encodeToString(EvidenceSyncPayload(photo.clientOpId)),
                             now,
+                            start,
                         ),
                     )
                 }
                 val payload = CompletionSyncPayload(workOrderId, evidence.map { it.clientOpId })
-                add(submissionQueueRow(completion.clientOpId, "complete_work_order", Json.encodeToString(payload), now))
+                val payloadJson = Json.encodeToString(payload)
+                add(submissionQueueRow(completion.clientOpId, "complete_work_order", payloadJson, now, start))
             }
         insertOrReplaceCompletion(completion)
         insertSubmissionQueueRows(operations)
@@ -316,11 +322,12 @@ private fun submissionQueueRow(
     opType: String,
     payloadJson: String,
     now: Instant,
+    dependsOnClientOpId: String?,
 ) = SyncQueueEntity(
     clientOpId = clientOpId,
     opType = opType,
     payloadJson = payloadJson,
-    dependsOnClientOpId = null,
+    dependsOnClientOpId = dependsOnClientOpId,
     status = "queued",
     createdAt = now,
     updatedAt = now,

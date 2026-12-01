@@ -702,7 +702,10 @@ private fun WorkOrderDetailContent(
                     )
                 }
             }
-            if ("complete" in detail.allowedActions && state.localCompletion?.submitStatus == "failed") {
+            if (
+                ("complete" in detail.allowedActions || detail.startFailed) &&
+                state.localCompletion?.submitStatus == "failed"
+            ) {
                 EvidenceRecoveryActions(
                     state = state,
                     onRecover = onRecoverEvidence,

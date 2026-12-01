@@ -27,6 +27,7 @@ data class WorkOrderDetail(
     // Started on this device without signal: the start is queued and sent when the network
     // returns. The order is shown as in progress meanwhile.
     val startPendingSync: Boolean = false,
+    val startFailed: Boolean = false,
 )
 
 data class WorkOrderAttachment(

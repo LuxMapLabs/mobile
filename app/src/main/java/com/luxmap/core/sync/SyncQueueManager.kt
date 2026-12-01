@@ -29,9 +29,35 @@ class SyncQueueManager
             return opId.takeIf { dao.statusOf(it).let { status -> status != null && status != "done" } }
         }
 
-        // Suspends until the offline start of this work order has reached the server.
+        suspend fun startStatusOf(workOrderId: String): String? = dao.statusOf(startOpId(workOrderId))
+
+        // Reuses the row of an earlier start that failed, so whatever waits for it is sent as well.
+        suspend fun startOffline(
+            workOrderId: String,
+            payloadJson: String,
+        ) {
+            val opId = startOpId(workOrderId)
+            if (dao.statusOf(opId) == null) return enqueue(START_WORK_ORDER_OP, payloadJson, opId)
+            val now = Instant.now()
+            dao.requeue(opId, now)
+            dao.releaseBlockedBy(opId, now)
+            triggerSync()
+        }
+
+        suspend fun confirmStart(workOrderId: String) {
+            val opId = startOpId(workOrderId)
+            if (dao.statusOf(opId) != "failed") return
+            val now = Instant.now()
+            dao.markDone(opId, now)
+            dao.releaseBlockedBy(opId, now)
+            triggerSync()
+        }
+
+        // Suspends until the offline start of this work order has reached the server or been refused.
         suspend fun awaitStartSent(workOrderId: String) {
-            dao.observeStatusesFor(listOf(startOpId(workOrderId))).first { rows -> rows.all { it.status == "done" } }
+            dao.observeStatusesFor(listOf(startOpId(workOrderId))).first { rows ->
+                rows.none { it.status == "queued" || it.status == "syncing" }
+            }
         }
 
         suspend fun triggerSync() {

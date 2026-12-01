@@ -10,6 +10,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsDetailSync
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -52,13 +53,12 @@ class RealWorkOrderDetailRepositoryTest {
 
             override suspend fun clear() = saved.clear()
         }
-    private var startQueued = false
+    private var startStatus: String? = null
     private val queue =
         mockk<SyncQueueManager> {
-            coEvery { pendingStartOf(WORK_ORDER_ID) } answers {
-                SyncQueueManager.startOpId(WORK_ORDER_ID).takeIf { startQueued }
-            }
-            coEvery { enqueue(any(), any(), any(), any()) } answers { startQueued = true }
+            coEvery { startStatusOf(WORK_ORDER_ID) } answers { startStatus }
+            coEvery { startOffline(any(), any()) } answers { startStatus = "queued" }
+            coEvery { confirmStart(any()) } returns Unit
         }
 
     @Test
@@ -186,14 +186,7 @@ class RealWorkOrderDetailRepositoryTest {
             assertEquals("in_progress", started.woStatus)
             assertTrue(started.startPendingSync)
             assertTrue("complete" in started.allowedActions && "start" !in started.allowedActions)
-            coVerify {
-                queue.enqueue(
-                    opType = "start_work_order",
-                    payloadJson = any(),
-                    clientOpId = "start:$WORK_ORDER_ID",
-                    dependsOnClientOpId = null,
-                )
-            }
+            coVerify { queue.startOffline(WORK_ORDER_ID, any()) }
             // Reopened offline later, the order still reads as started, from the saved copy.
             repository.observeWorkOrderDetail(WORK_ORDER_ID).test {
                 assertEquals("in_progress", awaitItem()?.woStatus)
@@ -212,6 +205,35 @@ class RealWorkOrderDetailRepositoryTest {
             val result = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue).start(WORK_ORDER_ID)
 
             assertTrue(result.exceptionOrNull() is IOException)
-            coVerify(exactly = 0) { queue.enqueue(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { queue.startOffline(any(), any()) }
+        }
+
+    @Test
+    fun `an order whose offline start failed offers Start again with a notice`() =
+        runTest {
+            startStatus = "failed"
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.detail(WORK_ORDER_ID) } returns detailDto()
+            val repository = RealWorkOrderDetailRepository(api, mockk(relaxed = true), snapshots, queue)
+
+            val detail = repository.observeWorkOrderDetail(WORK_ORDER_ID).first()!!
+
+            assertEquals("assigned", detail.woStatus)
+            assertTrue(detail.startFailed && "start" in detail.allowedActions)
+            coVerify(exactly = 0) { queue.confirmStart(any()) }
+        }
+
+    @Test
+    fun `a start the server confirms, directly or on reload, releases what was waiting for it`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.start(WORK_ORDER_ID) } returns detailDto().copy(woStatus = "in_progress")
+            coEvery { api.detail(WORK_ORDER_ID) } returns detailDto().copy(woStatus = "in_progress")
+            val repository = RealWorkOrderDetailRepository(api, mockk(relaxed = true), snapshots, queue)
+
+            repository.start(WORK_ORDER_ID).getOrThrow()
+            repository.observeWorkOrderDetail(WORK_ORDER_ID).first()
+
+            coVerify(exactly = 2) { queue.confirmStart(WORK_ORDER_ID) }
         }
 }

@@ -44,6 +44,14 @@ fun workOrderMessages(
                 tone = WorkOrderMessageTone.INFO,
             )
     }
+    if (detail.startFailed) {
+        candidates +=
+            WorkOrderMessage(
+                title = "Chưa gửi được lệnh Bắt đầu",
+                body = "Ảnh và báo cáo vẫn còn trên máy. Bấm Bắt đầu hoặc Gửi lại báo cáo để gửi lại.",
+                tone = WorkOrderMessageTone.WARNING,
+            )
+    }
     if (isPastSchedule && status == WorkOrderStatus.IN_PROGRESS) {
         candidates +=
             WorkOrderMessage(
