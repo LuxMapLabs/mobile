@@ -28,24 +28,24 @@ class ConnectivityObserver
 
         val isOnline: Flow<Boolean> =
             callbackFlow {
+                val networks = OnlineNetworks<Network>()
                 val callback =
                     object : ConnectivityManager.NetworkCallback() {
                         override fun onAvailable(network: Network) {
-                            trySend(hasInternetCapability())
+                            trySend(networks.available(network))
                         }
 
                         override fun onLost(network: Network) {
-                            trySend(hasInternetCapability())
-                        }
-
-                        override fun onCapabilitiesChanged(
-                            network: Network,
-                            networkCapabilities: NetworkCapabilities,
-                        ) {
-                            trySend(hasInternetCapability())
+                            trySend(networks.lost(network))
                         }
                     }
-                connectivityManager.registerNetworkCallback(NetworkRequest.Builder().build(), callback)
+                val request =
+                    NetworkRequest
+                        .Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        .build()
+                connectivityManager.registerNetworkCallback(request, callback)
                 trySend(hasInternetCapability())
                 awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
             }.distinctUntilChanged()
