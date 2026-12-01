@@ -7,8 +7,10 @@ import org.junit.Test
 
 class SyncWorkPolicyTest {
     @Test
-    fun `a pass that is running is kept so it picks up the new rows itself`() {
-        assertEquals(ExistingWorkPolicy.KEEP, syncWorkPolicy(listOf(WorkInfo.State.RUNNING)))
+    fun `a row added while a pass is finishing gets one pass of its own right after it`() {
+        val running = listOf(WorkInfo.State.RUNNING)
+        assertEquals(ExistingWorkPolicy.APPEND_OR_REPLACE, syncWorkPolicy(running))
+        assertEquals(ExistingWorkPolicy.KEEP, syncWorkPolicy(running + WorkInfo.State.BLOCKED))
     }
 
     @Test
