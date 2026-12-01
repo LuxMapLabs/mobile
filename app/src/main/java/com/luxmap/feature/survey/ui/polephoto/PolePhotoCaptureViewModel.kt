@@ -69,6 +69,8 @@ class PolePhotoCaptureViewModel
         val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
         private val _pole = MutableStateFlow<PoleListItem?>(null)
         val pole: StateFlow<PoleListItem?> = _pole.asStateFlow()
+        private val _previousPoleLabel = MutableStateFlow<String?>(null)
+        val previousPoleLabel: StateFlow<String?> = _previousPoleLabel.asStateFlow()
 
         // True when the photo could not be written to this device - the preview stays open so
         // the engineer can retry instead of the photo being silently dropped.
@@ -82,6 +84,9 @@ class PolePhotoCaptureViewModel
                 routeProgressOf(poles, poleId)?.let { (position, item) ->
                     _progress.value = position
                     _pole.value = item
+                }
+                previousPole?.let { previous ->
+                    _previousPoleLabel.value = poles.firstOrNull { it.poleId == previous.poleId }?.displayCode
                 }
             }
         }

@@ -1,5 +1,8 @@
 package com.luxmap.feature.survey.data
 
+import com.luxmap.core.common.poleDisplayCode
+import com.luxmap.core.common.segmentDisplayLabel
+
 data class PoleListItem(
     val poleId: String,
     val position: Int?,
@@ -13,7 +16,13 @@ data class PoleListItem(
     val lampCount: Int? = null,
     val fixtureCount: Int? = null,
     val nearSensitivePoi: Boolean? = null,
-)
+    val externalRef: String? = null,
+    val segmentExternalRef: String? = null,
+    val segmentName: String? = null,
+) {
+    val displayCode: String get() = poleDisplayCode(poleId, externalRef)
+    val segmentLabel: String? get() = segmentDisplayLabel(segmentId, segmentExternalRef, segmentName)
+}
 
 data class PoleListResult(
     val poles: List<PoleListItem>,

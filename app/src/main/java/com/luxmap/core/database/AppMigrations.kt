@@ -217,3 +217,12 @@ val MIGRATION_35_36: Migration =
             db.execSQL("ALTER TABLE local_pole_gps_measurement ADD COLUMN observedLampState TEXT")
         }
     }
+
+val MIGRATION_36_37: Migration =
+    object : Migration(36, 37) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN externalRef TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN segmentExternalRef TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN segmentName TEXT")
+        }
+    }

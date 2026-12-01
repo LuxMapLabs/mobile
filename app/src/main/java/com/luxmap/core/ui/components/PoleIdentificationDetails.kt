@@ -53,10 +53,11 @@ fun PoleIdentificationDetails(
     phoneLat: Double? = null,
     phoneLng: Double? = null,
     showLocation: Boolean = true,
+    segmentLabel: String? = null,
 ) {
     var expanded by rememberSaveable(poleId) { mutableStateOf(false) }
     val context = LocalContext.current
-    val positionLabel = polePositionLabel(position, segmentId)
+    val positionLabel = polePositionLabel(position, segmentLabel ?: segmentId)
     val lampLabel = poleLampLabel(fixtureType, lampWatt, lampCount, fixtureCount)
     Row(modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

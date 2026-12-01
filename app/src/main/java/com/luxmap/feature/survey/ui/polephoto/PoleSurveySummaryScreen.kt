@@ -126,7 +126,7 @@ fun PoleSurveySummaryScreen(
                 item {
                     LuxBanner(
                         message =
-                            "Máy chủ chưa nhận ảnh hoặc video của ${rejected.joinToString(", ") { it.poleId }}. " +
+                            "Máy chủ chưa nhận ảnh hoặc video của ${rejected.joinToString(", ") { it.displayCode }}. " +
                                 "Quay lại danh sách để chụp hoặc quay lại, hoặc bỏ qua cột.",
                         tone = LuxBannerTone.WARNING,
                     )
@@ -227,21 +227,21 @@ private fun MismatchCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Videocam,
-                        contentDescription = "Video cột ${mismatch.poleId}",
+                        contentDescription = "Video cột ${mismatch.displayCode}",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 AsyncImage(
                     model = mismatch.filePath,
-                    contentDescription = "Ảnh cột ${mismatch.poleId}",
+                    contentDescription = "Ảnh cột ${mismatch.displayCode}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
-                    text = mismatch.position?.let { "Cột $it, ${mismatch.poleId}" } ?: mismatch.poleId,
+                    text = mismatch.position?.let { "Cột $it, ${mismatch.displayCode}" } ?: mismatch.displayCode,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(text = "Bạn: ${mismatch.observation.label}", style = MaterialTheme.typography.bodyLarge)

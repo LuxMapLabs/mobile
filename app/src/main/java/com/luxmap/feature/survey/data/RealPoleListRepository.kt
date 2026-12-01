@@ -49,6 +49,9 @@ internal fun PoleListItemDto.toDomain() =
         lampCount = lampCount,
         fixtureCount = fixtureCount,
         nearSensitivePoi = nearSensitivePoi,
+        externalRef = externalRef,
+        segmentExternalRef = segmentExternalRef,
+        segmentName = segmentName,
     )
 
 internal fun PoleListItem.toEntity(workOrderId: String) =
@@ -61,6 +64,9 @@ internal fun PoleListItem.toEntity(workOrderId: String) =
         lampCount = lampCount,
         fixtureCount = fixtureCount,
         nearSensitivePoi = nearSensitivePoi,
+        externalRef = externalRef,
+        segmentExternalRef = segmentExternalRef,
+        segmentName = segmentName,
     )
 
 internal fun LocalPoleListItemEntity.toDomain() =
@@ -73,4 +79,7 @@ internal fun LocalPoleListItemEntity.toDomain() =
         lampCount = lampCount,
         fixtureCount = fixtureCount,
         nearSensitivePoi = nearSensitivePoi,
+        externalRef = externalRef,
+        segmentExternalRef = segmentExternalRef,
+        segmentName = segmentName,
     )

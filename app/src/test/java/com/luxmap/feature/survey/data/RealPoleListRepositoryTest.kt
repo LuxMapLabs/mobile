@@ -99,6 +99,33 @@ class RealPoleListRepositoryTest {
         }
 
     @Test
+    fun `keeps the pole and road codes through the cache and back`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<PoleListCacheDao>(relaxed = true)
+            val dto =
+                PoleListItemDto(
+                    "P1",
+                    1,
+                    fixtureStatus = "normal",
+                    segmentId = "SEG-1",
+                    externalRef = "TB-047",
+                    segmentExternalRef = "DX-03",
+                    segmentName = "Đường liên thôn 3",
+                )
+            coEvery { api.poles("W") } returns PagedResultDto(1, 1, 1, listOf(dto))
+
+            val fresh = RealPoleListRepository(api, dao).poles("W").getOrThrow().poles.single()
+            coEvery { dao.byWorkOrder("W") } returns listOf(fresh.toEntity("W"))
+            val cached = RealPoleListRepository(api, dao).cachedPoles("W").single()
+
+            assertEquals("TB-047", fresh.externalRef)
+            assertEquals("DX-03", fresh.segmentExternalRef)
+            assertEquals("Đường liên thôn 3", fresh.segmentName)
+            assertEquals(fresh, cached)
+        }
+
+    @Test
     fun `returns failure when the backend rejects the request and there is no cache`() =
         runTest {
             val api = mockk<WorkOrdersApi>()

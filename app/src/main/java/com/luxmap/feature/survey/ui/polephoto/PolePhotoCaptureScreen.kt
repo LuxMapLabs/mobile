@@ -58,6 +58,8 @@ fun PolePhotoCaptureRoute(
     val locationMissing by viewModel.locationMissing.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
+    val previousPoleLabel by viewModel.previousPoleLabel.collectAsState()
+    val poleLabel = pole?.displayCode ?: poleId
     val saveFailed by viewModel.saveFailed.collectAsState()
     var observation by remember { mutableStateOf<Observation?>(null) }
 
@@ -213,9 +215,11 @@ fun PolePhotoCaptureRoute(
         if (showRoutePrompt && fileToPreview == null) {
             RoutePoleCard(
                 poleId = poleId,
+                poleLabel = poleLabel,
                 progress = progress,
                 pole = pole,
                 previous = viewModel.previousPole,
+                previousLabel = previousPoleLabel,
                 cameraWasClosed = cameraWasClosed,
                 onCapture = ::requestCamera,
                 onRecordVideo = { onRecordVideo(poleId) },
@@ -225,7 +229,7 @@ fun PolePhotoCaptureRoute(
             )
             if (showSkipReasons) {
                 SkipReasonSheet(
-                    poleId = poleId,
+                    poleLabel = poleLabel,
                     isMissingLocation = pole?.isMissingLocation() == true,
                     onDismiss = { showSkipReasons = false },
                     onPick = { reason ->
@@ -237,7 +241,7 @@ fun PolePhotoCaptureRoute(
         } else if (fileToPreview != null) {
             PolePhotoPreview(
                 file = fileToPreview,
-                title = routeTitle(poleId, progress),
+                title = routeTitle(poleLabel, progress),
                 footer =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }

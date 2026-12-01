@@ -48,6 +48,9 @@ data class PoleListRowState(
 
     val isMissingLocation: Boolean
         get() = identification?.isMissingLocation() == true
+
+    val displayCode: String
+        get() = identification?.displayCode ?: poleId
 }
 
 // A pole on the end-of-route check: the AI either read the photo differently from the engineer
@@ -60,13 +63,14 @@ data class AiMismatch(
     val cvState: String?,
     val confidence: Double?,
     val mediaType: String = "photo",
+    val displayCode: String = poleId,
 )
 
 fun PoleListRowState.aiMismatch(): AiMismatch? {
     val seen = observation ?: return null
     val path = filePath ?: return null
     if (aiStatus == null || (isConclusive(cvState) && cvState == seen.wireValue)) return null
-    return AiMismatch(poleId, position, path, seen, cvState, confidence, mediaType)
+    return AiMismatch(poleId, position, path, seen, cvState, confidence, mediaType, displayCode)
 }
 
 sealed interface PoleListUiState {

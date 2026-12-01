@@ -40,12 +40,16 @@ class PoleVideoCaptureViewModel
         val isRouteMode: Boolean = savedStateHandle.get<Boolean>(ROUTE_ARG) ?: false
         private val _progress = MutableStateFlow<RouteProgress?>(null)
         val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
+        private val _pole = MutableStateFlow<PoleListItem?>(null)
+        val pole: StateFlow<PoleListItem?> = _pole.asStateFlow()
         private var routePoles: List<PoleListItem>? = null
 
         init {
-            if (isRouteMode) {
-                viewModelScope.launch {
-                    routeProgressOf(loadRoutePoles(), poleId)?.let { (position, _) -> _progress.value = position }
+            viewModelScope.launch {
+                val poles = if (isRouteMode) loadRoutePoles() else poleListRepository.cachedPoles(workOrderId)
+                routeProgressOf(poles, poleId)?.let { (position, item) ->
+                    if (isRouteMode) _progress.value = position
+                    _pole.value = item
                 }
             }
         }

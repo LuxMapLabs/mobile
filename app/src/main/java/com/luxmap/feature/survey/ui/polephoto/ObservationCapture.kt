@@ -75,9 +75,9 @@ val SKIP_REASONS =
     )
 
 fun routeTitle(
-    poleId: String,
+    poleLabel: String,
     progress: RouteProgress?,
-): String = progress?.let { "Cột ${it.index}/${it.total}, $poleId" } ?: poleId
+): String = progress?.let { "Cột ${it.index}/${it.total}, $poleLabel" } ?: poleLabel
 
 // Bottom of the photo preview: saving the photo IS picking what the engineer saw, so there is
 // no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt are the two big,
@@ -169,10 +169,10 @@ private fun ObservationButton(
     }
 }
 
-fun RouteHandoff.message(): String =
+fun RouteHandoff.message(label: String = poleId): String =
     when (outcome) {
-        RouteHandoff.SKIPPED -> "Đã bỏ qua $poleId"
-        else -> "Đã lưu $poleId: ${Observation.fromWire(outcome)?.label.orEmpty()}"
+        RouteHandoff.SKIPPED -> "Đã bỏ qua $label"
+        else -> "Đã lưu $label: ${Observation.fromWire(outcome)?.label.orEmpty()}"
     }
 
 // Route mode shows this before every camera launch: which pole is next, enough to recognise it
@@ -182,9 +182,11 @@ fun RouteHandoff.message(): String =
 @Composable
 fun RoutePoleCard(
     poleId: String,
+    poleLabel: String,
     progress: RouteProgress?,
     pole: PoleListItem?,
     previous: RouteHandoff?,
+    previousLabel: String?,
     cameraWasClosed: Boolean,
     onCapture: () -> Unit,
     onRecordVideo: () -> Unit,
@@ -217,7 +219,7 @@ fun RoutePoleCard(
         }
         if (previous != null && !cameraWasClosed) {
             LuxBanner(
-                message = previous.message(),
+                message = previous.message(previousLabel ?: previous.poleId),
                 tone = if (previous.outcome == RouteHandoff.SKIPPED) LuxBannerTone.NEUTRAL else LuxBannerTone.SUCCESS,
                 modifier = Modifier.testTag("route_previous"),
             )
@@ -232,7 +234,7 @@ fun RoutePoleCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = poleId,
+                text = poleLabel,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -240,6 +242,7 @@ fun RoutePoleCard(
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     PoleIdentificationDetails(
                         poleId = pole.poleId,
+                        segmentLabel = pole.segmentLabel,
                         position = pole.position,
                         segmentId = pole.segmentId,
                         note = pole.note,
@@ -295,13 +298,13 @@ fun RoutePoleCard(
 
 @Composable
 fun SkipReasonSheet(
-    poleId: String,
+    poleLabel: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
     isMissingLocation: Boolean = false,
 ) {
     val reasons = if (isMissingLocation) listOf(MISSING_LOCATION_REASON) + SKIP_REASONS else SKIP_REASONS
-    LuxBottomSheet(title = "Vì sao bỏ qua $poleId?", onDismiss = onDismiss) {
+    LuxBottomSheet(title = "Vì sao bỏ qua $poleLabel?", onDismiss = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth()) {
             reasons.forEach { reason ->
                 Text(
