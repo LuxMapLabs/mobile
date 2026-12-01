@@ -3,8 +3,10 @@ package com.luxmap.core.sync
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -91,7 +93,7 @@ class SyncQueueManagerTest {
             every { dao.observePendingCount() } returns flowOf(2)
             val manager = SyncQueueManager(dao, trigger)
 
-            manager.syncWhenOnline(flowOf(false, true, false, true), flowOf(true))
+            manager.syncWhenOnline(flowOf(false, true, false, true).onEach { delay(1) }, flowOf(true))
 
             coVerify(exactly = 2) { trigger.triggerNow() }
         }

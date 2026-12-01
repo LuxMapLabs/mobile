@@ -1,6 +1,8 @@
 package com.luxmap.di
 
+import com.luxmap.core.sync.SessionSyncOwner
 import com.luxmap.core.sync.SyncOpHandler
+import com.luxmap.core.sync.SyncOwner
 import com.luxmap.core.sync.SyncTrigger
 import com.luxmap.core.sync.WorkManagerSyncTrigger
 import com.luxmap.feature.survey.data.sync.SubmitPolePhotoReviewSyncHandler
@@ -22,6 +24,9 @@ import dagger.multibindings.Multibinds
 abstract class SyncModule {
     @Binds
     abstract fun bindSyncTrigger(impl: WorkManagerSyncTrigger): SyncTrigger
+
+    @Binds
+    abstract fun bindSyncOwner(impl: SessionSyncOwner): SyncOwner
 
     @Multibinds
     abstract fun bindSyncOpHandlers(): Set<SyncOpHandler>

@@ -37,8 +37,12 @@ class WorkManagerSyncTrigger
         }
     }
 
-// A pass that is running reads new rows itself, so leave it alone. A pass that returned "retry" sits in
-// WorkManager's backoff (30 s, doubling up to 5 h), and keeping it would make a report just submitted
-// wait out that delay, so it is replaced by a pass that starts now.
+// One pass is queued behind a running one: a row added just after its last read would otherwise wait for
+// the periodic pass. A pass that returned "retry" sits in WorkManager's backoff (30 s, doubling up to 5 h), and
+// keeping it would make a report just submitted wait out that delay, so it is replaced by one that starts now.
 internal fun syncWorkPolicy(existing: Collection<WorkInfo.State>): ExistingWorkPolicy =
-    if (WorkInfo.State.RUNNING in existing) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+    when {
+        WorkInfo.State.RUNNING !in existing -> ExistingWorkPolicy.REPLACE
+        WorkInfo.State.BLOCKED in existing -> ExistingWorkPolicy.KEEP
+        else -> ExistingWorkPolicy.APPEND_OR_REPLACE
+    }

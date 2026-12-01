@@ -17,9 +17,12 @@ class SyncWorker
         @Assisted params: WorkerParameters,
         private val processor: SyncQueueProcessor,
         private val tokenStore: TokenStore,
+        private val owner: SyncOwner,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             if (!tokenStore.observeIsLoggedIn().first()) return Result.success()
-            return if (processor.processQueuedOps()) Result.retry() else Result.success()
+            val userId = owner.resolve() ?: return Result.retry()
+            val stillPending = processor.processQueuedOps(userId, { owner.userId.first() == userId })
+            return if (stillPending) Result.retry() else Result.success()
         }
     }
