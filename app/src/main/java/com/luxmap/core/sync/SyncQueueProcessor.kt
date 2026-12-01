@@ -49,7 +49,7 @@ class SyncQueueProcessor
                                 row.id,
                                 "failed",
                                 row.attemptCount,
-                                "Dependency op failed",
+                                DEPENDENCY_FAILED,
                                 Instant.now(),
                             )
                         else -> stillPending = true

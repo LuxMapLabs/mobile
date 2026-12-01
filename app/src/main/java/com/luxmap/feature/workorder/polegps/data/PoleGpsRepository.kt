@@ -169,7 +169,14 @@ class PoleGpsRepository
                         )
                     completionDao.insertOrReplaceCompletion(completion)
                     completionDao.insertSubmissionQueueRows(
-                        listOf(queueRow(completion.clientOpId, "complete_work_order", Json.encodeToString(payload))),
+                        listOf(
+                            queueRow(
+                                completion.clientOpId,
+                                "complete_work_order",
+                                Json.encodeToString(payload),
+                                completionDao.startDependency(completion.workOrderId),
+                            ),
+                        ),
                     )
                     true
                 }
@@ -231,6 +238,7 @@ class PoleGpsRepository
                 }
             }
             val operations = mutableListOf<SyncQueueEntity>()
+            val start = completionDao.startDependency(workOrderId)
             val ids =
                 measurements.filter { it.source == MeasurementSourceColumn.DEVICE }.map { measurement ->
                     val matching =
@@ -265,6 +273,7 @@ class PoleGpsRepository
                                 photo.clientOpId,
                                 "upload_work_order_evidence",
                                 Json.encodeToString(EvidenceSyncPayload(photo.clientOpId)),
+                                start,
                             )
                     }
                     dao.linkEvidence(workOrderId, measurement.poleId, photo.clientOpId)
@@ -360,13 +369,14 @@ private fun queueRow(
     clientOpId: String,
     opType: String,
     payload: String,
+    dependsOnClientOpId: String?,
 ): SyncQueueEntity {
     val now = Instant.now()
     return SyncQueueEntity(
         clientOpId = clientOpId,
         opType = opType,
         payloadJson = payload,
-        dependsOnClientOpId = null,
+        dependsOnClientOpId = dependsOnClientOpId,
         status = "queued",
         createdAt = now,
         updatedAt = now,

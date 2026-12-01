@@ -35,6 +35,7 @@ class RealWorkOrderDetailRepository
                         val dto = workOrdersApi.detail(workOrderId)
                         poleGpsDetailSync.store(dto)
                         save(dto)
+                        if (dto.woStatus == "in_progress") syncQueueManager.confirmStart(workOrderId)
                         withPendingStart(dto)
                     } catch (e: HttpException) {
                         if (e.code() == 404) null else throw e
@@ -50,19 +51,15 @@ class RealWorkOrderDetailRepository
             runCatching {
                 val dto = workOrdersApi.start(workOrderId)
                 save(dto)
+                syncQueueManager.confirmStart(workOrderId)
                 dto.toWorkOrderDetail()
             }.recoverCatching { e ->
                 // No signal: start on this device and send the start when the network returns.
                 // Only possible for an order already opened once (its detail is on the device).
                 if (e !is IOException) throw e
                 val cached = cached(workOrderId) ?: throw e
-                if (syncQueueManager.pendingStartOf(workOrderId) == null) {
-                    syncQueueManager.enqueue(
-                        opType = SyncQueueManager.START_WORK_ORDER_OP,
-                        payloadJson = json.encodeToString(StartWorkOrderSyncPayload(workOrderId)),
-                        clientOpId = SyncQueueManager.startOpId(workOrderId),
-                    )
-                }
+                val payload = json.encodeToString(StartWorkOrderSyncPayload(workOrderId))
+                syncQueueManager.startOffline(workOrderId, payload)
                 cached.startedOffline().toWorkOrderDetail().copy(startPendingSync = true)
             }
 
@@ -89,10 +86,10 @@ class RealWorkOrderDetailRepository
         // Until the queued start reaches the server, the server (or the saved copy) still says
         // "assigned": show the order as started so the Start button does not come back.
         private suspend fun withPendingStart(dto: WorkOrderDetailDto): WorkOrderDetail =
-            if (dto.woStatus == "assigned" && syncQueueManager.pendingStartOf(dto.workOrderId) != null) {
-                dto.startedOffline().toWorkOrderDetail().copy(startPendingSync = true)
-            } else {
-                dto.toWorkOrderDetail()
+            when (syncQueueManager.startStatusOf(dto.workOrderId).takeIf { dto.woStatus == "assigned" }) {
+                "queued", "syncing" -> dto.startedOffline().toWorkOrderDetail().copy(startPendingSync = true)
+                "failed" -> dto.toWorkOrderDetail().copy(startFailed = true)
+                else -> dto.toWorkOrderDetail()
             }
 
         private fun WorkOrderDetailDto.startedOffline() =

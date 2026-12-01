@@ -1,5 +1,6 @@
 package com.luxmap.core.sync
 
+internal const val DEPENDENCY_FAILED = "Dependency op failed"
 internal const val SYNC_ATTEMPTS_EXHAUSTED = "Exceeded retry attempts"
 
 interface SyncOpHandler {
