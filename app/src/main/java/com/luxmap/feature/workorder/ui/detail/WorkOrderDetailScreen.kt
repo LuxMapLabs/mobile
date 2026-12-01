@@ -705,7 +705,6 @@ private fun WorkOrderDetailContent(
             if ("complete" in detail.allowedActions && state.localCompletion?.submitStatus == "failed") {
                 EvidenceRecoveryActions(
                     state = state,
-                    allowReplacement = true,
                     onRecover = onRecoverEvidence,
                 )
             }
@@ -716,45 +715,56 @@ private fun WorkOrderDetailContent(
 @Composable
 private fun EvidenceRecoveryActions(
     state: WorkOrderDetailUiState.Success,
-    allowReplacement: Boolean,
     onRecover: (Boolean) -> Unit,
 ) {
-    val replace = state.localEvidence.any { it.uploadStatus == "replaceable_error" }
-    val retry =
-        state.localEvidence.any { it.uploadStatus == "retryable_error" } &&
-            state.localEvidence.none { it.uploadStatus in setOf("replaceable_error", "failed", "conflict") }
-    val reopenGps = state.detail.taskKind == "pole_gps_update" && !retry
-    val canReplace = replace || reopenGps
-    var confirmReplacement by rememberSaveable { mutableStateOf(false) }
-    if (canReplace && allowReplacement) {
-        LuxSecondaryButton(
-            text = if (reopenGps) "Mở lại báo cáo GPS" else "Thay ảnh lỗi",
-            enabled = !state.isSubmitting,
-            onClick = { confirmReplacement = true },
+    val actions =
+        completionRecoveryActions(
+            taskKind = state.detail.taskKind,
+            photoStatuses = state.localEvidence.map { it.uploadStatus },
+            photoMissingOnServer = state.poleMeasurements.any { it.photoMissingOnServer },
         )
-    } else if (retry) {
-        LuxSecondaryButton(text = "Thử lại ảnh lỗi", enabled = !state.isSubmitting, onClick = { onRecover(false) })
+    val edit = actions.firstOrNull { it != CompletionRecovery.RESEND }
+    var confirmEdit by rememberSaveable { mutableStateOf(false) }
+    if (CompletionRecovery.RESEND in actions) {
+        LuxSecondaryButton(text = "Gửi lại báo cáo", enabled = !state.isSubmitting, onClick = { onRecover(false) })
     }
-    if (confirmReplacement && canReplace && allowReplacement) {
-        LuxConfirmDialog(
-            title = "Mở lại bản nộp?",
-            message =
-                if (reopenGps) {
-                    "App giữ lại ảnh, tọa độ và ghi chú. Hãy kiểm tra các cột, " +
-                        "chụp và đo lại cột thiếu dữ liệu trước khi nộp."
-                } else {
-                    "App sẽ bỏ các ảnh hỏng hoặc bị từ chối và giữ lại nội dung báo cáo cùng các ảnh còn lại."
+    if (edit != null) {
+        val (label, message, confirmLabel) = edit.texts()
+        LuxSecondaryButton(text = label, enabled = !state.isSubmitting, onClick = { confirmEdit = true })
+        if (confirmEdit) {
+            LuxConfirmDialog(
+                title = "Mở lại bản nộp?",
+                message = message,
+                confirmLabel = confirmLabel,
+                dismissLabel = "Quay lại",
+                onConfirm = {
+                    confirmEdit = false
+                    onRecover(true)
                 },
-            confirmLabel = if (reopenGps) "Mở lại báo cáo" else "Mở lại để thay ảnh",
-            dismissLabel = "Quay lại",
-            onConfirm = {
-                confirmReplacement = false
-                onRecover(true)
-            },
-            onDismiss = { confirmReplacement = false },
-        )
+                onDismiss = { confirmEdit = false },
+            )
+        }
     }
 }
+
+private fun CompletionRecovery.texts(): Triple<String, String, String> =
+    when (this) {
+        CompletionRecovery.REOPEN_GPS ->
+            Triple(
+                "Mở lại báo cáo GPS",
+                "App giữ lại ảnh, tọa độ và ghi chú. Hãy kiểm tra các cột, " +
+                    "chụp và đo lại cột thiếu dữ liệu trước khi nộp.",
+                "Mở lại báo cáo",
+            )
+        CompletionRecovery.REPLACE_PHOTOS ->
+            Triple(
+                "Thay ảnh lỗi",
+                "App sẽ bỏ các ảnh hỏng hoặc bị từ chối và giữ lại nội dung báo cáo cùng các ảnh còn lại.",
+                "Mở lại để thay ảnh",
+            )
+        CompletionRecovery.RESEND, CompletionRecovery.EDIT_REPORT ->
+            Triple("Sửa báo cáo", "App giữ lại nội dung và ảnh để bạn sửa rồi nộp lại.", "Mở lại báo cáo")
+    }
 
 private fun WorkOrderMessageTone.toBannerTone(): LuxBannerTone =
     when (this) {
