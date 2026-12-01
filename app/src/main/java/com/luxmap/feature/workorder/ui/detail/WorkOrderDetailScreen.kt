@@ -613,6 +613,15 @@ private fun WorkOrderDetailContent(
                     tone = message.tone.toBannerTone(),
                 )
             }
+            if (
+                ("complete" in detail.allowedActions || detail.startFailed) &&
+                state.localCompletion?.submitStatus == "failed"
+            ) {
+                EvidenceRecoveryActions(
+                    state = state,
+                    onRecover = onRecoverEvidence,
+                )
+            }
             if (messages.notes.isNotEmpty()) {
                 WorkOrderNotesCard(notes = messages.notes)
             }
@@ -701,15 +710,6 @@ private fun WorkOrderDetailContent(
                         onRemoveEvidence = onRemoveEvidence,
                     )
                 }
-            }
-            if (
-                ("complete" in detail.allowedActions || detail.startFailed) &&
-                state.localCompletion?.submitStatus == "failed"
-            ) {
-                EvidenceRecoveryActions(
-                    state = state,
-                    onRecover = onRecoverEvidence,
-                )
             }
         }
     }
