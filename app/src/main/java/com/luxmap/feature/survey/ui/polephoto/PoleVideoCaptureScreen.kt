@@ -112,6 +112,7 @@ fun PoleVideoCaptureRoute(
     val locationMissing by viewModel.locationMissing.collectAsState()
     val saveFailed by viewModel.saveFailed.collectAsState()
     val progress by viewModel.progress.collectAsState()
+    val pole by viewModel.pole.collectAsState()
 
     val captureVideoLauncher =
         rememberLauncherForActivityResult(CaptureVideoWithDurationLimit(MAX_DURATION_LIMIT_SECONDS)) { success ->
@@ -226,7 +227,7 @@ fun PoleVideoCaptureRoute(
         if (fileToPreview != null) {
             PoleVideoPreview(
                 file = fileToPreview,
-                poleId = routeTitle(poleId, progress),
+                poleId = routeTitle(pole?.displayCode ?: poleId, progress),
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }

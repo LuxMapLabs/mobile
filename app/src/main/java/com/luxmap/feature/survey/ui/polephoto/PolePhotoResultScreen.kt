@@ -119,6 +119,7 @@ private const val PHOTO_HEIGHT_FRACTION = 0.45f
 fun PolePhotoResultScreen(
     poleId: String,
     position: Int,
+    poleLabel: String = poleId,
     state: PolePhotoResultUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -142,7 +143,7 @@ fun PolePhotoResultScreen(
             LuxChildTopBar(
                 title = "Kết quả AI",
                 onBack = { if (!withdrawing) onBack() },
-                subtitle = if (position > 0) "Cột $position ($poleId)" else poleId,
+                subtitle = if (position > 0) "Cột $position ($poleLabel)" else poleLabel,
             )
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -264,6 +265,7 @@ fun PolePhotoResultRoute(
     PolePhotoResultScreen(
         poleId = pole?.poleId.orEmpty(),
         position = pole?.position ?: 0,
+        poleLabel = pole?.displayCode.orEmpty(),
         state = aiResultState ?: PolePhotoResultUiState.Loading,
         onBack = {
             viewModel.onDismissAiResult()

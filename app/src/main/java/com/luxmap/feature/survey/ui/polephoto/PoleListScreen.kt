@@ -256,11 +256,14 @@ fun PoleListScreen(
     }
 
     val methodSheetPoleId = reportMethodSheetPoleId
+    val poleLabelOf = { id: String ->
+        (state as? PoleListUiState.Success)?.poles?.firstOrNull { it.poleId == id }?.displayCode ?: id
+    }
     val missingLocationPoleIds =
         (state as? PoleListUiState.Success)?.poles.orEmpty().filter { it.isMissingLocation }.map { it.poleId }
     if (methodSheetPoleId != null) {
         ReportMethodSheet(
-            poleId = methodSheetPoleId,
+            poleLabel = poleLabelOf(methodSheetPoleId),
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
@@ -289,7 +292,7 @@ fun PoleListScreen(
     val skipPoleId = skipReasonPoleId
     if (skipPoleId != null) {
         SkipReasonSheet(
-            poleId = skipPoleId,
+            poleLabel = poleLabelOf(skipPoleId),
             isMissingLocation = skipPoleId in missingLocationPoleIds,
             onDismiss = { skipReasonPoleId = null },
             onPick = { reason ->
@@ -302,7 +305,7 @@ fun PoleListScreen(
 
 @Composable
 private fun ReportMethodSheet(
-    poleId: String,
+    poleLabel: String,
     isMissingLocation: Boolean,
     onDismiss: () -> Unit,
     onChoosePhoto: () -> Unit,
@@ -313,7 +316,7 @@ private fun ReportMethodSheet(
 ) {
     LuxBottomSheet(title = "Khảo sát cột", onDismiss = onDismiss) {
         Text(
-            text = poleId,
+            text = poleLabel,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -461,7 +464,7 @@ private fun PoleRow(
         PoleNumberAvatar(position = pole.position, isNext = isNext, hasSync = pole.syncStatus != null)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(
-                text = pole.poleId,
+                text = pole.displayCode,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -471,6 +474,7 @@ private fun PoleRow(
                     poleId = item.poleId,
                     position = item.position,
                     segmentId = item.segmentId,
+                    segmentLabel = item.segmentLabel,
                     note = item.note,
                     fixtureType = item.fixtureType,
                     lampWatt = item.lampWatt,
