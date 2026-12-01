@@ -1,5 +1,6 @@
 package com.luxmap.core.sync
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -72,12 +73,23 @@ class SyncQueueProcessor
                 }
 
                 dao.updateStatus(row.id, "syncing", row.attemptCount, null, Instant.now())
-                when (
-                    val result =
-                        handler.handle(
-                            row.payloadJson,
-                        ) { sent, total -> onRowProgress(row.clientOpId, sent, total) }
-                ) {
+                val result =
+                    try {
+                        handler.handle(row.payloadJson) { sent, total -> onRowProgress(row.clientOpId, sent, total) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        dao.updateStatus(
+                            row.id,
+                            "queued",
+                            row.attemptCount + 1,
+                            "${e.javaClass.simpleName}: ${e.message}",
+                            Instant.now(),
+                        )
+                        stillPending = true
+                        continue
+                    }
+                when (result) {
                     is SyncOpResult.Done -> dao.updateStatus(row.id, "done", row.attemptCount, null, Instant.now())
                     is SyncOpResult.RetryLater -> {
                         dao.updateStatus(row.id, "queued", row.attemptCount + 1, null, Instant.now())
