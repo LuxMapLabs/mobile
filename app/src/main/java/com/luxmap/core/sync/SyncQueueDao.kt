@@ -16,13 +16,14 @@ interface SyncQueueDao {
     // (uploads, lux readings), ignores a repeated review, and the handlers of a repeated start or
     // completion read the order back when the server answers 409.
     @Query(
-        "SELECT * FROM sync_queue WHERE status = 'queued' OR " +
+        "SELECT * FROM sync_queue WHERE (:owner IS NULL OR ownerUserId IS NULL OR ownerUserId = :owner) AND " +
+            "(status = 'queued' OR " +
             "(status = 'syncing' AND opType IN (" +
             "'upload_work_order_evidence', 'upload_pole_photo', 'upload_pole_video', " +
-            "'upload_lux_reading', 'submit_pole_photo_review', 'start_work_order', 'complete_work_order')) " +
+            "'upload_lux_reading', 'submit_pole_photo_review', 'start_work_order', 'complete_work_order'))) " +
             "ORDER BY createdAt ASC, id ASC",
     )
-    suspend fun queuedRows(): List<SyncQueueEntity>
+    suspend fun queuedRows(owner: String? = null): List<SyncQueueEntity>
 
     @Query(
         "UPDATE local_work_order_completion SET submitStatus = " +
@@ -40,11 +41,20 @@ interface SyncQueueDao {
     )
     suspend fun clearOrphanCompletions()
 
-    @Query("SELECT COUNT(*) FROM sync_queue WHERE status IN ('queued', 'syncing')")
-    fun observePendingCount(): Flow<Int>
+    @Query("UPDATE sync_queue SET ownerUserId = :owner WHERE ownerUserId IS NULL")
+    suspend fun claimUnowned(owner: String)
 
-    @Query("SELECT COUNT(*) FROM sync_queue WHERE status IN ('failed', 'conflict')")
-    fun observeErrorCount(): Flow<Int>
+    @Query(
+        "SELECT COUNT(*) FROM sync_queue WHERE status IN ('queued', 'syncing') AND " +
+            "(:owner IS NULL OR ownerUserId IS NULL OR ownerUserId = :owner)",
+    )
+    fun observePendingCount(owner: String? = null): Flow<Int>
+
+    @Query(
+        "SELECT COUNT(*) FROM sync_queue WHERE status IN ('failed', 'conflict') AND " +
+            "(:owner IS NULL OR ownerUserId IS NULL OR ownerUserId = :owner)",
+    )
+    fun observeErrorCount(owner: String? = null): Flow<Int>
 
     @Query("SELECT MAX(updatedAt) FROM sync_queue WHERE status = 'done'")
     fun observeLastSyncedAt(): Flow<Instant?>
@@ -55,15 +65,23 @@ interface SyncQueueDao {
     @Query("SELECT * FROM sync_queue WHERE clientOpId IN (:clientOpIds)")
     fun observeStatusesFor(clientOpIds: List<String>): Flow<List<SyncQueueEntity>>
 
-    @Query("SELECT status FROM sync_queue WHERE clientOpId = :clientOpId ORDER BY id DESC LIMIT 1")
-    suspend fun statusOf(clientOpId: String): String?
+    @Query(
+        "SELECT status FROM sync_queue WHERE clientOpId = :clientOpId AND " +
+            "(:owner IS NULL OR ownerUserId IS NULL OR ownerUserId = :owner) ORDER BY id DESC LIMIT 1",
+    )
+    suspend fun statusOf(
+        clientOpId: String,
+        owner: String? = null,
+    ): String?
 
     @Query(
-        "UPDATE sync_queue SET status = 'queued', attemptCount = 0, lastError = NULL, updatedAt = :now " +
-            "WHERE clientOpId = :clientOpId AND status NOT IN ('queued', 'syncing')",
+        "UPDATE sync_queue SET status = 'queued', attemptCount = 0, lastError = NULL, updatedAt = :now, " +
+            "ownerUserId = COALESCE(:owner, ownerUserId) WHERE clientOpId = :clientOpId AND " +
+            "(status NOT IN ('queued', 'syncing') OR (:owner IS NOT NULL AND ownerUserId != :owner))",
     )
     suspend fun requeue(
         clientOpId: String,
+        owner: String?,
         now: Instant,
     )
 

@@ -20,17 +20,20 @@ class SyncQueueProcessor
         private val mutex = Mutex()
 
         suspend fun processQueuedOps(
+            owner: String? = null,
+            isStillOwner: suspend () -> Boolean = { true },
             onRowProgress: suspend (clientOpId: String, bytesSent: Long, totalBytes: Long) -> Unit = { _, _, _ -> },
         ): Boolean =
             mutex.withLock {
+                owner?.let { dao.claimUnowned(it) }
                 dao.clearOrphanCompletions()
                 dao.reconcileCompletions()
                 var stillPending = false
                 val seenRowIds = mutableSetOf<Long>()
                 while (true) {
-                    val newRows = dao.queuedRows().filter { seenRowIds.add(it.id) }
+                    val newRows = dao.queuedRows(owner).filter { seenRowIds.add(it.id) }
                     if (newRows.isEmpty()) break
-                    if (processRows(newRows, onRowProgress)) stillPending = true
+                    if (processRows(newRows, isStillOwner, onRowProgress)) stillPending = true
                 }
                 dao.reconcileCompletions()
                 stillPending
@@ -38,10 +41,12 @@ class SyncQueueProcessor
 
         private suspend fun processRows(
             rows: List<SyncQueueEntity>,
+            isStillOwner: suspend () -> Boolean,
             onRowProgress: suspend (clientOpId: String, bytesSent: Long, totalBytes: Long) -> Unit,
         ): Boolean {
             var stillPending = false
             for (row in rows) {
+                if (!isStillOwner()) return stillPending
                 if (row.dependsOnClientOpId != null) {
                     when (dao.statusOf(row.dependsOnClientOpId)) {
                         "done" -> Unit

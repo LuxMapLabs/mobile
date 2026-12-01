@@ -226,3 +226,10 @@ val MIGRATION_36_37: Migration =
             db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN segmentName TEXT")
         }
     }
+
+val MIGRATION_37_38: Migration =
+    object : Migration(37, 38) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE sync_queue ADD COLUMN ownerUserId TEXT")
+        }
+    }

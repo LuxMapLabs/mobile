@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -120,6 +121,9 @@ class TokenStore
             }
             return saved
         }
+
+        fun observeCachedUserId(): Flow<String?> =
+            context.sessionDataStore.data.map { it[CACHED_USER_ID_KEY] }.distinctUntilChanged()
 
         suspend fun cachedUserId(): String? = context.sessionDataStore.data.first()[CACHED_USER_ID_KEY]
 

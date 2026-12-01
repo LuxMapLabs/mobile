@@ -1,23 +1,27 @@
 package com.luxmap.core.sync
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class SyncQueueManager
     @Inject
     constructor(
         private val dao: SyncQueueDao,
         private val syncTrigger: SyncTrigger,
+        private val owner: SyncOwner = NoSyncOwner,
     ) {
-        val pendingCount: Flow<Int> = dao.observePendingCount()
-        val errorCount: Flow<Int> = dao.observeErrorCount()
+        val pendingCount: Flow<Int> = owner.userId.flatMapLatest { dao.observePendingCount(it) }
+        val errorCount: Flow<Int> = owner.userId.flatMapLatest { dao.observeErrorCount(it) }
         val lastSyncedAt: Flow<Instant?> = dao.observeLastSyncedAt()
 
         // A work order started without signal has a queued start op (see StartWorkOrderSyncHandler).
@@ -26,10 +30,12 @@ class SyncQueueManager
         // clientOpId to pass as dependsOnClientOpId, or null once the start has gone through.
         suspend fun pendingStartOf(workOrderId: String): String? {
             val opId = startOpId(workOrderId)
-            return opId.takeIf { dao.statusOf(it).let { status -> status != null && status != "done" } }
+            val status = startStatusOf(workOrderId)
+            return opId.takeIf { status != null && status != "done" }
         }
 
-        suspend fun startStatusOf(workOrderId: String): String? = dao.statusOf(startOpId(workOrderId))
+        suspend fun startStatusOf(workOrderId: String): String? =
+            dao.statusOf(startOpId(workOrderId), owner.userId.first())
 
         // Reuses the row of an earlier start that failed, so whatever waits for it is sent as well.
         suspend fun startOffline(
@@ -39,14 +45,14 @@ class SyncQueueManager
             val opId = startOpId(workOrderId)
             if (dao.statusOf(opId) == null) return enqueue(START_WORK_ORDER_OP, payloadJson, opId)
             val now = Instant.now()
-            dao.requeue(opId, now)
+            dao.requeue(opId, owner.userId.first(), now)
             dao.releaseBlockedBy(opId, now)
             triggerSync()
         }
 
         suspend fun confirmStart(workOrderId: String) {
             val opId = startOpId(workOrderId)
-            if (dao.statusOf(opId) != "failed") return
+            if (dao.statusOf(opId) !in setOf("failed", "queued")) return
             val now = Instant.now()
             dao.markDone(opId, now)
             dao.releaseBlockedBy(opId, now)
@@ -61,6 +67,7 @@ class SyncQueueManager
         }
 
         suspend fun triggerSync() {
+            owner.userId.first()?.let { dao.claimUnowned(it) }
             syncTrigger.triggerNow()
         }
 
@@ -72,7 +79,8 @@ class SyncQueueManager
         ) {
             val ready = combine(isOnline, isLoggedIn) { online, loggedIn -> online && loggedIn }
             ready.distinctUntilChanged().filter { it }.collect {
-                if (dao.observePendingCount().first() > 0) triggerSync()
+                owner.resolve()
+                if (pendingCount.first() > 0) triggerSync()
             }
         }
 
@@ -94,6 +102,7 @@ class SyncQueueManager
                     lastError = null,
                     createdAt = now,
                     updatedAt = now,
+                    ownerUserId = owner.userId.first(),
                 ),
             )
             triggerSync()

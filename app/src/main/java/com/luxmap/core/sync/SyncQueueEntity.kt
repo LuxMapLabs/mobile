@@ -16,4 +16,5 @@ data class SyncQueueEntity(
     val lastError: String? = null,
     val createdAt: Instant,
     val updatedAt: Instant,
+    val ownerUserId: String? = null,
 )
