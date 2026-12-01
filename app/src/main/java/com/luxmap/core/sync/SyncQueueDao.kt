@@ -56,8 +56,11 @@ interface SyncQueueDao {
     )
     fun observeErrorCount(owner: String? = null): Flow<Int>
 
-    @Query("SELECT MAX(updatedAt) FROM sync_queue WHERE status = 'done'")
-    fun observeLastSyncedAt(): Flow<Instant?>
+    @Query(
+        "SELECT MAX(updatedAt) FROM sync_queue WHERE status = 'done' AND " +
+            "(:owner IS NULL OR ownerUserId IS NULL OR ownerUserId = :owner)",
+    )
+    fun observeLastSyncedAt(owner: String? = null): Flow<Instant?>
 
     @Query("SELECT * FROM sync_queue WHERE clientOpId LIKE :sessionIdPrefix ORDER BY createdAt ASC, id ASC")
     fun observeOpsForSession(sessionIdPrefix: String): Flow<List<SyncQueueEntity>>
