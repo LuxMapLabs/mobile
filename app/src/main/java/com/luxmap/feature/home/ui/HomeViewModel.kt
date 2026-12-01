@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.feature.auth.data.AuthRepository
+import com.luxmap.feature.home.data.HomeData
 import com.luxmap.feature.home.data.HomeRepository
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,12 +21,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.Instant
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel
     @Inject
@@ -45,6 +53,8 @@ class HomeViewModel
                 null,
             )
 
+        private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
         private var loadJob: Job? = null
         private var hasResumed = false
 
@@ -56,6 +66,14 @@ class HomeViewModel
                 connectivityObserver.isOnline.distinctUntilChanged().drop(1).filter { it }.collect {
                     val state = _uiState.value
                     if (state is HomeUiState.Error || (state is HomeUiState.Success && state.isStale)) load()
+                }
+            }
+            // A report that leaves the waiting list has reached the server, so the order is no longer to do.
+            viewModelScope.launch {
+                var waiting = emptySet<String>()
+                completionRepository.observeCompletionSyncStates().collect { states ->
+                    if ((waiting - states.keys).isNotEmpty()) refresh.tryEmit(Unit)
+                    waiting = states.keys
                 }
             }
         }
@@ -75,7 +93,7 @@ class HomeViewModel
             loadJob =
                 viewModelScope.launch {
                     combine(
-                        repository.observeHomeData(),
+                        homeData(),
                         completionRepository.observeCompletionSyncStates(),
                     ) { data, syncStates -> data to syncStates }
                         .catch { e ->
@@ -100,6 +118,12 @@ class HomeViewModel
                         }
                 }
         }
+
+        private fun homeData(): Flow<HomeData> =
+            refresh.map { true }.onStart { emit(false) }.flatMapLatest { isRefresh ->
+                val data = repository.observeHomeData()
+                if (isRefresh) data.catch { if (it !is Exception) throw it } else data
+            }
 
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
