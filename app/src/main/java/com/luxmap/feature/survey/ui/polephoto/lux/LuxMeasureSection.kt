@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +36,7 @@ fun LuxMeasureSection(
             viewModel.retryConnect()
             pairingViewModel.refresh()
         }
+    LaunchedEffect(Unit) { viewModel.expandIfPaired(hasPermission = context.hasLuxMeterPermissions()) }
     val enableBluetooth = { enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
 
     LuxMeasureCard(

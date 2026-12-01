@@ -168,7 +168,7 @@ private fun Live(
         color = if (state.stableLux != null) LuxTheme.colors.success else MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-        text = "Đứng ngay dưới cột, giữ máy đo yên, cảm biến hướng thẳng lên đèn.",
+        text = "Giữ máy đo yên dưới cột, cảm biến hướng lên đèn.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
