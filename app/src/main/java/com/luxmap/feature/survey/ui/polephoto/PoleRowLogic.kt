@@ -31,7 +31,7 @@ fun poleProgressBadge(row: PoleListRowState): PoleProgress? =
         SyncStatus.QUEUED_ONLINE -> PoleProgress.QUEUED_ONLINE
         SyncStatus.DONE ->
             when {
-                row.hasPendingReview -> PoleProgress.REVIEW_SAVED
+                row.hasPendingReview && row.observation == null -> PoleProgress.REVIEW_SAVED
                 row.hasPendingDecision -> PoleProgress.AWAITING_DECISION
                 else -> PoleProgress.UPLOADED
             }

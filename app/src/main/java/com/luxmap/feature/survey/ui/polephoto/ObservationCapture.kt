@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.Help
@@ -30,14 +32,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LightStatusBarIcons
 import com.luxmap.core.ui.components.LuxBanner
@@ -72,7 +72,7 @@ val SKIP_REASONS =
 fun routeTitle(
     poleId: String,
     progress: RouteProgress?,
-): String = progress?.let { "Cột ${it.index}/${it.total} · $poleId" } ?: poleId
+): String = progress?.let { "Cột ${it.index}/${it.total}, $poleId" } ?: poleId
 
 // Bottom of the photo preview: saving the photo IS picking what the engineer saw, so there is
 // no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt are the two big,
@@ -99,19 +99,20 @@ fun ObservationActions(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        Text(
+            text = "Chọn theo mắt bạn thấy. Chọn xong, ảnh được lưu ngay.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ObservationButton(
                 observation = Observation.ON,
-                container = LuxTheme.brand.lumen,
-                content = LuxTheme.brand.onLumen,
                 enabled = !isSaving,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
             ObservationButton(
                 observation = Observation.OFF,
-                container = MaterialTheme.colorScheme.surfaceContainerHighest,
-                content = MaterialTheme.colorScheme.onSurface,
                 enabled = !isSaving,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
@@ -136,8 +137,6 @@ fun ObservationActions(
 @Composable
 private fun ObservationButton(
     observation: Observation,
-    container: Color,
-    content: Color,
     enabled: Boolean,
     onClick: (Observation) -> Unit,
     modifier: Modifier = Modifier,
@@ -146,7 +145,11 @@ private fun ObservationButton(
         onClick = { onClick(observation) },
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
         modifier = modifier.heightIn(min = 72.dp).testTag("observe_${observation.wireValue}"),
     ) {
         Icon(imageVector = observation.icon, contentDescription = null, modifier = Modifier.size(28.dp))
@@ -162,7 +165,7 @@ private fun ObservationButton(
 fun RouteHandoff.message(): String =
     when (outcome) {
         RouteHandoff.SKIPPED -> "Đã bỏ qua $poleId"
-        else -> "Đã lưu $poleId · ${Observation.fromWire(outcome)?.label.orEmpty()}"
+        else -> "Đã lưu $poleId: ${Observation.fromWire(outcome)?.label.orEmpty()}"
     }
 
 // Route mode shows this before every camera launch: which pole is next, enough to recognise it
@@ -200,6 +203,7 @@ fun RoutePoleCard(
             )
             LinearProgressIndicator(
                 progress = { (progress.index - 1).toFloat() / progress.total },
+                drawStopIndicator = {},
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -211,8 +215,8 @@ fun RoutePoleCard(
             )
         }
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterVertically),
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             Text(
                 text = if (cameraWasClosed) "Chưa có ảnh cho cột này" else "Cột tiếp theo",

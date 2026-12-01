@@ -135,7 +135,7 @@ fun PoleSurveySummaryScreen(
             } else if (mismatches.isNotEmpty()) {
                 item {
                     Text(
-                        text = "AI thấy khác bạn ở ${mismatches.size} cột",
+                        text = "${mismatches.size} cột AI thấy khác bạn hoặc chưa kết luận được",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
@@ -175,13 +175,15 @@ fun PoleSurveySummaryScreen(
 @Composable
 private fun SurveyCounts(poles: List<PoleListRowState>) {
     val counts = poles.mapNotNull { it.observation }.groupingBy { it }.eachCount()
+    val videos = poles.count { it.observation == null && it.skipReason == null && it.isConfirmed }
     val skipped = poles.count { it.skipReason != null }
     LuxCard {
         Text(text = "${poles.size} cột trên tuyến", style = MaterialTheme.typography.titleMedium)
         Text(
             text =
-                Observation.entries.joinToString(" · ") { "${it.label} ${counts[it] ?: 0}" } +
-                    " · Bỏ qua $skipped",
+                Observation.entries.joinToString(", ") { "${it.label} ${counts[it] ?: 0}" } +
+                    (if (videos > 0) ", Theo kết quả AI $videos" else "") +
+                    ", Bỏ qua $skipped",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -205,7 +207,7 @@ private fun MismatchCard(
             )
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
-                    text = mismatch.position?.let { "Cột $it · ${mismatch.poleId}" } ?: mismatch.poleId,
+                    text = mismatch.position?.let { "Cột $it, ${mismatch.poleId}" } ?: mismatch.poleId,
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(text = "Bạn: ${mismatch.observation.label}", style = MaterialTheme.typography.bodyLarge)
@@ -240,7 +242,7 @@ private fun aiLabel(mismatch: AiMismatch): String =
             "AI: ${cvStateLabel(mismatch.cvState)}$confidence"
         }
         null -> "AI không đọc được ảnh"
-        else -> "AI không chắc"
+        else -> "AI chưa kết luận được"
     }
 
 @Composable

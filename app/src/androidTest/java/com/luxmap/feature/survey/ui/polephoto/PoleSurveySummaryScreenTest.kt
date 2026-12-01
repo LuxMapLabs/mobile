@@ -82,7 +82,7 @@ class PoleSurveySummaryScreenTest {
             ),
             onRetake = { retaken = it },
         )
-        composeRule.onNodeWithText("AI thấy khác bạn ở 1 cột").assertExists()
+        composeRule.onNodeWithText("1 cột AI thấy khác bạn hoặc chưa kết luận được").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()
         composeRule.onNodeWithTag("mismatch_POLE-2").assertDoesNotExist()
         composeRule.onNodeWithText("Chụp lại").performScrollTo().performClick()

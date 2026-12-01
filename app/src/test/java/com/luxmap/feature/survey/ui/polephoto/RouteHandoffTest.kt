@@ -10,7 +10,7 @@ class RouteHandoffTest {
         val handoff = RouteHandoff("POLE-0110", "off")
 
         assertEquals(handoff, RouteHandoff.decode(handoff.encode()))
-        assertEquals("Đã lưu POLE-0110 · Tắt", handoff.message())
+        assertEquals("Đã lưu POLE-0110: Tắt", handoff.message())
         assertEquals("Đã bỏ qua POLE-0216", RouteHandoff("POLE-0216", RouteHandoff.SKIPPED).message())
     }
 

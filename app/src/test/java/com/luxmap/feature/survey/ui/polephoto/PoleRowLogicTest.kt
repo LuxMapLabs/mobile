@@ -84,4 +84,20 @@ class PoleRowLogicTest {
         assertEquals(PoleAiVerdict.INCONCLUSIVE, poleAiVerdict("available", "inconclusive", null, null))
         assertEquals(PoleAiVerdict.INCONCLUSIVE, poleAiVerdict("unavailable", null, null, null))
     }
+
+    @Test
+    fun `a photo labelled at capture never reads as confirmed while its label waits to be sent`() {
+        val row =
+            PoleListRowState(
+                poleId = "POLE-1",
+                position = 1,
+                fixtureStatus = "unknown",
+                serverPhotoId = "PPH-1",
+                syncStatus = SyncStatus.DONE,
+                hasPendingReview = true,
+                observation = Observation.ON,
+            )
+
+        assertEquals(PoleProgress.UPLOADED, poleProgressBadge(row))
+    }
 }

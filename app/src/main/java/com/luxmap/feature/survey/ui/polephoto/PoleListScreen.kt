@@ -293,7 +293,7 @@ private fun ReportMethodSheet(
     onChooseVideoGallery: () -> Unit,
     onChooseSkip: () -> Unit,
 ) {
-    LuxBottomSheet(title = "Báo lỗi cột", onDismiss = onDismiss) {
+    LuxBottomSheet(title = "Khảo sát cột", onDismiss = onDismiss) {
         Text(
             text = poleId,
             style = MaterialTheme.typography.bodyLarge,
@@ -301,7 +301,7 @@ private fun ReportMethodSheet(
         )
         Column(modifier = Modifier.fillMaxWidth()) {
             ReportMethodOption(icon = Icons.Rounded.PhotoCamera, label = "Chụp ảnh", onClick = onChoosePhoto)
-            ReportMethodOption(icon = Icons.Rounded.PhotoLibrary, label = "Chọn từ thư viện", onClick = onChooseGallery)
+            ReportMethodOption(icon = Icons.Rounded.PhotoLibrary, label = "Ảnh từ thư viện", onClick = onChooseGallery)
             ReportMethodOption(icon = Icons.Rounded.Videocam, label = "Quay video", onClick = onChooseVideo)
             ReportMethodOption(
                 icon = Icons.Rounded.VideoLibrary,
@@ -350,6 +350,7 @@ private fun PoleListBottomBar(
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else (total - remaining).toFloat() / total },
+                drawStopIndicator = {},
                 modifier = Modifier.fillMaxWidth().testTag("route_progress"),
             )
             Row(
@@ -359,12 +360,12 @@ private fun PoleListBottomBar(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (remaining > 0) "Còn lại" else "Đã đủ",
+                        text = if (remaining > 0) "Còn $remaining cột" else "Đã đủ",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = if (remaining > 0) "$remaining/$total cột chưa chụp" else "$total/$total cột",
+                        text = "Xong ${total - remaining}/$total cột",
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }

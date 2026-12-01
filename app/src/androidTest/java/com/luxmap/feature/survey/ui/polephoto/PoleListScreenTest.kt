@@ -157,7 +157,7 @@ class PoleListScreenTest {
         }
         composeRule.onNodeWithText("POLE-1").performClick()
         composeRule.onNodeWithText("Chụp ảnh").assertExists()
-        composeRule.onNodeWithText("Chọn từ thư viện").assertExists()
+        composeRule.onNodeWithText("Ảnh từ thư viện").assertExists()
         composeRule.onNodeWithText("Quay video").assertExists()
         composeRule.onNodeWithText("Video từ thư viện").assertExists()
     }
@@ -264,7 +264,7 @@ class PoleListScreenTest {
             .performClick()
         assertEquals("PH-9", viewed)
         composeRule.onNodeWithTag("pole_chevron_POLE-1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Báo lỗi cột").assertDoesNotExist()
+        composeRule.onNodeWithText("Khảo sát cột").assertDoesNotExist()
     }
 
     @Test
@@ -348,7 +348,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("1/2 cột chưa chụp").assertExists()
+        composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
         composeRule.onNodeWithText("Hoàn tất").assertDoesNotExist()
         composeRule.onNodeWithTag("start_route_capture").performClick()
         assertEquals("POLE-2", startedAt)
@@ -536,7 +536,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
-        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
+        composeRule.onNodeWithText("Ảnh từ thư viện").performClick()
         assertEquals(PolePhotoCaptureSource.GALLERY, capturedSource)
     }
 
