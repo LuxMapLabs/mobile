@@ -84,4 +84,31 @@ class PoleRowLogicTest {
         assertEquals(PoleAiVerdict.INCONCLUSIVE, poleAiVerdict("available", "inconclusive", null, null))
         assertEquals(PoleAiVerdict.INCONCLUSIVE, poleAiVerdict("unavailable", null, null, null))
     }
+
+    @Test
+    fun `a photo labelled at capture never reads as confirmed while its label waits to be sent`() {
+        val row =
+            PoleListRowState(
+                poleId = "POLE-1",
+                position = 1,
+                fixtureStatus = "unknown",
+                serverPhotoId = "PPH-1",
+                syncStatus = SyncStatus.DONE,
+                hasPendingReview = true,
+                observation = Observation.ON,
+            )
+
+        assertEquals(PoleProgress.UPLOADED, poleProgressBadge(row))
+    }
+
+    @Test
+    fun `a photo the server refused does not count as done until the pole is skipped`() {
+        val refused = row(SyncStatus.CONFLICT).copy(observation = Observation.OFF)
+
+        assertEquals(false, refused.isCovered)
+        assertEquals(false, PoleListUiState.Success(listOf(refused)).canComplete)
+        assertEquals(true, refused.copy(skipReason = MISSING_LOCATION_REASON).isCovered)
+        assertEquals(true, refused.copy(serverPhotoId = "PPH-1").isCovered)
+        assertEquals(true, row(SyncStatus.QUEUED_ONLINE).copy(observation = Observation.OFF).isCovered)
+    }
 }

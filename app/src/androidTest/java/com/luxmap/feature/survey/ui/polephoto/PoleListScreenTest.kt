@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -157,7 +158,7 @@ class PoleListScreenTest {
         }
         composeRule.onNodeWithText("POLE-1").performClick()
         composeRule.onNodeWithText("Chụp ảnh").assertExists()
-        composeRule.onNodeWithText("Chọn từ thư viện").assertExists()
+        composeRule.onNodeWithText("Ảnh từ thư viện").assertExists()
         composeRule.onNodeWithText("Quay video").assertExists()
         composeRule.onNodeWithText("Video từ thư viện").assertExists()
     }
@@ -264,7 +265,7 @@ class PoleListScreenTest {
             .performClick()
         assertEquals("PH-9", viewed)
         composeRule.onNodeWithTag("pole_chevron_POLE-1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Báo lỗi cột").assertDoesNotExist()
+        composeRule.onNodeWithText("Khảo sát cột").assertDoesNotExist()
     }
 
     @Test
@@ -348,7 +349,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("1/2 cột chưa chụp").assertExists()
+        composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
         composeRule.onNodeWithText("Hoàn tất").assertDoesNotExist()
         composeRule.onNodeWithTag("start_route_capture").performClick()
         assertEquals("POLE-2", startedAt)
@@ -536,7 +537,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
-        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
+        composeRule.onNodeWithText("Ảnh từ thư viện").performClick()
         assertEquals(PolePhotoCaptureSource.GALLERY, capturedSource)
     }
 
@@ -606,5 +607,46 @@ class PoleListScreenTest {
         showRow(null)
 
         composeRule.onNodeWithTag("pole_lux_POLE-1", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_pole_without_a_position_can_only_be_skipped() {
+        val item = com.luxmap.feature.survey.data.PoleListItem("POLE-1", null, null, null, "unknown")
+        var skipped: String? = null
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole().copy(identification = item))),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onSkipPole = { _, reason -> skipped = reason },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Cột chưa có vị trí").assertExists().performClick()
+        composeRule.onNodeWithText("Chụp ảnh").assertDoesNotExist()
+        composeRule.onNodeWithText("Bỏ qua cột này").performClick()
+        composeRule.onAllNodesWithText("Cột chưa có vị trí").onLast().performClick()
+        assertEquals("Cột chưa có vị trí", skipped)
+    }
+
+    @Test
+    fun a_survey_that_failed_to_send_offers_to_reopen_it() {
+        var reopened = false
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole()), isCompleted = true, isSubmitFailed = true),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onReopen = { reopened = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đã hoàn tất").assertDoesNotExist()
+        composeRule.onNodeWithText("Mở lại").performClick()
+        assertTrue(reopened)
     }
 }

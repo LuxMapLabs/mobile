@@ -202,6 +202,33 @@ interface WorkOrderCompletionDao {
         return files
     }
 
+    @Query(
+        "UPDATE sync_queue SET status = 'queued', attemptCount = 0, lastError = NULL, updatedAt = :now " +
+            "WHERE clientOpId IN (:clientOpIds) AND status = 'failed' AND lastError = '$SYNC_ATTEMPTS_EXHAUSTED'",
+    )
+    suspend fun resetExhaustedOperations(
+        clientOpIds: List<String>,
+        now: Instant,
+    )
+
+    @Query("DELETE FROM local_work_order_completion WHERE workOrderId = :workOrderId AND submitStatus = 'failed'")
+    suspend fun deleteFailedCompletion(workOrderId: String)
+
+    @Transaction
+    suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
+        val operation = failedEvidenceCompletion(workOrderId) ?: return false
+        val payload = Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
+        resetExhaustedOperations(payload.poleMediaClientOpIds.orEmpty(), Instant.now())
+        payload.poleReviewClientOpIds.orEmpty().forEach { reviewId ->
+            submissionOperation(reviewId, "submit_pole_photo_review")
+                ?.takeIf { it.status == "failed" }
+                ?.let { deleteFailedOperation(it.id) }
+        }
+        deleteFailedOperation(operation.id)
+        deleteFailedCompletion(workOrderId)
+        return true
+    }
+
     private suspend fun failedEvidenceCompletion(workOrderId: String): SyncQueueEntity? {
         val report = completionByWorkOrderId(workOrderId)?.takeIf { it.submitStatus == "failed" } ?: return null
         return submissionOperation(report.clientOpId, "complete_work_order")?.takeIf { it.status == "failed" }

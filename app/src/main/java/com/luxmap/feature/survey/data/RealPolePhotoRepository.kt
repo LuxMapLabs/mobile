@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -90,6 +91,7 @@ class RealPolePhotoRepository
                     mediaType = "video",
                 )
             dao.insert(entity)
+            dao.deleteSkip(workOrderId, poleId)
             syncQueueManager.enqueue(
                 opType = "upload_pole_video",
                 payloadJson = json.encodeToString(PolePhotoSyncPayload(entity.photoId)),
@@ -132,7 +134,11 @@ class RealPolePhotoRepository
             workOrderId: String,
             poleId: String,
             reason: String,
-        ) = dao.upsertSkip(LocalSurveyPoleSkipEntity(workOrderId, poleId, reason, Instant.now()))
+        ) {
+            val dropped =
+                dao.skipAndDropRejectedMedia(LocalSurveyPoleSkipEntity(workOrderId, poleId, reason, Instant.now()))
+            dropped.forEach { File(it.filePath).delete() }
+        }
 
         override suspend fun fetchResult(
             workOrderId: String,

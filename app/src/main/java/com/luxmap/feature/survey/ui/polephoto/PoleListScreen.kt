@@ -111,6 +111,7 @@ fun PoleListRoute(
         onStartRoute = onStartRoute,
         onOpenSummary = onOpenSummary,
         onSkipPole = viewModel::onSkipPole,
+        onReopen = viewModel::onReopenSurvey,
         onRetry = viewModel::onRetry,
         onOpenMap = onOpenMap,
         onViewAiResult = onViewAiResult,
@@ -127,6 +128,7 @@ fun PoleListScreen(
     onStartRoute: (firstPoleId: String) -> Unit = {},
     onOpenSummary: () -> Unit = {},
     onSkipPole: (poleId: String, reason: String) -> Unit = { _, _ -> },
+    onReopen: () -> Unit = {},
     onRetry: () -> Unit = {},
     onViewAiResult: (serverPhotoId: String) -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
@@ -148,6 +150,8 @@ fun PoleListScreen(
                     total = state.poles.size,
                     remaining = state.remainingCount,
                     isCompleted = state.isCompleted,
+                    isSubmitFailed = state.isSubmitFailed,
+                    onReopen = onReopen,
                     onStartRoute = { state.firstRemainingPoleId?.let(onStartRoute) },
                     onTapComplete = onOpenSummary,
                 )
@@ -183,6 +187,15 @@ fun PoleListScreen(
                                             "Đang xem danh sách cột đã lưu trên máy, " +
                                                 "có thể chưa phải bản mới nhất",
                                         tone = LuxBannerTone.INFO,
+                                    )
+                                }
+                            }
+                            if (state.isSubmitFailed) {
+                                item {
+                                    LuxBanner(
+                                        message =
+                                            "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại.",
+                                        tone = LuxBannerTone.WARNING,
                                     )
                                 }
                             }
@@ -243,9 +256,12 @@ fun PoleListScreen(
     }
 
     val methodSheetPoleId = reportMethodSheetPoleId
+    val missingLocationPoleIds =
+        (state as? PoleListUiState.Success)?.poles.orEmpty().filter { it.isMissingLocation }.map { it.poleId }
     if (methodSheetPoleId != null) {
         ReportMethodSheet(
             poleId = methodSheetPoleId,
+            isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
                 reportMethodSheetPoleId = null
@@ -274,6 +290,7 @@ fun PoleListScreen(
     if (skipPoleId != null) {
         SkipReasonSheet(
             poleId = skipPoleId,
+            isMissingLocation = skipPoleId in missingLocationPoleIds,
             onDismiss = { skipReasonPoleId = null },
             onPick = { reason ->
                 skipReasonPoleId = null
@@ -286,6 +303,7 @@ fun PoleListScreen(
 @Composable
 private fun ReportMethodSheet(
     poleId: String,
+    isMissingLocation: Boolean,
     onDismiss: () -> Unit,
     onChoosePhoto: () -> Unit,
     onChooseGallery: () -> Unit,
@@ -293,21 +311,29 @@ private fun ReportMethodSheet(
     onChooseVideoGallery: () -> Unit,
     onChooseSkip: () -> Unit,
 ) {
-    LuxBottomSheet(title = "Báo lỗi cột", onDismiss = onDismiss) {
+    LuxBottomSheet(title = "Khảo sát cột", onDismiss = onDismiss) {
         Text(
             text = poleId,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Column(modifier = Modifier.fillMaxWidth()) {
-            ReportMethodOption(icon = Icons.Rounded.PhotoCamera, label = "Chụp ảnh", onClick = onChoosePhoto)
-            ReportMethodOption(icon = Icons.Rounded.PhotoLibrary, label = "Chọn từ thư viện", onClick = onChooseGallery)
-            ReportMethodOption(icon = Icons.Rounded.Videocam, label = "Quay video", onClick = onChooseVideo)
-            ReportMethodOption(
-                icon = Icons.Rounded.VideoLibrary,
-                label = "Video từ thư viện",
-                onClick = onChooseVideoGallery,
-            )
+            if (isMissingLocation) {
+                LuxBanner(message = MISSING_LOCATION_MESSAGE, tone = LuxBannerTone.WARNING)
+            } else {
+                ReportMethodOption(icon = Icons.Rounded.PhotoCamera, label = "Chụp ảnh", onClick = onChoosePhoto)
+                ReportMethodOption(
+                    icon = Icons.Rounded.PhotoLibrary,
+                    label = "Ảnh từ thư viện",
+                    onClick = onChooseGallery,
+                )
+                ReportMethodOption(icon = Icons.Rounded.Videocam, label = "Quay video", onClick = onChooseVideo)
+                ReportMethodOption(
+                    icon = Icons.Rounded.VideoLibrary,
+                    label = "Video từ thư viện",
+                    onClick = onChooseVideoGallery,
+                )
+            }
             ReportMethodOption(icon = Icons.Rounded.SkipNext, label = "Bỏ qua cột này", onClick = onChooseSkip)
         }
     }
@@ -343,6 +369,8 @@ private fun PoleListBottomBar(
     total: Int,
     remaining: Int,
     isCompleted: Boolean,
+    isSubmitFailed: Boolean,
+    onReopen: () -> Unit,
     onStartRoute: () -> Unit,
     onTapComplete: () -> Unit,
 ) {
@@ -350,6 +378,7 @@ private fun PoleListBottomBar(
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else (total - remaining).toFloat() / total },
+                drawStopIndicator = {},
                 modifier = Modifier.fillMaxWidth().testTag("route_progress"),
             )
             Row(
@@ -359,16 +388,23 @@ private fun PoleListBottomBar(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (remaining > 0) "Còn lại" else "Đã đủ",
+                        text = if (remaining > 0) "Còn $remaining cột" else "Đã đủ",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = if (remaining > 0) "$remaining/$total cột chưa chụp" else "$total/$total cột",
+                        text = "Xong ${total - remaining}/$total cột",
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
                 when {
+                    isSubmitFailed ->
+                        PrimaryButton(
+                            text = "Mở lại",
+                            onClick = onReopen,
+                            branded = true,
+                            modifier = Modifier.testTag("reopen_survey"),
+                        )
                     isCompleted -> PrimaryButton(text = "Đã hoàn tất", onClick = {}, enabled = false, branded = true)
                     remaining > 0 ->
                         PrimaryButton(
@@ -454,6 +490,9 @@ private fun PoleRow(
                     val (condition, label, icon) = observation.badge()
                     StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
                 }
+                if (pole.isMissingLocation && pole.skipReason == null) {
+                    StatusBadge(text = MISSING_LOCATION_REASON, colors = AssetCondition.UNKNOWN.badgeColors())
+                }
                 pole.skipReason?.let { reason ->
                     StatusBadge(
                         text = "Bỏ qua: $reason",
@@ -487,6 +526,12 @@ private fun PoleRow(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
+                )
+            action is PoleRowAction.OpenReportSheet && pole.isMissingLocation ->
+                Icon(
+                    imageVector = Icons.Rounded.SkipNext,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             action is PoleRowAction.OpenReportSheet && pole.syncStatus == null ->
                 Icon(

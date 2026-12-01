@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import com.luxmap.feature.survey.data.entity.LocalSurveyPoleSkipEntity
 import kotlinx.coroutines.flow.Flow
@@ -126,6 +127,32 @@ interface PolePhotoDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSkip(skip: LocalSurveyPoleSkipEntity)
+
+    @Query(
+        """
+        SELECT photo.* FROM local_pole_photo AS photo
+        WHERE photo.workOrderId = :workOrderId AND photo.poleId = :poleId AND photo.serverPhotoId IS NULL
+            AND EXISTS (
+                SELECT 1 FROM sync_queue WHERE clientOpId = photo.photoId AND status IN ('failed', 'conflict')
+            )
+        """,
+    )
+    suspend fun rejectedMedia(
+        workOrderId: String,
+        poleId: String,
+    ): List<LocalPolePhotoEntity>
+
+    @Query("DELETE FROM sync_queue WHERE clientOpId IN (:clientOpIds) AND status IN ('failed', 'conflict')")
+    suspend fun deleteTerminalOps(clientOpIds: List<String>)
+
+    @Transaction
+    suspend fun skipAndDropRejectedMedia(skip: LocalSurveyPoleSkipEntity): List<LocalPolePhotoEntity> {
+        val rejected = rejectedMedia(skip.workOrderId, skip.poleId)
+        deleteTerminalOps(rejected.flatMap { listOf(it.photoId, "${it.photoId}:review") })
+        deleteByIds(rejected.map { it.photoId })
+        upsertSkip(skip)
+        return rejected
+    }
 
     @Query("DELETE FROM local_survey_pole_skip WHERE workOrderId = :workOrderId AND poleId = :poleId")
     suspend fun deleteSkip(
