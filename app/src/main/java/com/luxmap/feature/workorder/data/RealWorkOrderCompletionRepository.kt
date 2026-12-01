@@ -114,6 +114,12 @@ class RealWorkOrderCompletionRepository
             return true
         }
 
+        override suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
+            if (!dao.reopenFailedSurvey(workOrderId)) return false
+            syncQueueManager.triggerSync()
+            return true
+        }
+
         override suspend fun reopenEvidenceSubmission(workOrderId: String): Boolean {
             if (poleGpsRepository.reopenFailedCompletion(workOrderId)) return true
             val discardedFiles = dao.reopenEvidenceSubmission(workOrderId) ?: return false

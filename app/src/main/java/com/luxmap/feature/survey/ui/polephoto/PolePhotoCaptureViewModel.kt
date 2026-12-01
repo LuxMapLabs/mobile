@@ -172,8 +172,10 @@ class PolePhotoCaptureViewModel
             // Same rule as PoleListRowState.isCovered: a labelled photo or a confirmed review on
             // the pole's latest media, or a skip. An unconfirmed older photo/video still needs it.
             val latestByPole = repository.observePhotos(workOrderId).first().distinctBy { it.poleId }
+            val statuses = repository.observeUploadStatuses(latestByPole.map { it.photoId }).first()
             val done =
                 latestByPole
+                    .filterNot { it.serverPhotoId == null && statuses[it.photoId] in REJECTED_UPLOADS }
                     .filter { it.engineerObservation != null || isConclusive(it.draftFinalCvState ?: it.finalCvState) }
                     .map { it.poleId }
                     .toSet() + repository.observeSkips(workOrderId).first().map { it.poleId }
@@ -189,5 +191,6 @@ class PolePhotoCaptureViewModel
             const val ROUTE_ARG = "route"
             const val HANDOFF_ARG = "saved"
             private const val LOCATION_TIMEOUT_MS = 10_000L
+            private val REJECTED_UPLOADS = setOf("failed", "conflict")
         }
     }

@@ -224,6 +224,7 @@ fun PolePhotoCaptureRoute(
             if (showSkipReasons) {
                 SkipReasonSheet(
                     poleId = poleId,
+                    isMissingLocation = pole?.isMissingLocation() == true,
                     onDismiss = { showSkipReasons = false },
                     onPick = { reason ->
                         showSkipReasons = false

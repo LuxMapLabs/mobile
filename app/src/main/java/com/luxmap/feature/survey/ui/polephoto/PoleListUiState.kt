@@ -5,6 +5,8 @@ import java.time.Instant
 
 fun poleNumberLabel(position: Int?): String = position?.let { "Cột $it" } ?: "Chưa có GPS"
 
+fun com.luxmap.feature.survey.data.PoleListItem.isMissingLocation(): Boolean = lat == null || lng == null
+
 data class PoleLuxInfo(
     val luxValue: Double,
     val isSyncFailed: Boolean,
@@ -37,7 +39,14 @@ data class PoleListRowState(
 ) {
     // Every route pole needs an answer before "Hoàn tất": a labelled photo, a skip reason, or a
     // confirmed AI result for a video.
-    val isCovered: Boolean get() = skipReason != null || observation != null || isConfirmed
+    val isCovered: Boolean
+        get() = skipReason != null || (!isUploadRejected && (observation != null || isConfirmed))
+
+    val isUploadRejected: Boolean
+        get() = serverPhotoId == null && (syncStatus == SyncStatus.FAILED || syncStatus == SyncStatus.CONFLICT)
+
+    val isMissingLocation: Boolean
+        get() = identification?.isMissingLocation() == true
 }
 
 // A pole on the end-of-route check: the AI either read the photo differently from the engineer
@@ -70,6 +79,7 @@ sealed interface PoleListUiState {
         // new poles, same as the mock's state.done - found missing on a real device, 2026-10-29:
         // tapping "Hoan tat" gave no feedback at all and the screen looked completely unchanged.
         val isCompleted: Boolean = false,
+        val isSubmitFailed: Boolean = false,
     ) : PoleListUiState {
         val remainingCount: Int get() = poles.count { !it.isCovered }
         val firstRemainingPoleId: String? get() = poles.firstOrNull { !it.isCovered }?.poleId

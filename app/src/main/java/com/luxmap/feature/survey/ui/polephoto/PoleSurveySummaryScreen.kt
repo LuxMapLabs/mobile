@@ -115,6 +115,17 @@ fun PoleSurveySummaryScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item { SurveyCounts(state.poles) }
+            val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
+            if (rejected.isNotEmpty()) {
+                item {
+                    LuxBanner(
+                        message =
+                            "Máy chủ chưa nhận ảnh của ${rejected.joinToString(", ") { it.poleId }}. " +
+                                "Quay lại danh sách để chụp lại hoặc bỏ qua cột.",
+                        tone = LuxBannerTone.WARNING,
+                    )
+                }
+            }
             if (state.awaitingAiCount > 0) {
                 item {
                     LuxBanner(

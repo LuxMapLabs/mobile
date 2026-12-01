@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -606,5 +607,46 @@ class PoleListScreenTest {
         showRow(null)
 
         composeRule.onNodeWithTag("pole_lux_POLE-1", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_pole_without_a_position_can_only_be_skipped() {
+        val item = com.luxmap.feature.survey.data.PoleListItem("POLE-1", null, null, null, "unknown")
+        var skipped: String? = null
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole().copy(identification = item))),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onSkipPole = { _, reason -> skipped = reason },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Cột chưa có vị trí").assertExists().performClick()
+        composeRule.onNodeWithText("Chụp ảnh").assertDoesNotExist()
+        composeRule.onNodeWithText("Bỏ qua cột này").performClick()
+        composeRule.onAllNodesWithText("Cột chưa có vị trí").onLast().performClick()
+        assertEquals("Cột chưa có vị trí", skipped)
+    }
+
+    @Test
+    fun a_survey_that_failed_to_send_offers_to_reopen_it() {
+        var reopened = false
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole()), isCompleted = true, isSubmitFailed = true),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onReopen = { reopened = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đã hoàn tất").assertDoesNotExist()
+        composeRule.onNodeWithText("Mở lại").performClick()
+        assertTrue(reopened)
     }
 }

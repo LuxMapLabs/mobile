@@ -100,4 +100,15 @@ class PoleRowLogicTest {
 
         assertEquals(PoleProgress.UPLOADED, poleProgressBadge(row))
     }
+
+    @Test
+    fun `a photo the server refused does not count as done until the pole is skipped`() {
+        val refused = row(SyncStatus.CONFLICT).copy(observation = Observation.OFF)
+
+        assertEquals(false, refused.isCovered)
+        assertEquals(false, PoleListUiState.Success(listOf(refused)).canComplete)
+        assertEquals(true, refused.copy(skipReason = MISSING_LOCATION_REASON).isCovered)
+        assertEquals(true, refused.copy(serverPhotoId = "PPH-1").isCovered)
+        assertEquals(true, row(SyncStatus.QUEUED_ONLINE).copy(observation = Observation.OFF).isCovered)
+    }
 }

@@ -170,6 +170,10 @@ class PoleListViewModel
             }
         }
 
+        fun onReopenSurvey() {
+            viewModelScope.launch { completionRepository.reopenFailedSurvey(workOrderId) }
+        }
+
         fun onSkipPole(
             poleId: String,
             reason: String,
@@ -292,6 +296,7 @@ class PoleListViewModel
                                     },
                                 isStale = result.isStale,
                                 isCompleted = completion != null,
+                                isSubmitFailed = completion?.submitStatus == "failed",
                             )
                         }
                             .catch { e -> _uiState.value = PoleListUiState.Error(e.message ?: "Lỗi", e is IOException) }

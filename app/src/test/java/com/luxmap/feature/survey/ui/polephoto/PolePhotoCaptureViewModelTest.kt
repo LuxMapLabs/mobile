@@ -327,6 +327,7 @@ class PolePhotoCaptureViewModelTest {
     fun `route mode hands back the next pole with neither a photo nor a skip`() =
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
+            every { repository.observeUploadStatuses(any()) } returns flowOf(emptyMap())
             every { repository.observePhotos(WORK_ORDER_ID) } returns
                 flowOf(
                     listOf(

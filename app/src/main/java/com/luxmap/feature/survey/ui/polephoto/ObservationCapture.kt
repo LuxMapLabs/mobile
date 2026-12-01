@@ -61,6 +61,10 @@ enum class Observation(val wireValue: String, val label: String, val icon: Image
     }
 }
 
+const val MISSING_LOCATION_REASON = "Cột chưa có vị trí"
+const val MISSING_LOCATION_MESSAGE =
+    "Cột chưa có vị trí nên máy chủ không nhận ảnh. Hãy bỏ qua cột này và báo Quản lý giao đo GPS."
+
 val SKIP_REASONS =
     listOf(
         "Không tìm thấy cột",
@@ -255,13 +259,17 @@ fun RoutePoleCard(
                 }
             }
         }
-        PrimaryButton(
-            text = "Chụp cột này",
-            onClick = onCapture,
-            trailingIcon = Icons.Rounded.PhotoCamera,
-            branded = true,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("route_capture"),
-        )
+        if (pole?.isMissingLocation() == true) {
+            LuxBanner(message = MISSING_LOCATION_MESSAGE, tone = LuxBannerTone.WARNING)
+        } else {
+            PrimaryButton(
+                text = "Chụp cột này",
+                onClick = onCapture,
+                trailingIcon = Icons.Rounded.PhotoCamera,
+                branded = true,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("route_capture"),
+            )
+        }
         LuxSecondaryButton(
             text = "Bỏ qua cột này",
             onClick = onSkip,
@@ -280,10 +288,12 @@ fun SkipReasonSheet(
     poleId: String,
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
+    isMissingLocation: Boolean = false,
 ) {
+    val reasons = if (isMissingLocation) listOf(MISSING_LOCATION_REASON) + SKIP_REASONS else SKIP_REASONS
     LuxBottomSheet(title = "Vì sao bỏ qua $poleId?", onDismiss = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            SKIP_REASONS.forEach { reason ->
+            reasons.forEach { reason ->
                 Text(
                     text = reason,
                     style = MaterialTheme.typography.bodyLarge,
