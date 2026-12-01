@@ -50,6 +50,31 @@ jobs:
             app/build/test-results/testLocalDebugUnitTest/*.xml
           retention-days: 14
 
+  release-api-check:
+    name: R8 keeps API types
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build server-flavor release APK
+        run: ./gradlew assembleServerRelease
+
+      - name: Check Retrofit response types survived R8
+        run: >-
+          python3 scripts/check_r8_api_types.py
+          app/build/outputs/apk/server/release/app-server-release-unsigned.apk
+          app/build/outputs/mapping/serverRelease/mapping.txt
+
   build-apk:
     name: Build Debug APK
     needs: checks
