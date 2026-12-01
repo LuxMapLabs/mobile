@@ -217,13 +217,7 @@ class RealWorkOrderCompletionRepository
                     poleReviewClientOpIds = reviewIds,
                     poleMediaClientOpIds = mediaIds,
                 )
-            dao.insertOrReplaceCompletion(completion)
-            syncQueueManager.enqueue(
-                opType = "complete_work_order",
-                payloadJson = json.encodeToString(payload),
-                clientOpId = clientOpId,
-                dependsOnClientOpId = syncQueueManager.pendingStartOf(workOrderId),
-            )
+            if (dao.stageCompletion(completion, payload)) syncQueueManager.triggerSync()
         }
 
         override suspend fun retakeEvidence(workOrderId: String) {

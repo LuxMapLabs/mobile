@@ -114,6 +114,28 @@ interface WorkOrderCompletionDao {
         return true
     }
 
+    @Transaction
+    suspend fun stageCompletion(
+        completion: LocalWorkOrderCompletionEntity,
+        payload: CompletionSyncPayload,
+    ): Boolean {
+        val workOrderId = completion.workOrderId
+        if (completionByWorkOrderId(workOrderId)?.submitStatus == "pending") return false
+        insertOrReplaceCompletion(completion)
+        insertSubmissionQueueRows(
+            listOf(
+                submissionQueueRow(
+                    completion.clientOpId,
+                    "complete_work_order",
+                    Json.encodeToString(payload),
+                    Instant.now(),
+                    startDependency(workOrderId),
+                ),
+            ),
+        )
+        return true
+    }
+
     @Query(
         "UPDATE sync_queue SET payloadJson = :payloadJson WHERE clientOpId = :clientOpId " +
             "AND opType = 'complete_work_order'",

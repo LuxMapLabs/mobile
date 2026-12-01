@@ -25,4 +25,5 @@ data class CompletionSyncPayload(
     @SerialName("pole_media_client_op_ids") val poleMediaClientOpIds: List<String>? = null,
     @SerialName("pole_locations") val poleLocations: List<PoleLocationRequestDto>? = null,
     @SerialName("post_started") val postStarted: Boolean = false,
+    @SerialName("baseline_updated_at") val baselineUpdatedAt: String? = null,
 )

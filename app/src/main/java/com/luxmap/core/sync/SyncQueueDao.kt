@@ -34,6 +34,12 @@ interface SyncQueueDao {
     )
     suspend fun reconcileCompletions()
 
+    @Query(
+        "DELETE FROM local_work_order_completion WHERE submitStatus = 'pending' " +
+            "AND clientOpId NOT IN (SELECT clientOpId FROM sync_queue)",
+    )
+    suspend fun clearOrphanCompletions()
+
     @Query("SELECT COUNT(*) FROM sync_queue WHERE status IN ('queued', 'syncing')")
     fun observePendingCount(): Flow<Int>
 
