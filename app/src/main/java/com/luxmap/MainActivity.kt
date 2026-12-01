@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                syncQueueManager.syncWhenOnline(connectivityObserver.isOnline)
+                syncQueueManager.syncWhenOnline(connectivityObserver.isOnline, authRepository.observeIsLoggedIn())
             }
         }
         enableEdgeToEdge()

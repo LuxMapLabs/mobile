@@ -206,8 +206,31 @@ class CompleteWorkOrderSyncHandlerTest {
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
-            assertTrue(result is SyncOpResult.RetryLater)
+            assertTrue(result is SyncOpResult.Unavailable)
             coVerify(exactly = 0) { dao.updateCompletionSubmitStatus("WO-1", "conflict") }
+        }
+
+    @Test
+    fun `a 401, 429 or 503 is unavailable and a 403 fails visibly`() =
+        runTest {
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            val payload = Json.encodeToString(CompletionSyncPayload("WO-1"))
+            for (code in listOf(401, 429, 503)) {
+                val api = mockk<WorkOrdersApi>()
+                coEvery { api.complete("WO-1", any()) } throws httpException(code)
+                assertEquals(
+                    SyncOpResult.Unavailable,
+                    CompleteWorkOrderSyncHandler(api, dao, legacyGps()).handle(payload),
+                )
+            }
+            coVerify(exactly = 0) { dao.updateCompletionSubmitStatus(any(), any()) }
+
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.complete("WO-1", any()) } throws httpException(403, "FORBIDDEN")
+            val result = CompleteWorkOrderSyncHandler(api, dao, legacyGps()).handle(payload)
+            assertEquals(SyncOpResult.Failed("FORBIDDEN"), result)
+            coVerify { dao.updateCompletionSubmitStatus("WO-1", "failed") }
         }
 
     @Test

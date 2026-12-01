@@ -18,6 +18,8 @@ sealed interface SyncOpResult {
 
     data object RetryLater : SyncOpResult
 
+    data object Unavailable : SyncOpResult
+
     data object WaitingForDependency : SyncOpResult
 
     data class Failed(val message: String) : SyncOpResult

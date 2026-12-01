@@ -95,7 +95,7 @@ class SyncQueueProcessor
                         dao.updateStatus(row.id, "queued", row.attemptCount + 1, null, Instant.now())
                         stillPending = true
                     }
-                    is SyncOpResult.WaitingForDependency -> {
+                    is SyncOpResult.Unavailable, is SyncOpResult.WaitingForDependency -> {
                         dao.updateStatus(row.id, "queued", row.attemptCount, null, Instant.now())
                         stillPending = true
                     }

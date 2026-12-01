@@ -4,6 +4,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.network.errorCodeOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.core.sync.toSyncResult
 import com.luxmap.feature.survey.data.PolePhotoWithdrawal
 import com.luxmap.feature.survey.data.dao.PolePhotoDao
 import kotlinx.coroutines.sync.withLock
@@ -83,10 +84,10 @@ class UploadPolePhotoSyncHandler
                             }
                         }
                         400, 403, 404, 413, 415 -> SyncOpResult.Failed(e.errorCodeOrNull() ?: "HTTP ${e.code()}")
-                        else -> SyncOpResult.RetryLater
+                        else -> e.toSyncResult()
                     }
                 } catch (e: IOException) {
-                    SyncOpResult.RetryLater
+                    e.toSyncResult()
                 }
             }
     }
