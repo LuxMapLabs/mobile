@@ -97,6 +97,12 @@ jobs:
           -PversionCode=${{ steps.meta.outputs.version_code }}
           -PversionName=${{ steps.meta.outputs.version_name }}
 
+      - name: Check Retrofit response types survived R8
+        run: >-
+          python3 scripts/check_r8_api_types.py
+          app/build/outputs/apk/server/release/app-server-release.apk
+          app/build/outputs/mapping/serverRelease/mapping.txt
+
       - name: Prepare APK and release notes
         id: out
         env:
