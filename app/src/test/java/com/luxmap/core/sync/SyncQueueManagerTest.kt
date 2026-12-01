@@ -125,4 +125,20 @@ class SyncQueueManagerTest {
 
             coVerify(exactly = 0) { trigger.triggerNow() }
         }
+
+    @Test
+    fun `lastSyncedAt only counts the signed in account`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            val mine = Instant.parse("2026-12-02T00:00:00Z")
+            every { dao.observeLastSyncedAt("U-1") } returns flowOf(mine)
+            val owner =
+                object : SyncOwner {
+                    override val userId = flowOf("U-1")
+
+                    override suspend fun resolve() = "U-1"
+                }
+
+            assertEquals(mine, SyncQueueManager(dao, mockk(relaxed = true), owner).lastSyncedAt.first())
+        }
 }

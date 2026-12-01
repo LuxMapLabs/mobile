@@ -156,4 +156,21 @@ class WorkOrderMessagesTest {
         assertFalse(text.contains("Manager"))
         assertFalse(text.contains("cổng"))
     }
+
+    @Test
+    fun `a report that could not be synced comes before schedule and review notices`() {
+        for (status in listOf(SyncStatus.FAILED, SyncStatus.CONFLICT)) {
+            val late = detail(woStatus = "in_progress", scheduledDate = "2026-11-15", reviewNote = "Bổ sung ảnh")
+            val result = messages(late, submitted = true, syncStatus = status)
+            assertEquals("Báo cáo chưa gửi được", result.prominent?.title)
+            assertTrue(result.notes.any { it.label == "Đã quá lịch" })
+        }
+    }
+
+    @Test
+    fun `a start that could not be sent still comes first because it blocks the report`() {
+        val failed = detail(woStatus = "assigned").copy(startFailed = true)
+        val result = messages(failed, submitted = true, syncStatus = SyncStatus.FAILED)
+        assertEquals("Chưa gửi được lệnh Bắt đầu", result.prominent?.title)
+    }
 }

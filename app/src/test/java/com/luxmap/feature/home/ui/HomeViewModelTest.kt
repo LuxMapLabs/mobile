@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -185,6 +186,7 @@ class HomeViewModelTest {
                     emptyMap<String, CompletionSyncState>(),
                     (awaitItem() as HomeUiState.Success).completionSyncStates,
                 )
+                cancelAndIgnoreRemainingEvents()
             }
         }
 
@@ -292,5 +294,42 @@ class HomeViewModelTest {
 
             assertEquals(2, calls)
             assertEquals("Bình", viewModel.fullName.value)
+        }
+
+    @Test
+    fun `a report that finishes syncing reloads the list without showing Loading again`() =
+        runTest {
+            val repair = summaryItem("R1", "repair")
+            val states = MutableStateFlow(mapOf("R1" to CompletionSyncState.PENDING))
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany listOf(flowOf(homeData(repair)), flowOf(homeData()))
+            val viewModel = HomeViewModel(repository, fakeCompletionRepository(states), fakeAuthRepository(), online)
+            dispatcher.scheduler.advanceUntilIdle()
+            val seen = mutableListOf<HomeUiState>()
+            val job = launch(dispatcher) { viewModel.uiState.collect { seen += it } }
+            dispatcher.scheduler.advanceUntilIdle()
+
+            states.value = emptyMap()
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(HomeUiState.Empty, seen.last())
+            assertEquals(false, HomeUiState.Loading in seen)
+            job.cancel()
+        }
+
+    @Test
+    fun `a reload after a sync that fails keeps the list on screen`() =
+        runTest {
+            val states = MutableStateFlow(mapOf("R1" to CompletionSyncState.PENDING))
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany
+                listOf(flowOf(homeData(summaryItem("R1", "repair"))), flow { throw IOException("offline") })
+            val viewModel = HomeViewModel(repository, fakeCompletionRepository(states), fakeAuthRepository(), online)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            states.value = emptyMap()
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(true, viewModel.uiState.value is HomeUiState.Success)
         }
 }

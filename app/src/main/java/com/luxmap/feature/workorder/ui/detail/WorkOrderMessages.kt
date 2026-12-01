@@ -52,6 +52,8 @@ fun workOrderMessages(
                 tone = WorkOrderMessageTone.WARNING,
             )
     }
+    val syncFailed = hasActiveLocalCompletion && syncStatus in setOf(SyncStatus.FAILED, SyncStatus.CONFLICT)
+    if (syncFailed) candidates += submittedMessage(syncStatus)
     if (isPastSchedule && status == WorkOrderStatus.IN_PROGRESS) {
         candidates +=
             WorkOrderMessage(
@@ -93,7 +95,7 @@ fun workOrderMessages(
                     tone = WorkOrderMessageTone.NEUTRAL,
                 )
     }
-    if (hasActiveLocalCompletion || status == WorkOrderStatus.DONE) {
+    if (!syncFailed && (hasActiveLocalCompletion || status == WorkOrderStatus.DONE)) {
         candidates += submittedMessage(syncStatus)
     }
 
@@ -121,7 +123,7 @@ private fun submittedMessage(syncStatus: SyncStatus?): WorkOrderMessage =
             )
         SyncStatus.FAILED, SyncStatus.CONFLICT ->
             WorkOrderMessage(
-                title = "Đã nộp báo cáo",
+                title = "Báo cáo chưa gửi được",
                 body = "${syncStatus.label()}. Báo cáo vẫn được lưu trên thiết bị.",
                 tone = WorkOrderMessageTone.WARNING,
             )

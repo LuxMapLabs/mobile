@@ -22,7 +22,7 @@ class SyncQueueManager
     ) {
         val pendingCount: Flow<Int> = owner.userId.flatMapLatest { dao.observePendingCount(it) }
         val errorCount: Flow<Int> = owner.userId.flatMapLatest { dao.observeErrorCount(it) }
-        val lastSyncedAt: Flow<Instant?> = dao.observeLastSyncedAt()
+        val lastSyncedAt: Flow<Instant?> = owner.userId.flatMapLatest { dao.observeLastSyncedAt(it) }
 
         // A work order started without signal has a queued start op (see StartWorkOrderSyncHandler).
         // Everything else sent for that order - photos, lux readings, evidence, the completion -
