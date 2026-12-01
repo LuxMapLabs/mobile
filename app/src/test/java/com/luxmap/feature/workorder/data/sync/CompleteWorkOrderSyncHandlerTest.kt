@@ -24,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.IOException
 
 private fun httpException(
     code: Int,
@@ -167,11 +168,46 @@ class CompleteWorkOrderSyncHandlerTest {
             val poleGpsRepository = legacyGps()
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { api.complete("WO-1", any()) } throws httpException(409, "ALREADY_COMPLETED")
+            coEvery { api.detail("WO-1") } returns detailDto().copy(woStatus = "verified", reportNote = "Nội dung khác")
             val handler = CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository)
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
             assertTrue(result is SyncOpResult.Conflict)
+        }
+
+    @Test
+    fun `a 409 for a report the server already holds is treated as sent`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val poleGpsRepository = legacyGps()
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { api.complete("WO-1", any()) } throws httpException(409, "INVALID_TRANSITION")
+            coEvery { api.detail("WO-1") } returns detailDto().copy(reportNote = " Đã thay bóng đèn ")
+            val handler = CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository)
+
+            val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
+
+            assertTrue(result is SyncOpResult.Done)
+            coVerify { dao.updateCompletionSubmitStatus("WO-1", "synced") }
+        }
+
+    @Test
+    fun `a 409 is retried when the order cannot be read back to check`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val poleGpsRepository = legacyGps()
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { api.complete("WO-1", any()) } throws httpException(409, "INVALID_TRANSITION")
+            coEvery { api.detail("WO-1") } throws IOException("offline")
+            val handler = CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository)
+
+            val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
+
+            assertTrue(result is SyncOpResult.RetryLater)
+            coVerify(exactly = 0) { dao.updateCompletionSubmitStatus("WO-1", "conflict") }
         }
 
     @Test

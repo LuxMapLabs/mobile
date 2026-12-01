@@ -12,15 +12,13 @@ interface SyncQueueDao {
     suspend fun insert(row: SyncQueueEntity): Long
 
     // These ops can resume after a worker interruption: the API deduplicates their client operation IDs
-    // (uploads, lux readings), ignores a repeated review, and a repeated start is resolved by the handler.
+    // (uploads, lux readings), ignores a repeated review, and the handlers of a repeated start or
+    // completion read the order back when the server answers 409.
     @Query(
         "SELECT * FROM sync_queue WHERE status = 'queued' OR " +
             "(status = 'syncing' AND opType IN (" +
             "'upload_work_order_evidence', 'upload_pole_photo', 'upload_pole_video', " +
-            "'upload_lux_reading', 'submit_pole_photo_review', 'start_work_order')) OR " +
-            "(status = 'syncing' AND opType = 'complete_work_order' AND clientOpId IN (" +
-            "SELECT completion.clientOpId FROM local_work_order_completion AS completion " +
-            "INNER JOIN local_pole_gps_order AS gps ON gps.workOrderId = completion.workOrderId)) " +
+            "'upload_lux_reading', 'submit_pole_photo_review', 'start_work_order', 'complete_work_order')) " +
             "ORDER BY createdAt ASC, id ASC",
     )
     suspend fun queuedRows(): List<SyncQueueEntity>

@@ -141,10 +141,7 @@ class CompleteWorkOrderSyncHandler
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(POLE_EVIDENCE_REQUIRED)
                     }
-                    e.code() == 409 -> {
-                        dao.updateCompletionSubmitStatus(payload.workOrderId, "conflict")
-                        SyncOpResult.Conflict(error?.code ?: "conflict")
-                    }
+                    e.code() == 409 -> resolveConflict(payload.workOrderId, completion, error?.code)
                     e.code() == 400 || e.code() == 404 -> {
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(error?.code ?: "HTTP ${e.code()}")
@@ -154,6 +151,29 @@ class CompleteWorkOrderSyncHandler
             } catch (e: IOException) {
                 SyncOpResult.RetryLater
             }
+        }
+
+        // A 409 also answers a repeat of a report the server already accepted (the reply was lost, or the app
+        // was killed before it recorded the result). Only call it a conflict if the server holds something else.
+        private suspend fun resolveConflict(
+            workOrderId: String,
+            completion: LocalWorkOrderCompletionEntity,
+            errorCode: String?,
+        ): SyncOpResult {
+            val remote =
+                try {
+                    api.detail(workOrderId)
+                } catch (e: HttpException) {
+                    return SyncOpResult.RetryLater
+                } catch (e: IOException) {
+                    return SyncOpResult.RetryLater
+                }
+            if (remote.woStatus in setOf("done", "verified") && remote.holdsReportOf(completion)) {
+                dao.updateCompletionSubmitStatus(workOrderId, "synced")
+                return SyncOpResult.Done
+            }
+            dao.updateCompletionSubmitStatus(workOrderId, "conflict")
+            return SyncOpResult.Conflict(errorCode ?: "conflict")
         }
 
         private companion object {
@@ -167,6 +187,10 @@ private fun ApiErrorBody.poleIds(): List<String> =
     ((details as? JsonObject)?.get("pole_ids") as? JsonArray)
         ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         .orEmpty()
+
+private fun WorkOrderDetailDto.holdsReportOf(completion: LocalWorkOrderCompletionEntity) =
+    reportNote?.trim() == completion.reportNote.trim() &&
+        materialsUsed.orEmpty().trim() == completion.materialsUsed.orEmpty().trim()
 
 private fun WorkOrderDetailDto.matchesGpsReport(
     completion: LocalWorkOrderCompletionEntity,
