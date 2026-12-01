@@ -13,7 +13,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -80,10 +79,9 @@ class PolePhotoCaptureViewModel
         init {
             viewModelScope.launch {
                 val poles = loadRoutePoles()
-                val index = poles.indexOfFirst { it.poleId == poleId }
-                if (index >= 0) {
-                    _progress.value = RouteProgress(index + 1, poles.size)
-                    _pole.value = poles[index]
+                routeProgressOf(poles, poleId)?.let { (position, item) ->
+                    _progress.value = position
+                    _pole.value = item
                 }
             }
         }
@@ -157,32 +155,14 @@ class PolePhotoCaptureViewModel
         // blank for 10-20 s on a weak rural connection (UX review, 2026-11-27).
         private suspend fun loadRoutePoles(): List<PoleListItem> {
             routePoles?.let { return it }
-            val poles =
-                poleListRepository.cachedPoles(workOrderId).ifEmpty {
-                    poleListRepository.poles(workOrderId).getOrNull()?.poles.orEmpty()
-                }
-            return poles.also { routePoles = it }
+            return poleListRepository.routePoles(workOrderId).also { routePoles = it }
         }
 
         // The next pole along the route with neither a photo nor a skip, wrapping around to the
         // start so a pole passed over earlier is not forgotten. Null outside route mode.
         private suspend fun nextPoleId(): String? {
             if (!isRouteMode) return null
-            val poles = loadRoutePoles()
-            // Same rule as PoleListRowState.isCovered: a labelled photo or a confirmed review on
-            // the pole's latest media, or a skip. An unconfirmed older photo/video still needs it.
-            val latestByPole = repository.observePhotos(workOrderId).first().distinctBy { it.poleId }
-            val statuses = repository.observeUploadStatuses(latestByPole.map { it.photoId }).first()
-            val done =
-                latestByPole
-                    .filterNot { it.serverPhotoId == null && statuses[it.photoId] in REJECTED_UPLOADS }
-                    .filter { it.engineerObservation != null || isConclusive(it.draftFinalCvState ?: it.finalCvState) }
-                    .map { it.poleId }
-                    .toSet() + repository.observeSkips(workOrderId).first().map { it.poleId }
-            val start = poles.indexOfFirst { it.poleId == poleId } + 1
-            return (poles.drop(start) + poles.take(start))
-                .firstOrNull { it.poleId != poleId && it.poleId !in done }
-                ?.poleId
+            return repository.nextPoleToCapture(workOrderId, loadRoutePoles(), poleId)
         }
 
         companion object {
@@ -191,6 +171,5 @@ class PolePhotoCaptureViewModel
             const val ROUTE_ARG = "route"
             const val HANDOFF_ARG = "saved"
             private const val LOCATION_TIMEOUT_MS = 10_000L
-            private val REJECTED_UPLOADS = setOf("failed", "conflict")
         }
     }

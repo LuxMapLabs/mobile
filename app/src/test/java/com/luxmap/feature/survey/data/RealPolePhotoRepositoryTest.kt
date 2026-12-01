@@ -153,13 +153,15 @@ class RealPolePhotoRepositoryTest {
                     filePath = "/data/clip.mp4",
                     lat = 10.97,
                     lng = 106.49,
+                    observation = "off",
                 )
 
             coVerify {
                 dao.insert(
                     match {
                         it.photoId == result.photoId && it.workOrderId == "WO-1" &&
-                            it.poleId == "POLE-1" && it.filePath == "/data/clip.mp4" && it.mediaType == "video"
+                            it.poleId == "POLE-1" && it.filePath == "/data/clip.mp4" && it.mediaType == "video" &&
+                            it.engineerObservation == "off" && it.draftFinalCvState == "off"
                     },
                 )
             }

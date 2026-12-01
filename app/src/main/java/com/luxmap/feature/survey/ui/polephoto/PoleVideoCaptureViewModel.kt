@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
+import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.survey.data.PolePhotoRepository
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +27,7 @@ class PoleVideoCaptureViewModel
         private val repository: PolePhotoRepository,
         private val locationTracker: LocationTracker,
         private val luxReadingRepository: LuxReadingRepository,
+        private val poleListRepository: PoleListRepository,
     ) : ViewModel() {
         private val workOrderId: String = checkNotNull(savedStateHandle[WORK_ORDER_ID_ARG])
         private val poleId: String = checkNotNull(savedStateHandle[POLE_ID_ARG])
@@ -32,6 +35,20 @@ class PoleVideoCaptureViewModel
         private val videoFileName: String = UUID.randomUUID().toString()
         private val _locationMissing = MutableStateFlow(false)
         val locationMissing: StateFlow<Boolean> = _locationMissing.asStateFlow()
+        private val _saveFailed = MutableStateFlow(false)
+        val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+        val isRouteMode: Boolean = savedStateHandle.get<Boolean>(ROUTE_ARG) ?: false
+        private val _progress = MutableStateFlow<RouteProgress?>(null)
+        val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
+        private var routePoles: List<PoleListItem>? = null
+
+        init {
+            if (isRouteMode) {
+                viewModelScope.launch {
+                    routeProgressOf(loadRoutePoles(), poleId)?.let { (position, _) -> _progress.value = position }
+                }
+            }
+        }
 
         fun outputFile(filesDir: File): File {
             val dir = File(filesDir, "pole-videos/$workOrderId")
@@ -42,10 +59,12 @@ class PoleVideoCaptureViewModel
 
         fun onVideoCaptured(
             file: File,
+            observation: String,
             lux: LuxCardUiState.Recorded? = null,
-            onDone: () -> Unit,
+            onDone: (nextPoleId: String?) -> Unit,
         ) {
             _locationMissing.value = false
+            _saveFailed.value = false
             viewModelScope.launch {
                 val location = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { locationTracker.getCurrentLocation() }
                 if (location == null) {
@@ -60,9 +79,14 @@ class PoleVideoCaptureViewModel
                             filePath = file.absolutePath,
                             lat = location.latitude,
                             lng = location.longitude,
+                            observation = observation,
                         )
                     }.getOrNull()
-                if (saved != null && lux != null) {
+                if (saved == null) {
+                    _saveFailed.value = true
+                    return@launch
+                }
+                if (lux != null) {
                     runCatching {
                         luxReadingRepository.record(
                             workOrderId,
@@ -75,13 +99,24 @@ class PoleVideoCaptureViewModel
                         )
                     }
                 }
-                onDone()
+                onDone(nextPoleId())
             }
+        }
+
+        private suspend fun loadRoutePoles(): List<PoleListItem> {
+            routePoles?.let { return it }
+            return poleListRepository.routePoles(workOrderId).also { routePoles = it }
+        }
+
+        private suspend fun nextPoleId(): String? {
+            if (!isRouteMode) return null
+            return repository.nextPoleToCapture(workOrderId, loadRoutePoles(), poleId)
         }
 
         companion object {
             const val WORK_ORDER_ID_ARG = "workOrderId"
             const val POLE_ID_ARG = "poleId"
+            const val ROUTE_ARG = "route"
             private const val LOCATION_TIMEOUT_MS = 10_000L
         }
     }

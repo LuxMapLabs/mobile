@@ -33,7 +33,7 @@ class PoleSurveySummaryScreenTest {
 
     private fun show(
         poles: List<PoleListRowState>,
-        onRetake: (String) -> Unit = {},
+        onRetake: (String, String) -> Unit = { _, _ -> },
         onSubmit: () -> Unit = {},
         showSubmitted: Boolean = false,
         onSubmittedAcknowledged: () -> Unit = {},
@@ -80,7 +80,7 @@ class PoleSurveySummaryScreenTest {
                 labelled("POLE-1", Observation.OFF, cvState = "on"),
                 labelled("POLE-2", Observation.ON, cvState = "on"),
             ),
-            onRetake = { retaken = it },
+            onRetake = { poleId, _ -> retaken = poleId },
         )
         composeRule.onNodeWithText("1 cột AI thấy khác bạn hoặc chưa kết luận được").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()

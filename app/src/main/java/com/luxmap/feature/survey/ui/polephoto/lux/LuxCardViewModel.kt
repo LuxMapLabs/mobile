@@ -80,6 +80,15 @@ class LuxCardViewModel
             connectIfReady()
         }
 
+        // A meter paired earlier is expected to be used: open the card and connect right away so
+        // the live value is already on screen, instead of waiting for a tap on the collapsed header.
+        fun expandIfPaired(hasPermission: Boolean) {
+            viewModelScope.launch {
+                if (flags.value.expanded || preferences.pairedDevice.first() == null) return@launch
+                expand(hasPermission)
+            }
+        }
+
         fun collapse() {
             client.disconnect()
             windowState.value = window.reset()

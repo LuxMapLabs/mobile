@@ -70,6 +70,29 @@ class LuxCardViewModelTest {
         }
 
     @Test
+    fun `expandIfPaired opens the card and connects when a meter is paired`() =
+        runTest {
+            val vm = viewModel()
+
+            vm.expandIfPaired(hasPermission = true)
+
+            verify { client.connect("AA:BB") }
+            assertEquals(LuxCardUiState.Connecting, vm.uiState.value)
+        }
+
+    @Test
+    fun `expandIfPaired leaves the card collapsed when no meter is paired`() =
+        runTest {
+            paired.value = null
+            val vm = viewModel()
+
+            vm.expandIfPaired(hasPermission = true)
+
+            assertEquals(LuxCardUiState.Collapsed, vm.uiState.value)
+            verify(exactly = 0) { client.connect(any()) }
+        }
+
+    @Test
     fun `expanding without a paired meter asks to pair`() =
         runTest {
             paired.value = null
