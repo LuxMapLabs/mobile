@@ -23,6 +23,16 @@ interface SyncQueueDao {
     )
     suspend fun queuedRows(): List<SyncQueueEntity>
 
+    @Query(
+        "UPDATE local_work_order_completion SET submitStatus = " +
+            "(SELECT status FROM sync_queue WHERE clientOpId = local_work_order_completion.clientOpId " +
+            "AND opType = 'complete_work_order' ORDER BY id DESC LIMIT 1) " +
+            "WHERE submitStatus = 'pending' AND " +
+            "(SELECT status FROM sync_queue WHERE clientOpId = local_work_order_completion.clientOpId " +
+            "AND opType = 'complete_work_order' ORDER BY id DESC LIMIT 1) IN ('failed', 'conflict')",
+    )
+    suspend fun reconcileCompletions()
+
     @Query("SELECT COUNT(*) FROM sync_queue WHERE status IN ('queued', 'syncing')")
     fun observePendingCount(): Flow<Int>
 
