@@ -1,6 +1,7 @@
 package com.luxmap.core.sync
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import javax.inject.Inject
@@ -33,6 +34,14 @@ class SyncQueueManager
 
         suspend fun triggerSync() {
             syncTrigger.triggerNow()
+        }
+
+        // Sends what is waiting each time the device comes online, so an app opened with signal, or signal
+        // coming back, does not wait for the next retry or the 15-minute periodic pass.
+        suspend fun syncWhenOnline(isOnline: Flow<Boolean>) {
+            isOnline.filter { it }.collect {
+                if (dao.observePendingCount().first() > 0) triggerSync()
+            }
         }
 
         suspend fun enqueue(
