@@ -30,6 +30,7 @@ internal fun InspectionSection(
     onFaultOutcomeSelected: (faultId: String, outcome: String) -> Unit,
     onReportNoteChanged: (String) -> Unit,
     onOpenPoleOnMap: ((poleId: String, lat: Double, lng: Double) -> Unit)? = null,
+    poleCodes: Map<String, String> = emptyMap(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         FaultListCard(
@@ -38,6 +39,7 @@ internal fun InspectionSection(
             onNavigateFault = onNavigateFault,
             onOpenPoleOnMap = onOpenPoleOnMap,
             showLocation = false,
+            poleCodes = poleCodes,
             footer = { fault ->
                 if (editable) {
                     FaultFooter {
@@ -49,7 +51,7 @@ internal fun InspectionSection(
                             modifier =
                                 Modifier.semantics {
                                     contentDescription = "Kết quả kiểm tra ${faultTypeLabel(fault.faultType)} " +
-                                        fault.poleId.orEmpty()
+                                        (fault.poleId?.let { poleCodes[it] ?: it }).orEmpty()
                                 },
                         )
                     }

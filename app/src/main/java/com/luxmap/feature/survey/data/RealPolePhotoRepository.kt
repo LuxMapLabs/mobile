@@ -48,6 +48,7 @@ class RealPolePhotoRepository
             lat: Double,
             lng: Double,
             observation: String?,
+            capturedAt: Instant?,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -55,7 +56,7 @@ class RealPolePhotoRepository
                     workOrderId = workOrderId,
                     poleId = poleId,
                     filePath = filePath,
-                    capturedAt = Instant.now(),
+                    capturedAt = capturedAt ?: Instant.now(),
                     lat = lat,
                     lng = lng,
                     engineerObservation = observation,
@@ -79,6 +80,7 @@ class RealPolePhotoRepository
             lat: Double,
             lng: Double,
             observation: String?,
+            capturedAt: Instant?,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -86,7 +88,7 @@ class RealPolePhotoRepository
                     workOrderId = workOrderId,
                     poleId = poleId,
                     filePath = filePath,
-                    capturedAt = Instant.now(),
+                    capturedAt = capturedAt ?: Instant.now(),
                     lat = lat,
                     lng = lng,
                     mediaType = "video",

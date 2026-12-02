@@ -242,6 +242,7 @@ fun RoutePoleCard(
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     PoleIdentificationDetails(
                         poleId = pole.poleId,
+                        displayCode = pole.displayCode,
                         segmentLabel = pole.segmentLabel,
                         position = pole.position,
                         segmentId = pole.segmentId,

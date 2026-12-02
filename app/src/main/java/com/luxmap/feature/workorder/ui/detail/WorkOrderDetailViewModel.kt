@@ -61,6 +61,7 @@ class WorkOrderDetailViewModel
         private val detailState = MutableStateFlow<WorkOrderDetail?>(null)
         private val poleReferencesState =
             MutableStateFlow<List<com.luxmap.feature.workorder.polegps.data.PoleReference>>(emptyList())
+        private val poleLabelsState = MutableStateFlow(OrderPoleLabels())
 
         private val _startedSurveyWorkOrderId = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val startedSurveyWorkOrderId: SharedFlow<String> = _startedSurveyWorkOrderId.asSharedFlow()
@@ -117,6 +118,23 @@ class WorkOrderDetailViewModel
                 }
         }
 
+        private suspend fun refreshPoleLabels(detail: WorkOrderDetail) {
+            val hasPoles =
+                detail.taskKind == "survey" || detail.taskKind == "pole_gps_update" ||
+                    detail.segmentId != null || detail.faults.any { it.poleId != null }
+            if (!hasPoles) return
+            try {
+                val cached = poleListRepository.cachedPoles(workOrderId)
+                if (cached.isNotEmpty()) poleLabelsState.value = orderPoleLabels(detail, cached)
+                poleListRepository.poles(workOrderId).onSuccess {
+                    poleLabelsState.value = orderPoleLabels(detail, it.poles)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+
         private suspend fun collectDetail() =
             coroutineScope {
                 launch {
@@ -138,7 +156,7 @@ class WorkOrderDetailViewModel
                     } else {
                         if (detail.taskKind == "pole_gps_update") {
                             poleGpsRepository.refreshRoute(workOrderId)
-                            poleListRepository.poles(workOrderId)
+                            refreshPoleLabels(detail)
                             poleReferencesState.value = poleGpsRepository.poleReferences(workOrderId)
                         }
                         detailState.value = detail
@@ -152,7 +170,7 @@ class WorkOrderDetailViewModel
                         }
                         // Saves the route's poles on the device while there is signal, so the
                         // survey can still be walked if it drops later.
-                        if (detail.taskKind == "survey") launch { poleListRepository.poles(workOrderId) }
+                        if (detail.taskKind != "pole_gps_update") launch { refreshPoleLabels(detail) }
                     }
                 }
                 combine(
@@ -167,13 +185,16 @@ class WorkOrderDetailViewModel
                     .combine(poleGpsRepository.observeAttachments(workOrderId)) { (quad, measurements), attachments ->
                         Triple(quad, measurements, attachments)
                     }
-                    .combine(poleReferencesState) { (quad, measurements, attachments), references ->
+                    .combine(
+                        combine(poleReferencesState, poleLabelsState) { references, labels -> references to labels },
+                    ) {
+                            (quad, measurements, attachments), (references, labels) ->
                         Quint(
                             quad.first,
                             quad.second,
                             quad.third,
                             quad.fourth,
-                            PoleGpsData(measurements, attachments, references),
+                            PoleGpsData(measurements, attachments, references, labels),
                         )
                     }
                     .collect { data ->
@@ -189,6 +210,7 @@ class WorkOrderDetailViewModel
                                     poleMeasurements = poleGpsData.measurements,
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
+                                    poleLabels = poleGpsData.labels,
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
@@ -197,6 +219,7 @@ class WorkOrderDetailViewModel
                                     poleMeasurements = poleGpsData.measurements,
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
+                                    poleLabels = poleGpsData.labels,
                                 )
                             val restoredDraft =
                                 completion?.takeIf {
@@ -504,6 +527,7 @@ class WorkOrderDetailViewModel
             val measurements: List<com.luxmap.feature.workorder.polegps.data.PoleMeasurement>,
             val attachments: List<com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment>,
             val references: List<com.luxmap.feature.workorder.polegps.data.PoleReference>,
+            val labels: OrderPoleLabels,
         )
 
         companion object {

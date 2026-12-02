@@ -1,6 +1,7 @@
 package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.lifecycle.SavedStateHandle
+import com.luxmap.core.camera.MediaOrigin
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -397,5 +398,73 @@ class PolePhotoCaptureViewModelTest {
             assertEquals(POLE_ID, vm.pole.value?.poleId)
             assertEquals(RouteProgress(index = 2, total = 2), vm.progress.value)
             coVerify(exactly = 0) { poles.poles(any()) }
+        }
+
+    @Test
+    fun `a gallery photo with its own location and time is saved with those, not the phone's`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val locationTracker = mockk<LocationTracker>()
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    repository,
+                    locationTracker,
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            val takenAt = Instant.parse("2026-11-30T14:05:00Z")
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
+            val file = File("x.jpg")
+
+            vm.onPhotoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(vm.galleryLocationMissing.value)
+            coVerify(exactly = 0) { locationTracker.getCurrentLocation() }
+            coVerify {
+                repository.capture(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = takenAt,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery photo without a location falls back to the phone's fix and raises the notice`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val locationTracker = mockk<LocationTracker>()
+            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    repository,
+                    locationTracker,
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            vm.onGalleryOrigin(MediaOrigin(null, null, null))
+            val file = File("x.jpg")
+
+            vm.onPhotoCaptured(file, "off") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue(vm.galleryLocationMissing.value)
+            coVerify {
+                repository.capture(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.0,
+                    lng = 106.0,
+                    observation = "off",
+                )
+            }
         }
 }

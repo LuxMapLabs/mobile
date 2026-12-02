@@ -9,7 +9,6 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -37,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.luxmap.core.camera.readVideoOrigin
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
@@ -111,6 +111,7 @@ fun PoleVideoCaptureRoute(
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     val locationMissing by viewModel.locationMissing.collectAsState()
     val saveFailed by viewModel.saveFailed.collectAsState()
+    val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
 
@@ -125,7 +126,7 @@ fun PoleVideoCaptureRoute(
         }
 
     val pickMediaLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) {
                 onDone()
             } else {
@@ -133,6 +134,7 @@ fun PoleVideoCaptureRoute(
                 scope.launch {
                     val copied = copyGalleryImageToFile(context.contentResolver.openInputStream(uri), file)
                     if (copied) {
+                        viewModel.onGalleryOrigin(readVideoOrigin(file))
                         previewFile = file
                     } else {
                         file.delete()
@@ -156,7 +158,7 @@ fun PoleVideoCaptureRoute(
     }
 
     fun launchGalleryPicker() {
-        pickMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        pickMediaLauncher.launch(arrayOf("video/*"))
     }
 
     val permissionsLauncher =
@@ -169,7 +171,7 @@ fun PoleVideoCaptureRoute(
         }
 
     val locationPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             launchGalleryPicker()
         }
 
@@ -216,7 +218,7 @@ fun PoleVideoCaptureRoute(
                     launchGalleryPicker()
                 } else {
                     hasRequestedPermissions = true
-                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    locationPermissionLauncher.launch(galleryPermissions())
                 }
             }
         }
@@ -231,6 +233,8 @@ fun PoleVideoCaptureRoute(
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
+                    } else if (galleryLocationMissing) {
+                        { GalleryLocationNotice("video") }
                     } else {
                         null
                     },

@@ -874,4 +874,34 @@ class WorkOrderDetailScreenTest {
 
         composeRule.runOnIdle { assertEquals(1, pulls) }
     }
+
+    @Test
+    fun the_summary_names_the_road_and_the_fault_shows_the_pole_code() {
+        val detail = repairDetail().copy(faults = listOf(fault("FAULT-1", "POLE-0047")))
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = detail,
+                    poleLabels =
+                        OrderPoleLabels(
+                            poleCodes = mapOf("POLE-0047" to "TB-047"),
+                            segmentLabels = listOf("DX-12"),
+                        ),
+                ),
+        )
+
+        composeRule.onNodeWithText("Tuyến").assertExists()
+        composeRule.onNodeWithText("DX-12").assertExists()
+        composeRule.onNodeWithText("TB-047", substring = true).assertExists()
+        composeRule.onNodeWithText("POLE-0047", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun without_road_or_pole_labels_the_summary_has_no_road_row_and_keeps_the_internal_id() {
+        val detail = repairDetail().copy(faults = listOf(fault("FAULT-1", "POLE-0047")))
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
+
+        composeRule.onNodeWithText("Tuyến").assertDoesNotExist()
+        composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
+    }
 }

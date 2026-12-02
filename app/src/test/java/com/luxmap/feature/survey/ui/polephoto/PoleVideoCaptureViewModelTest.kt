@@ -1,6 +1,7 @@
 package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.lifecycle.SavedStateHandle
+import com.luxmap.core.camera.MediaOrigin
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -352,5 +353,89 @@ class PoleVideoCaptureViewModelTest {
             dispatcher.scheduler.advanceUntilIdle()
 
             assertNull(next)
+        }
+
+    private fun videoViewModel(
+        repository: PolePhotoRepository,
+        locationTracker: LocationTracker,
+    ) = PoleVideoCaptureViewModel(
+        savedStateHandle(),
+        repository,
+        locationTracker,
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+    )
+
+    @Test
+    fun `a gallery clip recorded recently keeps its own recording time`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm = videoViewModel(repository, mockk())
+            val takenAt = Instant.now().minusSeconds(3 * 3600)
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = takenAt,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery clip older than the server accepts is saved with the time of saving`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm = videoViewModel(repository, mockk())
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, Instant.now().minusSeconds(10 * 24 * 3600)))
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = null,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery clip stamped in the future is saved with the time of saving`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm = videoViewModel(repository, mockk())
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, Instant.now().plusSeconds(7 * 3600)))
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = null,
+                )
+            }
         }
 }

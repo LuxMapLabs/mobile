@@ -54,6 +54,7 @@ fun PoleIdentificationDetails(
     phoneLng: Double? = null,
     showLocation: Boolean = true,
     segmentLabel: String? = null,
+    displayCode: String = poleId,
 ) {
     var expanded by rememberSaveable(poleId) { mutableStateOf(false) }
     val context = LocalContext.current
@@ -76,7 +77,7 @@ fun PoleIdentificationDetails(
         IconButton(onClick = { expanded = true }) {
             Icon(
                 Icons.Rounded.Info,
-                contentDescription = "Thông tin cột $poleId",
+                contentDescription = "Thông tin cột $displayCode",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -87,7 +88,7 @@ fun PoleIdentificationDetails(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                Text(poleId, style = MaterialTheme.typography.titleMedium)
+                Text(displayCode, style = MaterialTheme.typography.titleMedium)
                 positionLabel?.let { Text(it) }
                 note?.takeIf { it.isNotBlank() }?.let { Text(it) }
                 lampLabel?.let { Text(it) }

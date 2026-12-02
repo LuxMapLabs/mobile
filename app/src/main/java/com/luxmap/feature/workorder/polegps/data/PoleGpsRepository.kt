@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.polegps.data
 
 import androidx.room.withTransaction
+import com.luxmap.core.common.poleDisplayCode
 import com.luxmap.core.database.AppDatabase
 import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.sync.SyncQueueEntity
@@ -59,7 +60,9 @@ data class PoleReference(
     val lng: Double?,
     val identification: com.luxmap.feature.survey.data.PoleListItem? = null,
     val acceptsLampState: Boolean = false,
-)
+) {
+    val displayCode: String get() = identification?.displayCode ?: poleId
+}
 
 private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
     PoleMeasurement(
@@ -221,6 +224,12 @@ class PoleGpsRepository
             check(measurements.any { it.source == MeasurementSourceColumn.DEVICE }) {
                 "Cần đo ít nhất một cột trước khi nộp báo cáo."
             }
+            val codes =
+                poleCache.byWorkOrder(
+                    workOrderId,
+                ).associate { it.poleId to poleDisplayCode(it.poleId, it.externalRef) }
+
+            fun code(poleId: String) = codes[poleId] ?: poleId
             measurements.forEach { measurement ->
                 check(
                     measurement.lat.isFinite() && measurement.lat in -90.0..90.0 &&
@@ -229,12 +238,12 @@ class PoleGpsRepository
                 ) { "Tọa độ cột không hợp lệ. Hãy đo lại." }
             }
             measurements.firstOrNull { it.evidenceUploadStatus == PHOTO_MISSING_ON_SERVER }?.let {
-                error("Máy chủ chưa có ảnh của cột ${it.poleId}. Hãy chụp lại cột này.")
+                error("Máy chủ chưa có ảnh của cột ${code(it.poleId)}. Hãy chụp lại cột này.")
             }
             val evidence = completionDao.evidenceForCompletion(workOrderId, "observation")
             measurements.filter { it.source == MeasurementSourceColumn.SERVER }.forEach { measurement ->
                 check(evidence.any { it.poleId == measurement.poleId }) {
-                    "Cột ${measurement.poleId} chưa có ảnh. Hãy chụp ảnh cột trước khi nộp."
+                    "Cột ${code(measurement.poleId)} chưa có ảnh. Hãy chụp ảnh cột trước khi nộp."
                 }
             }
             val operations = mutableListOf<SyncQueueEntity>()

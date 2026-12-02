@@ -3,7 +3,6 @@ package com.luxmap.feature.survey.ui.polephoto
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.luxmap.core.camera.readPhotoOrigin
+import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
@@ -61,6 +62,7 @@ fun PolePhotoCaptureRoute(
     val previousPoleLabel by viewModel.previousPoleLabel.collectAsState()
     val poleLabel = pole?.displayCode ?: poleId
     val saveFailed by viewModel.saveFailed.collectAsState()
+    val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
     var observation by remember { mutableStateOf<Observation?>(null) }
 
     // Route mode starts on the pole card rather than straight in the camera.
@@ -95,14 +97,17 @@ fun PolePhotoCaptureRoute(
                 // Show the photo back to the field engineer first instead of saving right away -
                 // a bad shot (blur, wrong pole, auto-exposure washed it out) should not go to
                 // Room/sync_queue at all, so retake can simply overwrite this file.
-                previewFile = file
+                scope.launch {
+                    shrinkPhotoForUpload(file)
+                    previewFile = file
+                }
             } else {
                 leaveWithoutPhoto()
             }
         }
 
     val pickMediaLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) {
                 onDone()
             } else {
@@ -110,6 +115,8 @@ fun PolePhotoCaptureRoute(
                 scope.launch {
                     val copied = copyGalleryImageAsJpeg(context.contentResolver.openInputStream(uri), file)
                     if (copied) {
+                        viewModel.onGalleryOrigin(readPhotoOrigin(file))
+                        shrinkPhotoForUpload(file)
                         previewFile = file
                     } else {
                         file.delete()
@@ -134,7 +141,7 @@ fun PolePhotoCaptureRoute(
     }
 
     fun launchGalleryPicker() {
-        pickMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        pickMediaLauncher.launch(arrayOf("image/*"))
     }
 
     // CAMERA is a hard requirement here - some OEM camera apps (confirmed on a real Samsung
@@ -151,7 +158,7 @@ fun PolePhotoCaptureRoute(
         }
 
     val locationPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             launchGalleryPicker()
         }
 
@@ -202,7 +209,7 @@ fun PolePhotoCaptureRoute(
                     launchGalleryPicker()
                 } else {
                     hasRequestedPermissions = true
-                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    locationPermissionLauncher.launch(galleryPermissions())
                 }
             }
         }
@@ -245,6 +252,8 @@ fun PolePhotoCaptureRoute(
                 footer =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
+                    } else if (galleryLocationMissing) {
+                        { GalleryLocationNotice("ảnh") }
                     } else {
                         null
                     },

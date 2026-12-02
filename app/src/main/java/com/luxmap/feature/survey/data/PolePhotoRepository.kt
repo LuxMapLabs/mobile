@@ -3,6 +3,7 @@ package com.luxmap.feature.survey.data
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import com.luxmap.feature.survey.data.entity.LocalSurveyPoleSkipEntity
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 interface PolePhotoRepository {
     fun observePhotos(workOrderId: String): Flow<List<LocalPolePhotoEntity>>
@@ -20,6 +21,7 @@ interface PolePhotoRepository {
         lat: Double,
         lng: Double,
         observation: String? = null,
+        capturedAt: Instant? = null,
     ): LocalPolePhotoEntity
 
     // Same shape as capture(), for a recorded video clip instead of a still photo. Writes
@@ -31,6 +33,7 @@ interface PolePhotoRepository {
         lat: Double,
         lng: Double,
         observation: String? = null,
+        capturedAt: Instant? = null,
     ): LocalPolePhotoEntity
 
     // Fetches the AI classification result for an already-uploaded photo and persists it
