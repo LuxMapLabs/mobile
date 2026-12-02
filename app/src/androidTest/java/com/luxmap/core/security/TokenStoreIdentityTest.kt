@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Base64
 
 @RunWith(AndroidJUnit4::class)
 class TokenStoreIdentityTest {
@@ -35,4 +36,28 @@ class TokenStoreIdentityTest {
                 store.clear()
             }
         }
+
+    @Test
+    fun signing_in_knows_the_user_from_the_access_token_without_the_network() =
+        runTest {
+            val store = TokenStore(ApplicationProvider.getApplicationContext(), TokenCipher())
+            store.clear()
+            try {
+                store.saveSession(jwt("USR-A"), "refresh", 3600, true, "A")
+                assertEquals("USR-A", store.cachedUserId())
+                store.saveSession(jwt("USR-A"), "refresh-2", 3600)
+                assertEquals("USR-A", store.cachedUserId())
+                store.saveSession(jwt("USR-B"), "refresh-B", 3600, true, "B")
+                assertEquals("USR-B", store.cachedUserId())
+            } finally {
+                store.clear()
+            }
+        }
+
+    private fun jwt(sub: String): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        val header = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray())
+        val payload = encoder.encodeToString("""{"sub":"$sub"}""".toByteArray())
+        return "$header.$payload.signature"
+    }
 }
