@@ -38,6 +38,8 @@ class UploadPolePhotoSyncHandler
                     return@withLock SyncOpResult.Failed(POLE_MEDIA_FILE_MISSING)
                 }
 
+                var serverPhotoId = photo.serverPhotoId
+
                 try {
                     if (photo.serverPhotoId == null) {
                         val photoPart =
@@ -59,6 +61,7 @@ class UploadPolePhotoSyncHandler
                         // Server assigns its own photo_id (WorkOrderPolePhotoService.cs), different from
                         // client_op_id above - must be saved to look up the AI result later.
                         dao.updateServerPhotoId(photo.photoId, response.photoId)
+                        serverPhotoId = response.photoId
                         response.aiStatus?.let { aiStatus ->
                             dao.updateUploadAiResult(
                                 photoId = photo.photoId,
@@ -87,6 +90,6 @@ class UploadPolePhotoSyncHandler
                 } catch (e: IOException) {
                     return@withLock e.toSyncResult()
                 }
-                withdrawal.withdrawAfterUpload(photo.workOrderId, photo.poleId)
+                withdrawal.withdrawAfterUpload(photo.workOrderId, photo.poleId, checkNotNull(serverPhotoId))
             }
     }

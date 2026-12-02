@@ -24,6 +24,7 @@ class PolePhotoWithdrawal
         suspend fun withdrawReplacedMedia(
             workOrderId: String,
             poleId: String,
+            keptPhotoId: String,
         ) {
             val active = listMedia(workOrderId, poleId)
             val activeIds = active.mapTo(mutableSetOf()) { it.photoId }
@@ -31,7 +32,7 @@ class PolePhotoWithdrawal
                 dao.byPole(workOrderId, poleId)
                     .filter { it.serverPhotoId != null && it.serverPhotoId !in activeIds }
             if (absent.isNotEmpty()) dao.deleteByIds(absent.map { it.photoId })
-            active.dropLast(1).filter { it.decision == null }.forEach { old ->
+            active.filter { it.photoId != keptPhotoId && it.decision == null }.forEach { old ->
                 api.withdrawPolePhoto(workOrderId, old.photoId)
                 dao.deleteByServerPhotoId(workOrderId, old.photoId)
             }
@@ -40,9 +41,10 @@ class PolePhotoWithdrawal
         suspend fun withdrawAfterUpload(
             workOrderId: String,
             poleId: String,
+            keptPhotoId: String,
         ): SyncOpResult =
             try {
-                withdrawReplacedMedia(workOrderId, poleId)
+                withdrawReplacedMedia(workOrderId, poleId, keptPhotoId)
                 SyncOpResult.Done
             } catch (e: HttpException) {
                 val result = e.toSyncResult()
@@ -64,7 +66,7 @@ class PolePhotoWithdrawal
             val current = active.firstOrNull { it.photoId == selectedPhotoId }
             val isStale =
                 if (current != null) {
-                    current != active.last()
+                    current != active.maxBy { Instant.parse(it.uploadedAt) }
                 } else {
                     active.any { !Instant.parse(it.capturedAt).isBefore(selected.capturedAt) }
                 }

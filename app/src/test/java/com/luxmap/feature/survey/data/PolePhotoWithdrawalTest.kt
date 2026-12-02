@@ -33,7 +33,7 @@ class PolePhotoWithdrawalTest {
                 coJustRun { dao.deleteByServerPhotoId("WO-1", old) }
             }
 
-            withdrawal.withdrawReplacedMedia("WO-1", "P-1")
+            withdrawal.withdrawReplacedMedia("WO-1", "P-1", keptPhotoId = "C")
 
             coVerifyOrder {
                 api.withdrawPolePhoto("WO-1", "A")
@@ -47,7 +47,7 @@ class PolePhotoWithdrawalTest {
     @Test
     fun `cancel clears local records only after the server withdraws the selected result`() =
         runTest {
-            coEvery { api.listPolePhotos("WO-1", "P-1", 1, 100) } returns page(photo("A"), photo("B"))
+            coEvery { api.listPolePhotos("WO-1", "P-1", 1, 100) } returns page(photo("A", EARLIER), photo("B", LATER))
             coJustRun { api.withdrawPolePhoto("WO-1", "A") }
             coJustRun { api.withdrawPolePhoto("WO-1", "B") }
             coEvery { dao.byPole("WO-1", "P-1") } returns listOf(localPhoto("B"), localPhoto("A"))
@@ -87,6 +87,40 @@ class PolePhotoWithdrawalTest {
             coVerify(exactly = 0) { dao.deleteByIds(any()) }
         }
 
+    @Test
+    fun `a replacement taken before the photo it replaces keeps the new upload`() =
+        runTest {
+            coEvery { api.listPolePhotos("WO-1", "P-1", 1, 100) } returns page(photo("NEW"), photo("OLD"))
+            coEvery { dao.byPole("WO-1", "P-1") } returns emptyList()
+            coJustRun { api.withdrawPolePhoto("WO-1", "OLD") }
+            coJustRun { dao.deleteByServerPhotoId("WO-1", "OLD") }
+
+            withdrawal.withdrawReplacedMedia("WO-1", "P-1", keptPhotoId = "NEW")
+
+            coVerify { api.withdrawPolePhoto("WO-1", "OLD") }
+            coVerify(exactly = 0) { api.withdrawPolePhoto("WO-1", "NEW") }
+            coVerify(exactly = 0) { dao.deleteByServerPhotoId("WO-1", "NEW") }
+        }
+
+    @Test
+    fun `cancelling a replacement taken before the photo it replaced is not treated as stale`() =
+        runTest {
+            coEvery { api.listPolePhotos("WO-1", "P-1", 1, 100) } returns
+                page(photo("NEW", LATER), photo("OLD", EARLIER))
+            coEvery { dao.byPole("WO-1", "P-1") } returns listOf(localPhoto("NEW"), localPhoto("OLD"))
+            coJustRun { api.withdrawPolePhoto("WO-1", "OLD") }
+            coJustRun { api.withdrawPolePhoto("WO-1", "NEW") }
+            coJustRun { dao.deleteByIds(listOf("local-NEW", "local-OLD")) }
+
+            withdrawal.withdrawPole("WO-1", "P-1", "NEW")
+
+            coVerifyOrder {
+                api.withdrawPolePhoto("WO-1", "OLD")
+                api.withdrawPolePhoto("WO-1", "NEW")
+                dao.deleteByIds(listOf("local-NEW", "local-OLD"))
+            }
+        }
+
     private fun localPhoto(id: String) =
         mockk<LocalPolePhotoEntity> {
             every { photoId } returns "local-$id"
@@ -95,9 +129,17 @@ class PolePhotoWithdrawalTest {
 
     private fun page(vararg records: PolePhotoItemDto) = PagedResultDto(1, 100, records.size, records.toList())
 
-    private fun photo(id: String) =
-        mockk<PolePhotoItemDto> {
-            every { photoId } returns id
-            every { decision } returns null
-        }
+    private fun photo(
+        id: String,
+        uploadedAt: String = EARLIER,
+    ) = mockk<PolePhotoItemDto> {
+        every { photoId } returns id
+        every { decision } returns null
+        every { this@mockk.uploadedAt } returns uploadedAt
+    }
+
+    private companion object {
+        const val EARLIER = "2026-12-02T09:00:00Z"
+        const val LATER = "2026-12-02T09:05:00Z"
+    }
 }

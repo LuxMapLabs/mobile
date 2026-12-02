@@ -15,7 +15,7 @@ interface PolePhotoDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(photo: LocalPolePhotoEntity)
 
-    @Query("SELECT * FROM local_pole_photo WHERE workOrderId = :workOrderId ORDER BY capturedAt DESC, rowid DESC")
+    @Query("SELECT * FROM local_pole_photo WHERE workOrderId = :workOrderId ORDER BY rowid DESC")
     fun observeByWorkOrder(workOrderId: String): Flow<List<LocalPolePhotoEntity>>
 
     @Query("SELECT * FROM local_pole_photo WHERE photoId = :photoId LIMIT 1")
@@ -35,7 +35,7 @@ interface PolePhotoDao {
 
     @Query(
         "SELECT * FROM local_pole_photo WHERE workOrderId = :workOrderId AND poleId = :poleId " +
-            "ORDER BY capturedAt DESC, rowid DESC",
+            "ORDER BY rowid DESC",
     )
     suspend fun byPole(
         workOrderId: String,
