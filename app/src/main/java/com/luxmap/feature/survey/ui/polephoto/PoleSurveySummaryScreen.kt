@@ -62,6 +62,7 @@ fun PoleSurveySummaryRoute(
             onSubmit = viewModel::onComplete,
             onConfirmStatus = viewModel::onConfirmStatus,
             onChangeStatus = viewModel::onChangeStatus,
+            onRequestAuthorizationHeader = viewModel::currentAuthorizationHeader,
             snackbarHostState = snackbarHostState,
             onSubmittedAcknowledged = onSurveyCompleted,
         )
@@ -79,6 +80,7 @@ fun PoleSurveySummaryScreen(
     onSubmit: () -> Unit,
     onConfirmStatus: (localMediaId: String, status: Observation, note: String?) -> Unit,
     onChangeStatus: (localMediaId: String) -> Unit,
+    onRequestAuthorizationHeader: suspend () -> String? = { null },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onSubmittedAcknowledged: () -> Unit = {},
 ) {
@@ -176,6 +178,7 @@ fun PoleSurveySummaryScreen(
                         onConfirm = { status, note -> row.localMediaId?.let { onConfirmStatus(it, status, note) } },
                         onChange = { row.localMediaId?.let(onChangeStatus) },
                         onRetake = { onRetake(row.poleId, row.mediaType) },
+                        onRequestAuthorizationHeader = onRequestAuthorizationHeader,
                     )
                 }
             }

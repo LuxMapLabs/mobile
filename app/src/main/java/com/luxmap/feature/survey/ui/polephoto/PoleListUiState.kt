@@ -44,6 +44,7 @@ data class PoleListRowState(
     val isAiComparisonAcknowledged: Boolean = false,
     val chosenStatus: Observation? = null,
     val remoteFrameUrl: String? = null,
+    val videoUrl: String? = null,
 ) {
     // Every route pole needs an answer before "Hoàn tất": a labelled photo, a skip reason, or a
     // confirmed AI result for a video.

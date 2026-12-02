@@ -50,6 +50,45 @@ class VideoFrameThumbnailTest {
         composeRule.onNodeWithContentDescription("Video cột TB-047").assertExists()
     }
 
+    private fun showPlayer(
+        path: String,
+        videoUrl: String?,
+    ) {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleVideoPlayerDialog(
+                    path = path,
+                    videoUrl = videoUrl,
+                    title = "TB-047",
+                    onRequestAuthorizationHeader = { null },
+                    onDismiss = {},
+                )
+            }
+        }
+    }
+
+    private fun waitForPlayerError() {
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("video_player_error").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun a_clip_gone_from_the_phone_with_no_server_copy_says_it_cannot_play() {
+        showPlayer(path = "/data/missing/clip.mp4", videoUrl = null)
+
+        waitForPlayerError()
+        composeRule.onNodeWithTag("video_player_error").assertExists()
+    }
+
+    @Test
+    fun a_clip_the_player_cannot_decode_says_it_cannot_play() {
+        showPlayer(path = notAVideo().absolutePath, videoUrl = null)
+
+        waitForPlayerError()
+        composeRule.onNodeWithTag("video_player_error").assertExists()
+    }
+
     @Test
     fun tapping_a_video_card_plays_it_and_closing_returns_to_the_card() {
         val path = notAVideo().absolutePath

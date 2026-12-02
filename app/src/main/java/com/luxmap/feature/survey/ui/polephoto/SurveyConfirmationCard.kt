@@ -49,12 +49,13 @@ internal fun SurveyConfirmationCard(
     onConfirm: (status: Observation, note: String?) -> Unit,
     onChange: () -> Unit,
     onRetake: () -> Unit,
+    onRequestAuthorizationHeader: suspend () -> String? = { null },
 ) {
     val seen = row.observation ?: return
     val confirmed = row.confirmedStatus
     LuxCard(modifier = Modifier.testTag("confirm_card_${row.poleId}")) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SurveyPoleHeader(row, seen)
+            SurveyPoleHeader(row, seen, onRequestAuthorizationHeader)
             when {
                 confirmed != null ->
                     ConfirmedStatus(
@@ -90,9 +91,10 @@ internal fun SurveyMatchCard(row: PoleListRowState) {
 private fun SurveyPoleHeader(
     row: PoleListRowState,
     seen: Observation,
+    onRequestAuthorizationHeader: suspend () -> String? = { null },
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        MediaThumbnail(row)
+        MediaThumbnail(row, onRequestAuthorizationHeader)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 text = row.position?.let { "Cột $it, ${row.displayCode}" } ?: row.displayCode,
@@ -167,7 +169,10 @@ private fun ConfirmedStatus(
 }
 
 @Composable
-private fun MediaThumbnail(row: PoleListRowState) {
+private fun MediaThumbnail(
+    row: PoleListRowState,
+    onRequestAuthorizationHeader: suspend () -> String?,
+) {
     if (row.mediaType == "video") {
         var playing by rememberSaveable(row.localMediaId) { mutableStateOf(false) }
         VideoFrameThumbnail(
@@ -179,7 +184,13 @@ private fun MediaThumbnail(row: PoleListRowState) {
         )
         val path = row.filePath
         if (playing && path != null) {
-            PoleVideoPlayerDialog(path = path, title = row.displayCode, onDismiss = { playing = false })
+            PoleVideoPlayerDialog(
+                path = path,
+                videoUrl = row.videoUrl,
+                title = row.displayCode,
+                onRequestAuthorizationHeader = onRequestAuthorizationHeader,
+                onDismiss = { playing = false },
+            )
         }
     } else {
         AsyncImage(

@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +78,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -785,20 +788,27 @@ internal fun String.toAbsoluteMediaUrl(): String {
 }
 
 @Composable
-private fun VideoPlayer(
+internal fun VideoPlayer(
     localFilePath: String,
     videoUrl: String?,
     onRequestAuthorizationHeader: suspend () -> String?,
+    onPlaybackError: (() -> Unit)? = null,
+    playWhenReady: Boolean = false,
 ) {
     val context = LocalContext.current
     val localFile = remember(localFilePath) { File(localFilePath) }
     var authorizationHeader by remember(videoUrl) { mutableStateOf<String?>(null) }
     var authorizationHeaderReady by remember(videoUrl) { mutableStateOf(localFile.exists()) }
 
+    val currentOnPlaybackError by rememberUpdatedState(onPlaybackError)
     LaunchedEffect(videoUrl, localFile) {
-        if (!localFile.exists() && videoUrl != null) {
-            authorizationHeader = onRequestAuthorizationHeader()
-            authorizationHeaderReady = true
+        if (!localFile.exists()) {
+            if (videoUrl != null) {
+                authorizationHeader = onRequestAuthorizationHeader()
+                authorizationHeaderReady = true
+            } else {
+                currentOnPlaybackError?.invoke()
+            }
         }
     }
 
@@ -834,11 +844,22 @@ private fun VideoPlayer(
                 .build()
                 .apply {
                     setMediaItem(mediaItem)
+                    this.playWhenReady = playWhenReady
                     prepare()
                 }
         }
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener =
+            object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    currentOnPlaybackError?.invoke()
+                }
+            }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
     }
 
     AndroidView(

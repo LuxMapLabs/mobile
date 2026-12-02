@@ -254,6 +254,7 @@ class PoleListViewModel
             val observedAfterAi: Boolean,
             val aiComparisonAcknowledged: Boolean,
             val chosenStatus: Observation?,
+            val videoUrl: String?,
         )
 
         private fun load() {
@@ -311,6 +312,7 @@ class PoleListViewModel
                                                         Observation.fromWire(
                                                             photo.draftFinalCvState ?: photo.finalCvState,
                                                         ),
+                                                    videoUrl = photo.videoUrl,
                                                 )
                                             }
                                         }
@@ -355,6 +357,7 @@ class PoleListViewModel
                                             localMediaId = info?.photoId,
                                             isAiComparisonAcknowledged = info?.aiComparisonAcknowledged == true,
                                             chosenStatus = info?.chosenStatus,
+                                            videoUrl = info?.videoUrl,
                                             remoteFrameUrl =
                                                 info?.serverPhotoId?.let {
                                                     "/api/v1/work-orders/$workOrderId/pole-photos/$it/thumbnail"
