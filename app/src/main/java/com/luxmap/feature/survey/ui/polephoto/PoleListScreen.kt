@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Videocam
@@ -455,7 +454,7 @@ private fun PoleRow(
                 .fillMaxWidth()
                 .heightIn(min = Dimens.minTouchTarget)
                 .then(click)
-                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                .padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -467,97 +466,105 @@ private fun PoleRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            pole.identification?.let { item ->
-                PoleIdentificationDetails(
-                    poleId = item.poleId,
-                    displayCode = item.displayCode,
-                    position = item.position,
-                    segmentId = item.segmentId,
-                    segmentLabel = item.segmentLabel,
-                    note = item.note,
-                    fixtureType = item.fixtureType,
-                    lampWatt = item.lampWatt,
-                    lampCount = item.lampCount,
-                    fixtureCount = item.fixtureCount,
-                    nearSensitivePoi = item.nearSensitivePoi,
-                    lat = item.lat,
-                    lng = item.lng,
-                    onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                pole.observation?.let { observation ->
-                    val (condition, label, icon) = observation.badge()
-                    StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
-                }
-                if (pole.isMissingLocation && pole.skipReason == null) {
-                    StatusBadge(text = MISSING_LOCATION_REASON, colors = AssetCondition.UNKNOWN.badgeColors())
-                }
-                pole.skipReason?.let { reason ->
-                    StatusBadge(
-                        text = "Bỏ qua: $reason",
-                        colors = AssetCondition.UNKNOWN.badgeColors(),
-                        icon = Icons.Rounded.SkipNext,
-                    )
-                }
-                pole.aiVerdict?.let { verdict ->
-                    val (condition, label, icon) = verdict.badge()
-                    StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
-                }
-                poleProgressBadge(pole)?.let { progress ->
-                    val (colors, label, icon) = progress.badge()
-                    StatusBadge(text = label, colors = colors, icon = icon)
-                }
-                pole.lux?.let { lux ->
-                    val value = "${formatLux(lux.luxValue)} lux"
-                    StatusBadge(
-                        text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
-                        colors = if (lux.isSyncFailed) SyncStatus.FAILED.badgeColors() else LuxTheme.status.kind,
-                        icon = Icons.Rounded.WbSunny,
-                        modifier = Modifier.testTag("pole_lux_${pole.poleId}"),
-                    )
-                }
-            }
+            PoleStatusLine(pole = pole, isNext = isNext)
         }
+        if (action is PoleRowAction.OpenAiResult) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
+            )
+        }
+        pole.identification?.let { item ->
+            PoleIdentificationDetails(
+                poleId = item.poleId,
+                displayCode = item.displayCode,
+                position = item.position,
+                segmentId = item.segmentId,
+                segmentLabel = item.segmentLabel,
+                note = item.note,
+                fixtureType = item.fixtureType,
+                lampWatt = item.lampWatt,
+                lampCount = item.lampCount,
+                fixtureCount = item.fixtureCount,
+                nearSensitivePoi = item.nearSensitivePoi,
+                lat = item.lat,
+                lng = item.lng,
+                onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
+                showSummary = false,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PoleStatusLine(
+    pole: PoleListRowState,
+    isNext: Boolean,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        val observation = pole.observation
+        val verdict = pole.aiVerdict
         when {
-            action is PoleRowAction.OpenAiResult ->
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
+            pole.skipReason != null ->
+                StatusBadge(
+                    text = "Bỏ qua: ${pole.skipReason}",
+                    colors = AssetCondition.UNKNOWN.badgeColors(),
+                    icon = Icons.Rounded.SkipNext,
                 )
-            action is PoleRowAction.OpenReportSheet && pole.isMissingLocation ->
-                Icon(
-                    imageVector = Icons.Rounded.SkipNext,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            observation != null -> {
+                val (condition, label, icon) = observation.badge()
+                StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
+            }
+            verdict != null -> {
+                val (condition, label, icon) = verdict.badge()
+                StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
+            }
+            pole.isMissingLocation ->
+                StatusBadge(text = MISSING_LOCATION_REASON, colors = AssetCondition.UNKNOWN.badgeColors())
+            isNext ->
+                StatusBadge(
+                    text = "Tiếp theo",
+                    colors =
+                        BadgeColors(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    icon = Icons.Rounded.PhotoCamera,
                 )
-            action is PoleRowAction.OpenReportSheet && pole.syncStatus == null ->
-                Icon(
-                    imageVector = Icons.Rounded.PhotoCamera,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+            else ->
+                Text(
+                    text = "Chưa chụp",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            action is PoleRowAction.OpenReportSheet ->
-                Icon(
-                    imageVector = Icons.Rounded.Replay,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("pole_retake_${pole.poleId}"),
-                )
+        }
+        poleProgressBadge(pole)?.takeIf { it.needsAttention }?.let { progress ->
+            val (colors, label, icon) = progress.badge()
+            StatusBadge(text = label, colors = colors, icon = icon)
+        }
+        pole.lux?.let { lux ->
+            val value = "${formatLux(lux.luxValue)} lux"
+            StatusBadge(
+                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
+                colors = if (lux.isSyncFailed) SyncStatus.FAILED.badgeColors() else LuxTheme.status.kind,
+                icon = Icons.Rounded.WbSunny,
+                modifier = Modifier.testTag("pole_lux_${pole.poleId}"),
+            )
         }
     }
 }
 
 private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> =
     when (this) {
-        Observation.ON -> Triple(AssetCondition.NORMAL, "Bạn: Sáng", icon)
-        Observation.OFF -> Triple(AssetCondition.OUT, "Bạn: Tắt", icon)
-        Observation.UNSURE -> Triple(AssetCondition.UNKNOWN, "Bạn: Không rõ", icon)
+        Observation.ON -> Triple(AssetCondition.NORMAL, "Sáng", icon)
+        Observation.OFF -> Triple(AssetCondition.OUT, "Tắt", icon)
+        Observation.UNSURE -> Triple(AssetCondition.UNKNOWN, "Không rõ", icon)
     }
 
 private fun PoleAiVerdict.badge(): Triple<AssetCondition, String, ImageVector> =

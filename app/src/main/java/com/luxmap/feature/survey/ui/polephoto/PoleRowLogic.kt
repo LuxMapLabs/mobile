@@ -67,3 +67,6 @@ fun poleAiVerdict(
         else -> PoleAiVerdict.INCONCLUSIVE
     }
 }
+
+val PoleProgress.needsAttention: Boolean
+    get() = this == PoleProgress.SYNC_FAILED || this == PoleProgress.SYNC_CONFLICT
