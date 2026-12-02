@@ -124,4 +124,27 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("AI đồng ý với bạn", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Gửi khảo sát").assertExists()
     }
+
+    @Test
+    fun the_summary_opens_with_the_same_overview_as_the_pole_list() {
+        show(
+            listOf(
+                labelled("POLE-1", Observation.ON, cvState = "on"),
+                labelled("POLE-2", Observation.OFF, cvState = "off"),
+            ),
+        )
+
+        composeRule.onNodeWithText("Xong 2/2 cột").assertExists()
+        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("overview_off", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("overview_unsure", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun a_photo_the_ai_could_not_read_is_listed_beside_the_engineers_label() {
+        show(listOf(labelled("POLE-1", Observation.ON, cvState = null)))
+
+        composeRule.onNodeWithText("Bạn: Sáng").assertExists()
+        composeRule.onNodeWithText("AI không đọc được ảnh").assertExists()
+    }
 }

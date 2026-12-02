@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.theme.SyncStatus
+import com.luxmap.core.theme.badgeColors
+import com.luxmap.core.theme.icon
 import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -48,6 +58,7 @@ import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.components.StatusBadge
 import kotlin.math.roundToInt
 
 @Composable
@@ -105,7 +116,7 @@ fun PoleSurveySummaryScreen(
     var showConfirm by rememberSaveable { mutableStateOf(false) }
     val mismatches = state.aiMismatches
     Scaffold(
-        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack) },
+        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, subtitle = state.segmentLabel) },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         bottomBar = {
             SummaryBottomBar(
@@ -120,7 +131,7 @@ fun PoleSurveySummaryScreen(
             contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item { SurveyCounts(state.poles) }
+            item { PoleListOverview(state) }
             val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
             if (rejected.isNotEmpty()) {
                 item {
@@ -189,24 +200,7 @@ fun PoleSurveySummaryScreen(
     }
 }
 
-@Composable
-private fun SurveyCounts(poles: List<PoleListRowState>) {
-    val counts = poles.mapNotNull { it.observation }.groupingBy { it }.eachCount()
-    val videos = poles.count { it.observation == null && it.skipReason == null && it.isConfirmed }
-    val skipped = poles.count { it.skipReason != null }
-    LuxCard {
-        Text(text = "${poles.size} cột trên tuyến", style = MaterialTheme.typography.titleMedium)
-        Text(
-            text =
-                Observation.entries.joinToString(", ") { "${it.label} ${counts[it] ?: 0}" } +
-                    (if (videos > 0) ", Theo kết quả AI $videos" else "") +
-                    ", Bỏ qua $skipped",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MismatchCard(
     mismatch: AiMismatch,
@@ -239,24 +233,30 @@ private fun MismatchCard(
                     modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     text = mismatch.position?.let { "Cột $it, ${mismatch.displayCode}" } ?: mismatch.displayCode,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(text = "Bạn: ${mismatch.observation.label}", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = aiLabel(mismatch),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    StatusBadge(
+                        text = "Bạn: ${mismatch.observation.label}",
+                        colors = mismatch.observation.condition.badgeColors(),
+                        icon = mismatch.observation.icon,
+                    )
+                    val (aiCondition, aiIcon) = aiLook(mismatch.cvState)
+                    StatusBadge(text = aiLabel(mismatch), colors = aiCondition.badgeColors(), icon = aiIcon)
+                }
             }
         }
         if (isKept) {
-            Text(
+            StatusBadge(
                 text = "Đã giữ nhãn của bạn",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                colors = SyncStatus.DONE.badgeColors(),
+                icon = SyncStatus.DONE.icon(),
                 modifier = Modifier.padding(top = Spacing.sm),
             )
         } else {
@@ -303,3 +303,10 @@ private fun SummaryBottomBar(
         }
     }
 }
+
+private fun aiLook(cvState: String?): Pair<AssetCondition, ImageVector> =
+    when (cvState) {
+        "on" -> AssetCondition.NORMAL to Icons.Rounded.WbIncandescent
+        "off" -> AssetCondition.OUT to Icons.Outlined.Lightbulb
+        else -> AssetCondition.UNKNOWN to Icons.Rounded.Help
+    }
