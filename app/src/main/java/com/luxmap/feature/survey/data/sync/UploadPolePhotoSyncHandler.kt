@@ -70,10 +70,8 @@ class UploadPolePhotoSyncHandler
                             )
                         }
                     }
-                    withdrawal.withdrawReplacedMedia(photo.workOrderId, photo.poleId)
-                    SyncOpResult.Done
                 } catch (e: HttpException) {
-                    when (e.code()) {
+                    return@withLock when (e.code()) {
                         409 -> {
                             val code = e.errorCodeOrNull()
                             if (code == "POLE_PHOTO_WITHDRAWN") {
@@ -87,7 +85,8 @@ class UploadPolePhotoSyncHandler
                         else -> e.toSyncResult()
                     }
                 } catch (e: IOException) {
-                    e.toSyncResult()
+                    return@withLock e.toSyncResult()
                 }
+                withdrawal.withdrawAfterUpload(photo.workOrderId, photo.poleId)
             }
     }
