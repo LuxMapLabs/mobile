@@ -45,7 +45,7 @@ class SyncQueueManager
             val opId = startOpId(workOrderId)
             if (dao.statusOf(opId) == null) return enqueue(START_WORK_ORDER_OP, payloadJson, opId)
             val now = Instant.now()
-            dao.requeue(opId, owner.userId.first(), now)
+            dao.requeue(opId, owner.resolve(), now)
             dao.releaseBlockedBy(opId, now)
             triggerSync()
         }
@@ -67,7 +67,7 @@ class SyncQueueManager
         }
 
         suspend fun triggerSync() {
-            owner.userId.first()?.let { dao.claimUnowned(it) }
+            owner.resolve()?.let { dao.claimUnowned(it) }
             syncTrigger.triggerNow()
         }
 
@@ -102,7 +102,7 @@ class SyncQueueManager
                     lastError = null,
                     createdAt = now,
                     updatedAt = now,
-                    ownerUserId = owner.userId.first(),
+                    ownerUserId = owner.resolve(),
                 ),
             )
             triggerSync()

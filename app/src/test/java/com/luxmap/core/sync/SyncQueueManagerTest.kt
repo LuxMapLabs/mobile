@@ -127,6 +127,24 @@ class SyncQueueManagerTest {
         }
 
     @Test
+    fun `a row queued before the account id was cached is still stamped with that account`() =
+        runTest {
+            val dao = mockk<SyncQueueDao>(relaxed = true)
+            val owner =
+                object : SyncOwner {
+                    override val userId = flowOf<String?>(null)
+
+                    override suspend fun resolve() = "U-1"
+                }
+            val manager = SyncQueueManager(dao, mockk(relaxed = true), owner)
+
+            manager.enqueue(opType = "complete_work_order", payloadJson = "{}", clientOpId = "OP-1")
+
+            coVerify(exactly = 1) { dao.insert(match { it.ownerUserId == "U-1" }) }
+            coVerify(exactly = 1) { dao.claimUnowned("U-1") }
+        }
+
+    @Test
     fun `lastSyncedAt only counts the signed in account`() =
         runTest {
             val dao = mockk<SyncQueueDao>(relaxed = true)
