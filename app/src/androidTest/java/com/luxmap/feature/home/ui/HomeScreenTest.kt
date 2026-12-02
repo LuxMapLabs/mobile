@@ -286,7 +286,9 @@ class HomeScreenTest {
             }
         }
 
-        composeTestRule.onNodeWithTag(HOME_PULL_REFRESH_TAG).performTouchInput { swipeDown() }
+        composeTestRule.onNodeWithTag(HOME_PULL_REFRESH_TAG).performTouchInput {
+            swipeDown(startY = centerY, endY = bottom)
+        }
 
         composeTestRule.runOnIdle { assertEquals(1, pulls) }
     }
