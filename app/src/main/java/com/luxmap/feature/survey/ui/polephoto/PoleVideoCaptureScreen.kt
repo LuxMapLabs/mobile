@@ -41,6 +41,7 @@ import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
+import com.luxmap.feature.profile.ui.luxmeter.hasLuxMeterPermissions
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardViewModel
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxMeasureSection
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +114,7 @@ fun PoleVideoCaptureRoute(
             val file = pendingFile
             if (success && file != null) {
                 previewFile = file
+                luxCardViewModel.expandIfPaired(hasPermission = context.hasLuxMeterPermissions())
             } else {
                 onDone()
             }
@@ -138,12 +140,14 @@ fun PoleVideoCaptureRoute(
         }
 
     fun closePreview() {
+        luxCardViewModel.collapse()
         previewFile?.delete()
         previewFile = null
         onDone()
     }
 
     fun launchCamera() {
+        luxCardViewModel.collapse()
         val file = viewModel.outputFile(context.filesDir)
         pendingFile = file
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
