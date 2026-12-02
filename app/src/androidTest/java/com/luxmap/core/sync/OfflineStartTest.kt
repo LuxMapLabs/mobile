@@ -49,10 +49,7 @@ class OfflineStartTest {
     ) = object : SyncOpHandler {
         override val opType = type
 
-        override suspend fun handle(
-            payloadJson: String,
-            onProgress: suspend (Long, Long) -> Unit,
-        ): SyncOpResult {
+        override suspend fun handle(payloadJson: String): SyncOpResult {
             sent += type
             return result
         }

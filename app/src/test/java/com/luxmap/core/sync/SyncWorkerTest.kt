@@ -31,14 +31,14 @@ class SyncWorkerTest {
 
             assertEquals(Result.success(), worker().doWork())
 
-            coVerify(exactly = 0) { processor.processQueuedOps(any(), any(), any()) }
+            coVerify(exactly = 0) { processor.processQueuedOps(any(), any()) }
         }
 
     @Test
     fun `a signed in pass with rows left asks for a retry`() =
         runTest {
             every { tokenStore.observeIsLoggedIn() } returns flowOf(true)
-            coEvery { processor.processQueuedOps(any(), any(), any()) } returns true
+            coEvery { processor.processQueuedOps(any(), any()) } returns true
 
             assertEquals(Result.retry(), worker().doWork())
         }
@@ -51,6 +51,6 @@ class SyncWorkerTest {
 
             assertEquals(Result.retry(), worker().doWork())
 
-            coVerify(exactly = 0) { processor.processQueuedOps(any(), any(), any()) }
+            coVerify(exactly = 0) { processor.processQueuedOps(any(), any()) }
         }
 }

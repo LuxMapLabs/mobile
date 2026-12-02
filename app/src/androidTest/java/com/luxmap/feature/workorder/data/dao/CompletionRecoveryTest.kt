@@ -35,10 +35,7 @@ class CompletionRecoveryTest {
         object : SyncOpHandler {
             override val opType = "complete_work_order"
 
-            override suspend fun handle(
-                payloadJson: String,
-                onProgress: suspend (Long, Long) -> Unit,
-            ): SyncOpResult = SyncOpResult.Done
+            override suspend fun handle(payloadJson: String): SyncOpResult = SyncOpResult.Done
         }
 
     @Before

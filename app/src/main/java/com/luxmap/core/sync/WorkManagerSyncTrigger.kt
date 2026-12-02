@@ -20,16 +20,13 @@ class WorkManagerSyncTrigger
     @Inject
     constructor(
         @ApplicationContext context: Context,
-        private val uploadPreferences: UploadPreferences,
     ) : SyncTrigger {
         private val workManager = WorkManager.getInstance(context)
 
         override suspend fun triggerNow() {
-            val wifiOnly = uploadPreferences.observeWifiOnlyUpload().first()
-            val networkType = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
             val request =
                 OneTimeWorkRequestBuilder<SyncWorker>()
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType).build())
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .setSyncBackoff()
                     .build()
             val existing = workManager.getWorkInfosForUniqueWorkFlow(SYNC_WORK_NAME).first().map { it.state }
@@ -41,12 +38,12 @@ class WorkManagerSyncTrigger
         }
     }
 
-// One pass is queued behind a running one: a row added just after its last read would otherwise wait for
-// the periodic pass. A pass that returned "retry" sits in WorkManager's backoff (30 s, doubling up to 5 h), and
-// keeping it would make a report just submitted wait out that delay, so it is replaced by one that starts now.
 internal fun <B : WorkRequest.Builder<B, *>> B.setSyncBackoff(): B =
     setBackoffCriteria(BackoffPolicy.EXPONENTIAL, WorkRequest.MIN_BACKOFF_MILLIS, TimeUnit.MILLISECONDS)
 
+// One pass is queued behind a running one: a row added just after its last read would otherwise wait for
+// the periodic pass. A pass that returned "retry" sits in WorkManager's backoff (10 s, doubling up to 5 h), and
+// keeping it would make a report just submitted wait out that delay, so it is replaced by one that starts now.
 internal fun syncWorkPolicy(existing: Collection<WorkInfo.State>): ExistingWorkPolicy =
     when {
         WorkInfo.State.RUNNING !in existing -> ExistingWorkPolicy.REPLACE

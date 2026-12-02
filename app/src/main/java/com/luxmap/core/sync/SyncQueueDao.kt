@@ -62,9 +62,6 @@ interface SyncQueueDao {
     )
     fun observeLastSyncedAt(owner: String? = null): Flow<Instant?>
 
-    @Query("SELECT * FROM sync_queue WHERE clientOpId LIKE :sessionIdPrefix ORDER BY createdAt ASC, id ASC")
-    fun observeOpsForSession(sessionIdPrefix: String): Flow<List<SyncQueueEntity>>
-
     @Query("SELECT * FROM sync_queue WHERE clientOpId IN (:clientOpIds)")
     fun observeStatusesFor(clientOpIds: List<String>): Flow<List<SyncQueueEntity>>
 

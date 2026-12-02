@@ -6,12 +6,7 @@ internal const val SYNC_ATTEMPTS_EXHAUSTED = "Exceeded retry attempts"
 interface SyncOpHandler {
     val opType: String
 
-    // suspend, not a plain callback, so a caller can emit from a kotlinx.coroutines Flow
-    // builder directly inside onProgress instead of needing a channel-backed workaround.
-    suspend fun handle(
-        payloadJson: String,
-        onProgress: suspend (bytesSent: Long, totalBytes: Long) -> Unit = { _, _ -> },
-    ): SyncOpResult
+    suspend fun handle(payloadJson: String): SyncOpResult
 }
 
 sealed interface SyncOpResult {

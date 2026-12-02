@@ -190,7 +190,7 @@ class SubmitPolePhotoReviewSyncHandlerTest {
             coEvery { api.reviewPolePhoto(any(), any(), any()) } returns reviewedItemDto()
             val handler = SubmitPolePhotoReviewSyncHandler(api, dao)
 
-            val result = handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1"))) { _, _ -> }
+            val result = handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
 
             assertTrue(result is SyncOpResult.Done)
             coVerify {
@@ -215,7 +215,7 @@ class SubmitPolePhotoReviewSyncHandlerTest {
             coEvery { api.reviewPolePhoto(any(), any(), any()) } returns reviewedItemDto()
             val handler = SubmitPolePhotoReviewSyncHandler(api, dao)
 
-            handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1"))) { _, _ -> }
+            handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
 
             coVerify {
                 api.reviewPolePhoto(
