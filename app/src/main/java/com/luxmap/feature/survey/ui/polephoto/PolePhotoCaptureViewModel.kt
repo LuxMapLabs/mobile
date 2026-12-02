@@ -27,25 +27,6 @@ data class RouteProgress(
     val total: Int,
 )
 
-// What happened to the previous pole in route mode, shown on the next pole's card so the
-// engineer knows it was saved before moving on. outcome is an Observation wire value or "skip".
-data class RouteHandoff(
-    val poleId: String,
-    val outcome: String,
-) {
-    fun encode(): String = "$poleId:$outcome"
-
-    companion object {
-        const val SKIPPED = "skip"
-
-        fun decode(value: String?): RouteHandoff? {
-            val separator = value?.lastIndexOf(':') ?: -1
-            if (value == null || separator <= 0) return null
-            return RouteHandoff(value.substring(0, separator), value.substring(separator + 1))
-        }
-    }
-}
-
 @HiltViewModel
 class PolePhotoCaptureViewModel
     @Inject
