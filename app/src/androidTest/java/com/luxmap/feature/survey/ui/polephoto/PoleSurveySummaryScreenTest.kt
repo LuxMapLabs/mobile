@@ -1,12 +1,14 @@
 package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -89,6 +91,67 @@ class PoleSurveySummaryScreenTest {
         assertEquals(0, acknowledged)
         composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
         assertEquals(1, acknowledged)
+    }
+
+    @Test
+    fun the_submitted_dialog_updates_in_place_and_stays_closed_once_acknowledged() {
+        val status = mutableStateOf(SurveySubmissionStatus.PENDING)
+        var acknowledged = 0
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleSurveySummaryScreen(
+                    state =
+                        PoleListUiState.Success(
+                            listOf(labelled("POLE-1", Observation.ON, cvState = "on")),
+                            submissionStatus = status.value,
+                        ),
+                    onBack = {},
+                    onRetake = { _, _ -> },
+                    onSubmit = {},
+                    onConfirmStatus = { _, _, _ -> },
+                    onChangeStatus = {},
+                    onSubmittedAcknowledged = { acknowledged++ },
+                )
+            }
+        }
+        composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(1)
+        composeRule.onNodeWithText("Báo cáo đang chờ gửi").assertExists()
+
+        status.value = SurveySubmissionStatus.SYNCED
+        composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(1)
+        composeRule.onNodeWithText("Báo cáo đang chờ gửi").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã nộp báo cáo").assertExists()
+
+        composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
+        assertEquals(1, acknowledged)
+        composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(0)
+    }
+
+    @Test
+    fun the_submitted_dialog_does_not_come_back_when_sync_finishes_after_acknowledging() {
+        val status = mutableStateOf(SurveySubmissionStatus.PENDING)
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleSurveySummaryScreen(
+                    state =
+                        PoleListUiState.Success(
+                            listOf(labelled("POLE-1", Observation.ON, cvState = "on")),
+                            submissionStatus = status.value,
+                        ),
+                    onBack = {},
+                    onRetake = { _, _ -> },
+                    onSubmit = {},
+                    onConfirmStatus = { _, _, _ -> },
+                    onChangeStatus = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
+        composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(0)
+
+        status.value = SurveySubmissionStatus.SYNCED
+
+        composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(0)
     }
 
     @Test

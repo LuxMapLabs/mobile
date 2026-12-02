@@ -83,19 +83,25 @@ fun PoleSurveySummaryScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onSubmittedAcknowledged: () -> Unit = {},
 ) {
-    when (state.submissionStatus) {
-        SurveySubmissionStatus.PENDING ->
-            LuxSubmittedDialog(
-                onDismiss = onSubmittedAcknowledged,
-                title = "Báo cáo đang chờ gửi",
-                message = "Báo cáo đã lưu trên máy. Ứng dụng sẽ tự gửi khi có kết nối.",
-            )
-        SurveySubmissionStatus.SYNCED ->
-            LuxSubmittedDialog(
-                onDismiss = onSubmittedAcknowledged,
-                message = "Máy chủ đã nhận báo cáo và chuyển cho Quản lý duyệt.",
-            )
-        else -> Unit
+    var submittedAcknowledged by rememberSaveable { mutableStateOf(false) }
+    val isSubmitted =
+        state.submissionStatus == SurveySubmissionStatus.PENDING ||
+            state.submissionStatus == SurveySubmissionStatus.SYNCED
+    if (isSubmitted && !submittedAcknowledged) {
+        val synced = state.submissionStatus == SurveySubmissionStatus.SYNCED
+        LuxSubmittedDialog(
+            onDismiss = {
+                submittedAcknowledged = true
+                onSubmittedAcknowledged()
+            },
+            title = if (synced) "Đã nộp báo cáo" else "Báo cáo đang chờ gửi",
+            message =
+                if (synced) {
+                    "Máy chủ đã nhận báo cáo và chuyển cho Quản lý duyệt."
+                } else {
+                    "Báo cáo đã lưu trên máy. Ứng dụng sẽ tự gửi khi có kết nối."
+                },
+        )
     }
     var showConfirm by rememberSaveable { mutableStateOf(false) }
     var showMatches by rememberSaveable { mutableStateOf(false) }
