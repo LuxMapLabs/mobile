@@ -224,11 +224,6 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(Routes.PolePhotoResult.createRoute(polePhotoWorkOrderId, photoId))
                     },
                     onDone = { navController.popBackStack() },
-                    onStartRoute = { firstPoleId ->
-                        navController.navigate(
-                            Routes.PolePhotoCapture.createRoute(polePhotoWorkOrderId, firstPoleId, route = true),
-                        )
-                    },
                     onOpenSummary = {
                         navController.navigate(Routes.PolePhotoSummary.createRoute(polePhotoWorkOrderId))
                     },

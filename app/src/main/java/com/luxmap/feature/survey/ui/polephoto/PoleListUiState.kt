@@ -91,7 +91,6 @@ sealed interface PoleListUiState {
         val isSubmitFailed: Boolean = false,
     ) : PoleListUiState {
         val remainingCount: Int get() = poles.count { !it.isCovered }
-        val firstRemainingPoleId: String? get() = poles.firstOrNull { !it.isCovered }?.poleId
         val canComplete: Boolean get() = !isCompleted && poles.isNotEmpty() && remainingCount == 0
         val aiMismatches: List<AiMismatch> get() = poles.mapNotNull { it.aiMismatch() }
 

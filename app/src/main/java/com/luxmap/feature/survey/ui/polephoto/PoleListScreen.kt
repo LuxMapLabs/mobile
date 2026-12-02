@@ -87,7 +87,6 @@ fun PoleListRoute(
     onCaptureVideo: (poleId: String, source: PoleVideoCaptureSource) -> Unit,
     onViewAiResult: (serverPhotoId: String) -> Unit,
     onDone: () -> Unit,
-    onStartRoute: (firstPoleId: String) -> Unit = {},
     onOpenSummary: () -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
     viewModel: PoleListViewModel = hiltViewModel(),
@@ -106,7 +105,6 @@ fun PoleListRoute(
         // device, 2026-10-29), so tapping the back arrow after capturing just 1 photo would
         // mark the whole survey complete even if the user only meant to leave.
         onBack = onDone,
-        onStartRoute = onStartRoute,
         onOpenSummary = onOpenSummary,
         onSkipPole = viewModel::onSkipPole,
         onReopen = viewModel::onReopenSurvey,
@@ -123,7 +121,6 @@ fun PoleListScreen(
     onCapturePole: (poleId: String, source: PolePhotoCaptureSource) -> Unit,
     onCaptureVideo: (poleId: String, source: PoleVideoCaptureSource) -> Unit = { _, _ -> },
     onBack: () -> Unit,
-    onStartRoute: (firstPoleId: String) -> Unit = {},
     onOpenSummary: () -> Unit = {},
     onSkipPole: (poleId: String, reason: String) -> Unit = { _, _ -> },
     onReopen: () -> Unit = {},
@@ -152,12 +149,10 @@ fun PoleListScreen(
         bottomBar = {
             if (state is PoleListUiState.Success) {
                 PoleListBottomBar(
-                    total = state.poles.size,
                     remaining = state.remainingCount,
                     isCompleted = state.isCompleted,
                     isSubmitFailed = state.isSubmitFailed,
                     onReopen = onReopen,
-                    onStartRoute = { state.firstRemainingPoleId?.let(onStartRoute) },
                     onTapComplete = onOpenSummary,
                 )
             }
@@ -375,21 +370,20 @@ private fun ReportMethodOption(
 
 @Composable
 private fun PoleListBottomBar(
-    total: Int,
     remaining: Int,
     isCompleted: Boolean,
     isSubmitFailed: Boolean,
     onReopen: () -> Unit,
-    onStartRoute: () -> Unit,
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Box(
+        Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             when {
                 isSubmitFailed ->
@@ -407,21 +401,23 @@ private fun PoleListBottomBar(
                         branded = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                remaining > 0 ->
-                    PrimaryButton(
-                        text = if (remaining == total) "Bắt đầu chụp" else "Chụp tiếp",
-                        onClick = onStartRoute,
-                        trailingIcon = Icons.Rounded.PhotoCamera,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth().testTag("start_route_capture"),
-                    )
-                else ->
+                else -> {
+                    if (remaining > 0) {
+                        Text(
+                            text = "Còn $remaining cột chưa khảo sát",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("remaining_poles_hint"),
+                        )
+                    }
                     PrimaryButton(
                         text = "Hoàn tất",
                         onClick = onTapComplete,
+                        enabled = remaining == 0,
                         branded = true,
                         modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
                     )
+                }
             }
         }
     }

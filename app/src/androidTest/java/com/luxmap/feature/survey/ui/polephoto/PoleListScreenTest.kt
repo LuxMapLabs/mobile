@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -328,8 +329,8 @@ class PoleListScreenTest {
     }
 
     @Test
-    fun completion_waits_for_every_pole_and_the_button_walks_the_route_instead() {
-        var startedAt: String? = null
+    fun hoan_tat_stays_disabled_while_poles_are_left_and_says_how_many() {
+        var opened = false
         composeRule.setContent {
             LuxMapTheme {
                 PoleListScreen(
@@ -345,14 +346,43 @@ class PoleListScreenTest {
                         ),
                     onCapturePole = { _, _ -> },
                     onBack = {},
-                    onStartRoute = { startedAt = it },
+                    onOpenSummary = { opened = true },
                 )
             }
         }
         composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
-        composeRule.onNodeWithText("Hoàn tất").assertDoesNotExist()
-        composeRule.onNodeWithTag("start_route_capture").performClick()
-        assertEquals("POLE-2", startedAt)
+        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát").assertExists()
+        composeRule.onNodeWithTag("open_survey_summary").assertIsNotEnabled()
+        composeRule.onNodeWithText("Chụp tiếp").assertDoesNotExist()
+        composeRule.onNodeWithText("Bắt đầu chụp").assertDoesNotExist()
+        assertEquals(false, opened)
+    }
+
+    @Test
+    fun hoan_tat_opens_the_summary_once_every_pole_is_surveyed() {
+        var opened = false
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    pole(poleId = "POLE-1", serverPhotoId = "PH-1", syncStatus = SyncStatus.DONE)
+                                        .copy(observation = Observation.OFF),
+                                    pole(poleId = "POLE-2", position = 2).copy(skipReason = "Bị che"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onOpenSummary = { opened = true },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("remaining_poles_hint").assertDoesNotExist()
+        composeRule.onNodeWithTag("open_survey_summary").assertIsEnabled().performClick()
+        assertEquals(true, opened)
     }
 
     @Test
