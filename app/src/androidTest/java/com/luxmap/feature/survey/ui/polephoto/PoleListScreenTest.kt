@@ -55,7 +55,7 @@ class PoleListScreenTest {
                     state =
                         PoleListUiState.Success(
                             listOf(pole().copy(identification = item)),
-                            isCompleted = true,
+                            submissionStatus = SurveySubmissionStatus.SYNCED,
                         ),
                     onCapturePole = { _, _ -> },
                     onBack = {},
@@ -301,7 +301,7 @@ class PoleListScreenTest {
                                     pole(serverPhotoId = "PH-9", syncStatus = SyncStatus.DONE),
                                     pole(poleId = "POLE-2", position = 2),
                                 ),
-                            isCompleted = true,
+                            submissionStatus = SurveySubmissionStatus.SYNCED,
                         ),
                     onCapturePole = { _, _ -> },
                     onBack = {},
@@ -445,13 +445,13 @@ class PoleListScreenTest {
             LuxMapTheme {
                 PoleListScreen(
                     workOrderId = "WO-1",
-                    state = PoleListUiState.Success(poles = listOf(pole(poleId = "POLE-1")), isCompleted = true),
+                    state = PoleListUiState.Success(listOf(pole()), submissionStatus = SurveySubmissionStatus.SYNCED),
                     onCapturePole = { _, _ -> },
                     onBack = {},
                 )
             }
         }
-        composeRule.onNodeWithText("Đã hoàn tất").assertIsNotEnabled()
+        composeRule.onNodeWithText("Đã gửi khảo sát").assertIsNotEnabled()
         composeRule.onNodeWithText("POLE-1").performClick()
         composeRule.onNodeWithText("Chụp ảnh").assertDoesNotExist()
     }
@@ -667,14 +667,14 @@ class PoleListScreenTest {
             LuxMapTheme {
                 PoleListScreen(
                     workOrderId = "WO-1",
-                    state = PoleListUiState.Success(listOf(pole()), isCompleted = true, isSubmitFailed = true),
+                    state = PoleListUiState.Success(listOf(pole()), submissionStatus = SurveySubmissionStatus.FAILED),
                     onCapturePole = { _, _ -> },
                     onBack = {},
                     onReopen = { reopened = true },
                 )
             }
         }
-        composeRule.onNodeWithText("Đã hoàn tất").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã gửi khảo sát").assertDoesNotExist()
         composeRule.onNodeWithText("Mở lại").performClick()
         assertTrue(reopened)
     }

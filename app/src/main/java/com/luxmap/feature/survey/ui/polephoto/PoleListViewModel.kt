@@ -13,6 +13,7 @@ import com.luxmap.feature.survey.data.latestForPhoto
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -49,18 +50,13 @@ class PoleListViewModel
         private val _aiResultState = MutableStateFlow<PolePhotoResultUiState?>(null)
         val aiResultState: StateFlow<PolePhotoResultUiState?> = _aiResultState.asStateFlow()
 
-        // A successful PATCH .../review only changes a small "Da review luc ..." timestamp in
-        // the sheet, easy to miss - checked on a real device 2026-10-29 (the request returns 200
-        // but nothing visibly confirms it). This one-shot event lets the Route show a snackbar.
-
-        // "Hoan tat" used to navigate back immediately with zero feedback, and the Hub card
-        // looked completely unchanged on return - found on a real device, 2026-10-29. This
-        // one-shot event lets the Route show a toast right on this screen instead.
-        private val _surveyCompleted = MutableSharedFlow<Int>(extraBufferCapacity = 1)
-        val surveyCompleted: SharedFlow<Int> = _surveyCompleted.asSharedFlow()
-
         private val _surveyCompleteFailed = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val surveyCompleteFailed: SharedFlow<String> = _surveyCompleteFailed.asSharedFlow()
+        private val _surveyReopenFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val surveyReopenFailed: SharedFlow<Unit> = _surveyReopenFailed.asSharedFlow()
+        private val _aiComparisonFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val aiComparisonFailed: SharedFlow<Unit> = _aiComparisonFailed.asSharedFlow()
+        private var submissionAction: Job? = null
 
         init {
             load()
@@ -151,28 +147,55 @@ class PoleListViewModel
         // /work-orders/{id}/complete for a survey work order.
         fun onComplete() {
             val state = _uiState.value as? PoleListUiState.Success ?: return
-            if (!state.canComplete) return
-            viewModelScope.launch {
-                try {
-                    val pendingReviews = polePhotoRepository.enqueuePendingReviews(workOrderId)
-                    completionRepository.submitCompletion(
-                        workOrderId = workOrderId,
-                        taskKind = "survey",
-                        reportNote = surveyReportNote(state.poles),
-                        materialsUsed = null,
-                        faultOutcomes = null,
-                    )
-                    _surveyCompleted.tryEmit(pendingReviews)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _surveyCompleteFailed.tryEmit(e.message ?: "Không lưu được báo cáo.")
+            if (!state.canComplete || submissionAction?.isActive == true) return
+            submissionAction =
+                viewModelScope.launch {
+                    try {
+                        polePhotoRepository.enqueuePendingReviews(workOrderId)
+                        completionRepository.submitCompletion(
+                            workOrderId = workOrderId,
+                            taskKind = "survey",
+                            reportNote = surveyReportNote(state.poles),
+                            materialsUsed = null,
+                            faultOutcomes = null,
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _surveyCompleteFailed.tryEmit(e.message ?: "Không lưu được báo cáo.")
+                    }
                 }
-            }
         }
 
         fun onReopenSurvey() {
-            viewModelScope.launch { completionRepository.reopenFailedSurvey(workOrderId) }
+            val state = _uiState.value as? PoleListUiState.Success ?: return
+            if (!state.submissionStatus.canRequestReopen || submissionAction?.isActive == true) return
+            submissionAction =
+                viewModelScope.launch {
+                    try {
+                        if (!completionRepository.reopenFailedSurvey(workOrderId)) _surveyReopenFailed.tryEmit(Unit)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        _surveyReopenFailed.tryEmit(Unit)
+                    }
+                }
+        }
+
+        fun onConfirmAiComparison(localMediaId: String) {
+            val state = _uiState.value as? PoleListUiState.Success ?: return
+            if (state.isCompleted) return
+            val comparison = state.aiMismatches.firstOrNull { it.localMediaId == localMediaId } ?: return
+            if (comparison.isAcknowledged) return
+            viewModelScope.launch {
+                try {
+                    polePhotoRepository.acknowledgeAiComparison(workOrderId, localMediaId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _aiComparisonFailed.tryEmit(Unit)
+                }
+            }
         }
 
         fun onSkipPole(
@@ -213,6 +236,7 @@ class PoleListViewModel
             val fileCapturedAt: Instant?,
             val locationFromDevice: Boolean,
             val observedAfterAi: Boolean,
+            val aiComparisonAcknowledged: Boolean,
         )
 
         private fun load() {
@@ -265,6 +289,7 @@ class PoleListViewModel
                                                     fileCapturedAt = photo.fileCapturedAt,
                                                     locationFromDevice = photo.locationFromDevice,
                                                     observedAfterAi = photo.observedAfterAi,
+                                                    aiComparisonAcknowledged = photo.aiComparisonAcknowledged,
                                                 )
                                             }
                                         }
@@ -280,17 +305,18 @@ class PoleListViewModel
                                 poles =
                                     poles.map { pole ->
                                         val info = infoByPole[pole.poleId]
+                                        val syncStatus = info?.effectiveSyncStatus()
                                         PoleListRowState(
                                             poleId = pole.poleId,
                                             position = pole.position,
                                             identification = pole,
                                             fixtureStatus = pole.fixtureStatus,
                                             serverPhotoId = info?.serverPhotoId,
-                                            syncStatus = info?.status?.let(::toSyncStatus),
+                                            syncStatus = syncStatus,
                                             hasPendingReview = info?.hasPendingReview ?: false,
                                             hasPendingDecision = info?.hasPendingDecision ?: false,
                                             aiVerdict = info?.aiVerdict,
-                                            isConfirmed = info?.isConfirmed == true && info.status == "done",
+                                            isConfirmed = info?.isConfirmed == true && syncStatus == SyncStatus.DONE,
                                             lux =
                                                 info?.let { luxReadings.latestForPhoto(it.photoId) }?.let { reading ->
                                                     PoleLuxInfo(reading.luxValue, reading.syncStatus == "failed")
@@ -305,11 +331,12 @@ class PoleListViewModel
                                             fileCapturedAt = info?.fileCapturedAt,
                                             locationFromDevice = info?.locationFromDevice ?: false,
                                             observedAfterAi = info?.observedAfterAi ?: false,
+                                            localMediaId = info?.photoId,
+                                            isAiComparisonAcknowledged = info?.aiComparisonAcknowledged == true,
                                         )
                                     },
                                 isStale = result.isStale,
-                                isCompleted = completion != null,
-                                isSubmitFailed = completion?.submitStatus == "failed",
+                                submissionStatus = SurveySubmissionStatus.fromStorage(completion?.submitStatus),
                             )
                         }
                             .catch { e -> _uiState.value = PoleListUiState.Error(e.message ?: "Lỗi", e is IOException) }
@@ -326,12 +353,12 @@ class PoleListViewModel
             }
         }
 
-        private fun toSyncStatus(status: String): SyncStatus =
+        private fun PoleSyncInfo.effectiveSyncStatus(): SyncStatus =
             when (status) {
+                null, "done" -> if (serverPhotoId == null) SyncStatus.FAILED else SyncStatus.DONE
                 "syncing" -> SyncStatus.SYNCING
                 "failed" -> SyncStatus.FAILED
                 "conflict" -> SyncStatus.CONFLICT
-                "done" -> SyncStatus.DONE
                 else -> SyncStatus.QUEUED_ONLINE
             }
 

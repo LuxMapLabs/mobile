@@ -40,6 +40,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,11 @@ fun PoleListRoute(
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.surveyReopenFailed.collect {
+            snackbarHostState.showSnackbar("Chưa thể mở lại. Kiểm tra kết nối và trạng thái lệnh trên máy chủ.")
+        }
+    }
 
     PoleListScreen(
         snackbarHostState = snackbarHostState,
@@ -151,8 +157,7 @@ fun PoleListScreen(
                 PoleListBottomBar(
                     remaining = state.remainingCount,
                     nextRemainingCode = state.nextRemainingCode,
-                    isCompleted = state.isCompleted,
-                    isSubmitFailed = state.isSubmitFailed,
+                    status = state.submissionStatus,
                     onReopen = onReopen,
                     onTapComplete = onOpenSummary,
                 )
@@ -191,11 +196,16 @@ fun PoleListScreen(
                                     )
                                 }
                             }
-                            if (state.isSubmitFailed) {
+                            if (state.submissionStatus.canRequestReopen) {
                                 item {
                                     LuxBanner(
                                         message =
-                                            "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại.",
+                                            if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
+                                                "Khảo sát xung đột với trạng thái trên máy chủ. " +
+                                                    "Bấm Kiểm tra để xem có thể mở lại tuyến không."
+                                            } else {
+                                                "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại."
+                                            },
                                         tone = LuxBannerTone.WARNING,
                                     )
                                 }
@@ -373,8 +383,7 @@ private fun ReportMethodOption(
 private fun PoleListBottomBar(
     remaining: Int,
     nextRemainingCode: String?,
-    isCompleted: Boolean,
-    isSubmitFailed: Boolean,
+    status: SurveySubmissionStatus,
     onReopen: () -> Unit,
     onTapComplete: () -> Unit,
 ) {
@@ -387,23 +396,23 @@ private fun PoleListBottomBar(
                     .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            when {
-                isSubmitFailed ->
+            when (status) {
+                SurveySubmissionStatus.FAILED, SurveySubmissionStatus.CONFLICT ->
                     PrimaryButton(
-                        text = "Mở lại",
+                        text = if (status == SurveySubmissionStatus.CONFLICT) "Kiểm tra" else "Mở lại",
                         onClick = onReopen,
                         branded = true,
                         modifier = Modifier.fillMaxWidth().testTag("reopen_survey"),
                     )
-                isCompleted ->
+                SurveySubmissionStatus.PENDING, SurveySubmissionStatus.SYNCED ->
                     PrimaryButton(
-                        text = "Đã hoàn tất",
+                        text = if (status == SurveySubmissionStatus.PENDING) "Đang chờ gửi" else "Đã gửi khảo sát",
                         onClick = {},
                         enabled = false,
                         branded = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                else -> {
+                SurveySubmissionStatus.EDITING -> {
                     if (remaining > 0) {
                         Text(
                             text =
