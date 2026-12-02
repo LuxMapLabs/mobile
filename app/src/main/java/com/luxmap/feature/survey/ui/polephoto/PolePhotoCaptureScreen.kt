@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.luxmap.core.camera.readPhotoOrigin
 import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.LuxConfirmDialog
@@ -62,6 +63,7 @@ fun PolePhotoCaptureRoute(
     val previousPoleLabel by viewModel.previousPoleLabel.collectAsState()
     val poleLabel = pole?.displayCode ?: poleId
     val saveFailed by viewModel.saveFailed.collectAsState()
+    val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
     var observation by remember { mutableStateOf<Observation?>(null) }
 
     // Route mode starts on the pole card rather than straight in the camera.
@@ -114,6 +116,7 @@ fun PolePhotoCaptureRoute(
                 scope.launch {
                     val copied = copyGalleryImageAsJpeg(context.contentResolver.openInputStream(uri), file)
                     if (copied) {
+                        viewModel.onGalleryOrigin(readPhotoOrigin(file))
                         shrinkPhotoForUpload(file)
                         previewFile = file
                     } else {
@@ -250,6 +253,8 @@ fun PolePhotoCaptureRoute(
                 footer =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
+                    } else if (galleryLocationMissing) {
+                        { GalleryLocationNotice("ảnh") }
                     } else {
                         null
                     },

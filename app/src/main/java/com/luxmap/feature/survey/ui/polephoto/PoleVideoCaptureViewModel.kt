@@ -3,6 +3,7 @@ package com.luxmap.feature.survey.ui.polephoto
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luxmap.core.camera.MediaOrigin
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -37,6 +38,9 @@ class PoleVideoCaptureViewModel
         val locationMissing: StateFlow<Boolean> = _locationMissing.asStateFlow()
         private val _saveFailed = MutableStateFlow(false)
         val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+        private var galleryOrigin: MediaOrigin? = null
+        private val _galleryLocationMissing = MutableStateFlow(false)
+        val galleryLocationMissing: StateFlow<Boolean> = _galleryLocationMissing.asStateFlow()
         val isRouteMode: Boolean = savedStateHandle.get<Boolean>(ROUTE_ARG) ?: false
         private val _progress = MutableStateFlow<RouteProgress?>(null)
         val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
@@ -52,6 +56,11 @@ class PoleVideoCaptureViewModel
                     _pole.value = item
                 }
             }
+        }
+
+        fun onGalleryOrigin(origin: MediaOrigin) {
+            galleryOrigin = origin
+            _galleryLocationMissing.value = !origin.hasLocation
         }
 
         fun outputFile(filesDir: File): File {
@@ -70,10 +79,20 @@ class PoleVideoCaptureViewModel
             _locationMissing.value = false
             _saveFailed.value = false
             viewModelScope.launch {
-                val location = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { locationTracker.getCurrentLocation() }
-                if (location == null) {
-                    _locationMissing.value = true
-                    return@launch
+                val origin = galleryOrigin
+                val lat: Double
+                val lng: Double
+                if (origin?.hasLocation == true) {
+                    lat = checkNotNull(origin.lat)
+                    lng = checkNotNull(origin.lng)
+                } else {
+                    val location = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { locationTracker.getCurrentLocation() }
+                    if (location == null) {
+                        _locationMissing.value = true
+                        return@launch
+                    }
+                    lat = location.latitude
+                    lng = location.longitude
                 }
                 val saved =
                     runCatching {
@@ -81,9 +100,10 @@ class PoleVideoCaptureViewModel
                             workOrderId = workOrderId,
                             poleId = poleId,
                             filePath = file.absolutePath,
-                            lat = location.latitude,
-                            lng = location.longitude,
+                            lat = lat,
+                            lng = lng,
                             observation = observation,
+                            capturedAt = origin?.capturedAt,
                         )
                     }.getOrNull()
                 if (saved == null) {

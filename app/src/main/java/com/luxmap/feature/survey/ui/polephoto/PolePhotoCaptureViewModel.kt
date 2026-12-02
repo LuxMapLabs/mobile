@@ -3,6 +3,7 @@ package com.luxmap.feature.survey.ui.polephoto
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luxmap.core.camera.MediaOrigin
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -76,6 +77,9 @@ class PolePhotoCaptureViewModel
         // the engineer can retry instead of the photo being silently dropped.
         private val _saveFailed = MutableStateFlow(false)
         val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+        private var galleryOrigin: MediaOrigin? = null
+        private val _galleryLocationMissing = MutableStateFlow(false)
+        val galleryLocationMissing: StateFlow<Boolean> = _galleryLocationMissing.asStateFlow()
         private var routePoles: List<PoleListItem>? = null
 
         init {
@@ -89,6 +93,11 @@ class PolePhotoCaptureViewModel
                     _previousPoleLabel.value = poles.firstOrNull { it.poleId == previous.poleId }?.displayCode
                 }
             }
+        }
+
+        fun onGalleryOrigin(origin: MediaOrigin) {
+            galleryOrigin = origin
+            _galleryLocationMissing.value = !origin.hasLocation
         }
 
         fun outputFile(filesDir: File): File {
@@ -108,10 +117,20 @@ class PolePhotoCaptureViewModel
             _locationMissing.value = false
             _saveFailed.value = false
             viewModelScope.launch {
-                val location = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { locationTracker.getCurrentLocation() }
-                if (location == null) {
-                    _locationMissing.value = true
-                    return@launch
+                val origin = galleryOrigin
+                val lat: Double
+                val lng: Double
+                if (origin?.hasLocation == true) {
+                    lat = checkNotNull(origin.lat)
+                    lng = checkNotNull(origin.lng)
+                } else {
+                    val location = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { locationTracker.getCurrentLocation() }
+                    if (location == null) {
+                        _locationMissing.value = true
+                        return@launch
+                    }
+                    lat = location.latitude
+                    lng = location.longitude
                 }
                 val saved =
                     runCatching {
@@ -119,9 +138,10 @@ class PolePhotoCaptureViewModel
                             workOrderId = workOrderId,
                             poleId = poleId,
                             filePath = file.absolutePath,
-                            lat = location.latitude,
-                            lng = location.longitude,
+                            lat = lat,
+                            lng = lng,
                             observation = observation,
+                            capturedAt = origin?.capturedAt,
                         )
                     }.getOrNull()
                 if (saved == null) {
