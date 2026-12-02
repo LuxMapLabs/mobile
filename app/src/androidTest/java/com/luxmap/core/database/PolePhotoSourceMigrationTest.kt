@@ -35,7 +35,10 @@ class PolePhotoSourceMigrationTest {
             }
             downgradeTo38()
 
-            val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(MIGRATION_38_39).build()
+            val db =
+                Room.databaseBuilder(context, AppDatabase::class.java, name)
+                    .addMigrations(*chainToLatest(MIGRATION_38_39))
+                    .build()
             val photo = db.polePhotoDao().byId("PHOTO-1")
             db.close()
 
