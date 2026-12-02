@@ -19,6 +19,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -918,4 +919,48 @@ class WorkOrderDetailViewModelTest {
             )
         assertFalse(state.canSubmit())
     }
+
+    @Test
+    fun `pulling to refresh sends waiting work and shows the latest order without losing typed text`() =
+        runTest {
+            var calls = 0
+            val detailFlow = flow { emit(if (calls++ == 0) repairDetail() else repairDetail(reviewNote = "Chụp lại")) }
+            val completionRepository = mockk<WorkOrderCompletionRepository>()
+            coJustRun { completionRepository.syncNow() }
+            val vm = viewModel(detailFlow, completionRepository = completionRepository)
+            dispatcher.scheduler.advanceUntilIdle()
+            vm.onReportNoteChanged("Đã thay bóng")
+
+            vm.onPullRefresh()
+            assertTrue(vm.isRefreshing.value)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            val success = vm.uiState.value as WorkOrderDetailUiState.Success
+            assertEquals("Chụp lại", success.detail.reviewNote)
+            assertEquals("Đã thay bóng", success.reportNote)
+            assertFalse(vm.isRefreshing.value)
+            coVerify(exactly = 1) { completionRepository.syncNow() }
+        }
+
+    @Test
+    fun `a failed pull keeps the order on screen and stops the spinner`() =
+        runTest {
+            var calls = 0
+            val detailFlow =
+                flow {
+                    if (calls++ > 0) throw IllegalStateException("boom")
+                    emit(repairDetail())
+                }
+            val completionRepository = mockk<WorkOrderCompletionRepository>()
+            coJustRun { completionRepository.syncNow() }
+            val vm = viewModel(detailFlow, completionRepository = completionRepository)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            vm.onPullRefresh()
+            dispatcher.scheduler.advanceUntilIdle()
+
+            val success = vm.uiState.value as WorkOrderDetailUiState.Success
+            assertEquals(WORK_ORDER_ID, success.detail.workOrderId)
+            assertFalse(vm.isRefreshing.value)
+        }
 }

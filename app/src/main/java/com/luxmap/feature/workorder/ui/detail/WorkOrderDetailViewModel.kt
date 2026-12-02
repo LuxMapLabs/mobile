@@ -55,6 +55,9 @@ class WorkOrderDetailViewModel
         private val _uiState = MutableStateFlow<WorkOrderDetailUiState>(WorkOrderDetailUiState.Loading)
         val uiState: StateFlow<WorkOrderDetailUiState> = _uiState.asStateFlow()
 
+        private val _isRefreshing = MutableStateFlow(false)
+        val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
         private val detailState = MutableStateFlow<WorkOrderDetail?>(null)
         private val poleReferencesState =
             MutableStateFlow<List<com.luxmap.feature.workorder.polegps.data.PoleReference>>(emptyList())
@@ -87,6 +90,23 @@ class WorkOrderDetailViewModel
             detailState.value = null
             _uiState.value = WorkOrderDetailUiState.Loading
             load()
+        }
+
+        fun onPullRefresh() {
+            viewModelScope.launch { completionRepository.syncNow() }
+            if (_uiState.value !is WorkOrderDetailUiState.Success) return retry()
+            if (_isRefreshing.value) return
+            _isRefreshing.value = true
+            viewModelScope.launch {
+                try {
+                    detailRepository.observeWorkOrderDetail(workOrderId).first()?.let { detailState.value = it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                } finally {
+                    _isRefreshing.value = false
+                }
+            }
         }
 
         private fun load() {
