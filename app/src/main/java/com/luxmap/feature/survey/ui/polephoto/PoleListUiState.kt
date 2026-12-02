@@ -37,6 +37,11 @@ data class PoleListRowState(
     val cvState: String? = null,
     val confidence: Double? = null,
     val mediaType: String = "photo",
+    val fileCapturedAt: Instant? = null,
+    val locationFromDevice: Boolean = false,
+    val observedAfterAi: Boolean = false,
+    val localMediaId: String? = null,
+    val isAiComparisonAcknowledged: Boolean = false,
 ) {
     // Every route pole needs an answer before "Hoàn tất": a labelled photo, a skip reason, or a
     // confirmed AI result for a video.
@@ -51,6 +56,9 @@ data class PoleListRowState(
 
     val displayCode: String
         get() = identification?.displayCode ?: poleId
+
+    val canCompareWithAi: Boolean
+        get() = skipReason == null && !isUploadRejected && observation != null && filePath != null
 }
 
 // A pole on the end-of-route check: the AI either read the photo differently from the engineer
@@ -64,13 +72,41 @@ data class AiMismatch(
     val confidence: Double?,
     val mediaType: String = "photo",
     val displayCode: String = poleId,
+    val localMediaId: String? = null,
+    val isAcknowledged: Boolean = false,
 )
 
 fun PoleListRowState.aiMismatch(): AiMismatch? {
+    if (!canCompareWithAi) return null
     val seen = observation ?: return null
     val path = filePath ?: return null
     if (aiStatus == null || (isConclusive(cvState) && cvState == seen.wireValue)) return null
-    return AiMismatch(poleId, position, path, seen, cvState, confidence, mediaType, displayCode)
+    return AiMismatch(
+        poleId, position, path, seen, cvState, confidence, mediaType, displayCode, localMediaId,
+        isAiComparisonAcknowledged,
+    )
+}
+
+enum class SurveySubmissionStatus {
+    EDITING,
+    PENDING,
+    SYNCED,
+    FAILED,
+    CONFLICT,
+    ;
+
+    val canRequestReopen: Boolean get() = this == FAILED || this == CONFLICT
+
+    companion object {
+        fun fromStorage(status: String?): SurveySubmissionStatus =
+            when (status) {
+                null, "draft" -> EDITING
+                "pending" -> PENDING
+                "synced" -> SYNCED
+                "conflict" -> CONFLICT
+                else -> FAILED
+            }
+    }
 }
 
 sealed interface PoleListUiState {
@@ -80,22 +116,39 @@ sealed interface PoleListUiState {
         val poles: List<PoleListRowState>,
         // True when showing the cached pole list because the live fetch just failed.
         val isStale: Boolean = false,
-        // True once a local_work_order_completion row exists for this work order (regardless of
-        // its own submitStatus - sync happens in the background). Locks "Hoan tat" and reporting
-        // new poles, same as the mock's state.done - found missing on a real device, 2026-10-29:
-        // tapping "Hoan tat" gave no feedback at all and the screen looked completely unchanged.
-        val isCompleted: Boolean = false,
-        val isSubmitFailed: Boolean = false,
+        val submissionStatus: SurveySubmissionStatus = SurveySubmissionStatus.EDITING,
     ) : PoleListUiState {
+        val isCompleted: Boolean get() = submissionStatus != SurveySubmissionStatus.EDITING
         val remainingCount: Int get() = poles.count { !it.isCovered }
-        val firstRemainingPoleId: String? get() = poles.firstOrNull { !it.isCovered }?.poleId
+        val nextRemainingCode: String? get() = poles.firstOrNull { !it.isCovered }?.displayCode
         val canComplete: Boolean get() = !isCompleted && poles.isNotEmpty() && remainingCount == 0
         val aiMismatches: List<AiMismatch> get() = poles.mapNotNull { it.aiMismatch() }
 
-        val aiReadCount: Int get() = poles.count { it.observation != null && it.aiStatus != null }
+        val aiAgreementCount: Int
+            get() =
+                poles.count {
+                    it.canCompareWithAi && it.aiStatus != null && isConclusive(it.cvState) &&
+                        it.cvState == it.observation?.wireValue
+                }
 
         // Labelled photos the AI has not read yet (still queued, or offline).
-        val awaitingAiCount: Int get() = poles.count { it.observation != null && it.aiStatus == null }
+        val awaitingAiCount: Int get() = poles.count { it.canCompareWithAi && it.aiStatus == null }
+
+        val onCount: Int get() = countOf(Observation.ON)
+        val offCount: Int get() = countOf(Observation.OFF)
+        val unsureCount: Int get() = countOf(Observation.UNSURE)
+        val skippedCount: Int get() = poles.count { it.skipReason != null }
+        val pendingUploadCount: Int get() = poles.count { it.skipReason == null && it.syncStatus in PENDING_UPLOAD }
+        val failedUploadCount: Int get() = poles.count { it.skipReason == null && it.syncStatus in REJECTED_UPLOAD }
+        val segmentLabel: String?
+            get() = poles.mapNotNull { it.identification?.segmentLabel }.distinct().singleOrNull()
+
+        fun countOf(observation: Observation) = poles.count { it.skipReason == null && it.observation == observation }
+
+        private companion object {
+            val PENDING_UPLOAD = setOf(SyncStatus.QUEUED_OFFLINE, SyncStatus.QUEUED_ONLINE, SyncStatus.SYNCING)
+            val REJECTED_UPLOAD = setOf(SyncStatus.FAILED, SyncStatus.CONFLICT)
+        }
     }
 
     data object Empty : PoleListUiState

@@ -1,0 +1,52 @@
+package com.luxmap.feature.survey.ui.polephoto
+
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+
+// Sent as the completion report: the backend has no per-pole field for these, so the Manager
+// reads them here.
+internal fun surveyReportNote(
+    poles: List<PoleListRowState>,
+    zone: ZoneId = ZoneId.systemDefault(),
+): String {
+    val counts = poles.mapNotNull { it.observation }.groupingBy { it }.eachCount()
+    val skipped = poles.filter { it.skipReason != null }
+    val answered = poles.filter { it.skipReason == null }
+    val sections =
+        mutableListOf(
+            "Đã khảo sát ${poles.size - skipped.size}/${poles.size} cột: " +
+                Observation.entries.joinToString(", ") { "${it.label.lowercase()} ${counts[it] ?: 0}" } + ".",
+        )
+    if (skipped.isNotEmpty()) {
+        sections +=
+            "Bỏ qua ${skipped.size} cột: " +
+            skipped.joinToString("; ") { "${it.poleId} (${it.skipReason})" } + "."
+    }
+    val unsure = answered.filter { it.observation == Observation.UNSURE }
+    if (unsure.isNotEmpty()) {
+        sections += "Không rõ ${unsure.size} cột: ${unsure.joinToString(", ") { it.poleId }}."
+    }
+    val fromGallery = answered.filter { row -> row.filePath?.let(::mediaCaptureSource) == "gallery" }
+    if (fromGallery.isNotEmpty()) {
+        sections +=
+            "Dùng file từ thư viện ${fromGallery.size} cột: " +
+            fromGallery.joinToString("; ") { "${it.poleId} (${galleryDetail(it, zone)})" } + "."
+    }
+    val afterAi = answered.filter { it.observedAfterAi }
+    if (afterAi.isNotEmpty()) {
+        sections += "Chọn lại sau khi xem kết quả AI ${afterAi.size} cột: ${afterAi.joinToString(", ") { it.poleId }}."
+    }
+    return sections.joinToString(" ")
+}
+
+private fun galleryDetail(
+    row: PoleListRowState,
+    zone: ZoneId,
+): String {
+    val taken =
+        row.fileCapturedAt?.let { "chụp ${FILE_TIME_FORMAT.format(it.atZone(zone))}" }
+            ?: "không có thời điểm chụp"
+    return if (row.locationFromDevice) "$taken, không có vị trí" else taken
+}

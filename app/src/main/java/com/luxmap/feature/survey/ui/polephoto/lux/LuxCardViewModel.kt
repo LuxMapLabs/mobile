@@ -10,6 +10,7 @@ import com.luxmap.core.ble.LuxSamplingWindow
 import com.luxmap.core.ble.LuxSensorBleClient
 import com.luxmap.core.ble.LuxWindowState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,8 @@ class LuxCardViewModel
         private val window = LuxSamplingWindow(size = REQUIRED_SAMPLES)
         private val flags = MutableStateFlow(Flags())
         private val windowState = MutableStateFlow(window.state())
+        private var autoExpandJob: Job? = null
+        private var connectJob: Job? = null
 
         val uiState: StateFlow<LuxCardUiState> =
             combine(flags, preferences.pairedDevice, client.connectionState, windowState, ::toUiState)
@@ -83,16 +86,20 @@ class LuxCardViewModel
         // A meter paired earlier is expected to be used: open the card and connect right away so
         // the live value is already on screen, instead of waiting for a tap on the collapsed header.
         fun expandIfPaired(hasPermission: Boolean) {
-            viewModelScope.launch {
-                if (flags.value.expanded || preferences.pairedDevice.first() == null) return@launch
-                expand(hasPermission)
-            }
+            autoExpandJob?.cancel()
+            autoExpandJob =
+                viewModelScope.launch {
+                    if (preferences.pairedDevice.first() == null || flags.value.expanded) return@launch
+                    expand(hasPermission)
+                }
         }
 
         fun collapse() {
-            client.disconnect()
+            autoExpandJob?.cancel()
+            connectJob?.cancel()
+            flags.value = Flags()
             windowState.value = window.reset()
-            flags.update { Flags() }
+            client.disconnect()
         }
 
         fun onPermissionResult(granted: Boolean) {
@@ -108,6 +115,7 @@ class LuxCardViewModel
         fun record() {
             val window = windowState.value
             val stableLux = window.stableLux ?: return
+            connectJob?.cancel()
             client.disconnect()
             flags.update {
                 it.copy(
@@ -124,18 +132,20 @@ class LuxCardViewModel
         }
 
         private fun connectIfReady() {
-            viewModelScope.launch {
-                val current = flags.value
-                if (!current.expanded || current.recorded != null || !current.hasPermission) return@launch
-                val bluetoothOn = runCatching { scanner.isBluetoothEnabled() }.getOrDefault(false)
-                flags.update { it.copy(bluetoothOn = bluetoothOn) }
-                val device = preferences.pairedDevice.first() ?: return@launch
-                if (bluetoothOn) {
-                    windowState.value = window.reset()
-                    flags.update { it.copy(connectRequested = true, moduleId = device.address) }
-                    client.connect(device.address)
+            connectJob?.cancel()
+            connectJob =
+                viewModelScope.launch {
+                    val current = flags.value
+                    if (!current.expanded || current.recorded != null || !current.hasPermission) return@launch
+                    val bluetoothOn = runCatching { scanner.isBluetoothEnabled() }.getOrDefault(false)
+                    flags.update { it.copy(bluetoothOn = bluetoothOn) }
+                    val device = preferences.pairedDevice.first() ?: return@launch
+                    if (bluetoothOn) {
+                        windowState.value = window.reset()
+                        flags.update { it.copy(connectRequested = true, moduleId = device.address) }
+                        client.connect(device.address)
+                    }
                 }
-            }
         }
 
         override fun onCleared() {

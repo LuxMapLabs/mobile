@@ -111,4 +111,12 @@ class PoleRowLogicTest {
         assertEquals(true, refused.copy(serverPhotoId = "PPH-1").isCovered)
         assertEquals(true, row(SyncStatus.QUEUED_ONLINE).copy(observation = Observation.OFF).isCovered)
     }
+
+    @Test
+    fun `only failed and conflicting uploads need attention`() {
+        assertEquals(
+            listOf(PoleProgress.SYNC_FAILED, PoleProgress.SYNC_CONFLICT),
+            PoleProgress.entries.filter { it.needsAttention },
+        )
+    }
 }

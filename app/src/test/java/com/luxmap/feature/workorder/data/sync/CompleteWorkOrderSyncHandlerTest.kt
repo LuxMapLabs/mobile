@@ -81,6 +81,7 @@ class CompleteWorkOrderSyncHandlerTest {
             val api = orderApi()
             val dao = mockk<WorkOrderCompletionDao>()
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { dao.skippedSurveyMediaIds("WO-1") } returns emptyList()
             coEvery { dao.submissionOperation("PH-1:review", "submit_pole_photo_review") } returns
                 mockk { every { status } returns "queued" }
             val payload = CompletionSyncPayload("WO-1", poleReviewClientOpIds = listOf("PH-1:review"))
@@ -97,14 +98,52 @@ class CompleteWorkOrderSyncHandlerTest {
             val api = orderApi()
             val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
-            coEvery { dao.operationStatus("PH-UNSURE") } returns "queued"
-            coEvery { dao.operationStatus("PH-GONE") } returns null
-            val payload = CompletionSyncPayload("WO-1", poleMediaClientOpIds = listOf("PH-UNSURE", "PH-GONE"))
+            coEvery { dao.surveyMediaStatus("WO-1", "PH-UNSURE") } returns "queued"
+            val payload = CompletionSyncPayload("WO-1", poleMediaClientOpIds = listOf("PH-UNSURE"))
 
             val result = CompleteWorkOrderSyncHandler(api, dao, legacyGps()).handle(Json.encodeToString(payload))
 
             assertEquals(SyncOpResult.WaitingForDependency, result)
             coVerify(exactly = 0) { api.complete(any(), any()) }
+        }
+
+    @Test
+    fun `survey completion fails when the photo has no queued upload or server id`() =
+        runTest {
+            val api = orderApi()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { dao.surveyMediaStatus("WO-1", "PH-ORPHAN") } returns null
+            coEvery { api.complete("WO-1", any()) } returns detailDto()
+            val payload = CompletionSyncPayload("WO-1", poleMediaClientOpIds = listOf("PH-ORPHAN"))
+
+            val result = CompleteWorkOrderSyncHandler(api, dao, legacyGps()).handle(Json.encodeToString(payload))
+
+            assertTrue(result is SyncOpResult.Failed)
+            coVerify { dao.updateCompletionSubmitStatus("WO-1", "failed") }
+            coVerify(exactly = 0) { api.complete(any(), any()) }
+        }
+
+    @Test
+    fun `an older survey payload ignores upload and review failures for skipped poles`() =
+        runTest {
+            val api = orderApi()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { dao.skippedSurveyMediaIds("WO-1") } returns listOf("PH-SKIPPED")
+            coEvery { api.complete("WO-1", any()) } returns detailDto()
+            val payload =
+                CompletionSyncPayload(
+                    "WO-1",
+                    poleMediaClientOpIds = listOf("PH-SKIPPED"),
+                    poleReviewClientOpIds = listOf("PH-SKIPPED:review"),
+                )
+
+            val result = CompleteWorkOrderSyncHandler(api, dao, legacyGps()).handle(Json.encodeToString(payload))
+
+            assertEquals(SyncOpResult.Done, result)
+            coVerify(exactly = 0) { dao.surveyMediaStatus(any(), any()) }
+            coVerify(exactly = 0) { dao.submissionOperation(any(), any()) }
         }
 
     @Test

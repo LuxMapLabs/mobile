@@ -55,24 +55,32 @@ fun PoleIdentificationDetails(
     showLocation: Boolean = true,
     segmentLabel: String? = null,
     displayCode: String = poleId,
+    showSummary: Boolean = true,
 ) {
     var expanded by rememberSaveable(poleId) { mutableStateOf(false) }
     val context = LocalContext.current
     val positionLabel = polePositionLabel(position, segmentLabel ?: segmentId)
     val lampLabel = poleLampLabel(fixtureType, lampWatt, lampCount, fixtureCount)
-    Row(modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            positionLabel?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            note?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            lampLabel?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            if (showLocation) {
-                poleDistanceLabel(phoneLat, phoneLng, lat, lng)?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall)
+    Row(if (showSummary) modifier.fillMaxWidth() else modifier) {
+        if (showSummary) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                positionLabel?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                note?.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
+                lampLabel?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (showLocation) {
+                    poleDistanceLabel(phoneLat, phoneLng, lat, lng)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (nearSensitivePoi == true) StatusBadge(text = "Gần trường/cầu", colors = LuxTheme.status.kind)
             }
-            if (nearSensitivePoi == true) StatusBadge(text = "Gần trường/cầu", colors = LuxTheme.status.kind)
         }
         IconButton(onClick = { expanded = true }) {
             Icon(

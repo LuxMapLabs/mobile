@@ -90,22 +90,27 @@ class SyncQueueManager
             clientOpId: String,
             dependsOnClientOpId: String? = null,
         ) {
-            val now = Instant.now()
-            dao.insert(
-                SyncQueueEntity(
-                    clientOpId = clientOpId,
-                    opType = opType,
-                    payloadJson = payloadJson,
-                    dependsOnClientOpId = dependsOnClientOpId,
-                    status = "queued",
-                    attemptCount = 0,
-                    lastError = null,
-                    createdAt = now,
-                    updatedAt = now,
-                    ownerUserId = owner.resolve(),
-                ),
-            )
+            dao.insert(queuedOperation(opType, payloadJson, clientOpId, dependsOnClientOpId))
             triggerSync()
+        }
+
+        internal suspend fun queuedOperation(
+            opType: String,
+            payloadJson: String,
+            clientOpId: String,
+            dependsOnClientOpId: String?,
+        ): SyncQueueEntity {
+            val now = Instant.now()
+            return SyncQueueEntity(
+                clientOpId = clientOpId,
+                opType = opType,
+                payloadJson = payloadJson,
+                dependsOnClientOpId = dependsOnClientOpId,
+                status = "queued",
+                createdAt = now,
+                updatedAt = now,
+                ownerUserId = owner.resolve(),
+            )
         }
 
         companion object {

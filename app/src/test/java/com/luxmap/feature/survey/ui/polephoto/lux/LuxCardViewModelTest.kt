@@ -244,6 +244,53 @@ class LuxCardViewModelTest {
         }
 
     @Test
+    fun `discarding a preview cancels a connection waiting for the paired meter`() =
+        runTest {
+            val delayedPairing = MutableSharedFlow<LuxDevice?>()
+            every { preferences.pairedDevice } returns delayedPairing
+            val vm = viewModel()
+
+            vm.expand(hasPermission = true)
+            vm.collapse()
+            delayedPairing.emit(meter)
+
+            verify(exactly = 0) { client.connect(any()) }
+            assertEquals(LuxCardUiState.Collapsed, vm.uiState.value)
+        }
+
+    @Test
+    fun `a discarded preview cannot auto-expand when the meter lookup completes`() =
+        runTest {
+            val delayedPairing = MutableSharedFlow<LuxDevice?>(replay = 1)
+            every { preferences.pairedDevice } returns delayedPairing
+            val vm = viewModel()
+
+            vm.expandIfPaired(hasPermission = true)
+            vm.collapse()
+            delayedPairing.emit(meter)
+
+            verify(exactly = 0) { client.connect(any()) }
+            assertEquals(LuxCardUiState.Collapsed, vm.uiState.value)
+        }
+
+    @Test
+    fun `the next preview needs a new measurement after discarding the old one`() =
+        runTest {
+            val vm = viewModel()
+            vm.connectAndFeed(*STABLE_READINGS)
+            vm.record()
+
+            vm.collapse()
+            vm.expandIfPaired(hasPermission = true)
+            connection.value = BleConnectionState.Connected
+            samples.emit(LuxSample(7.0, 0L))
+            vm.record()
+
+            assertNull(vm.recordedReading)
+            assertEquals(1, (vm.uiState.value as LuxCardUiState.Live).sampleCount)
+        }
+
+    @Test
     fun `samples are ignored while collapsed`() =
         runTest {
             val vm = viewModel()

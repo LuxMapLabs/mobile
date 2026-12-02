@@ -1,7 +1,5 @@
 package com.luxmap.navigation
 
-import android.net.Uri
-
 sealed interface Routes {
     val route: String
 
@@ -34,20 +32,14 @@ sealed interface Routes {
 
     data object PolePhotoCapture : Routes {
         override val route =
-            "survey/pole-photos/{workOrderId}/capture/{poleId}?source={source}&route={route}&saved={saved}"
+            "survey/pole-photos/{workOrderId}/capture/{poleId}?source={source}&afterAi={afterAi}"
 
-        // route = true walks the survey route pole by pole (see PolePhotoCaptureViewModel.isRouteMode);
-        // saved carries what happened to the previous pole (RouteHandoff.encode) for its banner.
         fun createRoute(
             workOrderId: String,
             poleId: String,
             source: String = "camera",
-            route: Boolean = false,
-            saved: String? = null,
-        ): String {
-            val base = "survey/pole-photos/$workOrderId/capture/$poleId?source=$source&route=$route"
-            return if (saved == null) base else "$base&saved=${Uri.encode(saved)}"
-        }
+            afterAi: Boolean = false,
+        ) = "survey/pole-photos/$workOrderId/capture/$poleId?source=$source&afterAi=$afterAi"
     }
 
     // End-of-route check before "Hoàn tất": poles where the AI disagrees with the engineer.
@@ -58,15 +50,15 @@ sealed interface Routes {
     }
 
     data object PoleVideoCapture : Routes {
-        override val route = "survey/pole-videos/{workOrderId}/capture/{poleId}?source={source}&route={route}"
+        override val route =
+            "survey/pole-videos/{workOrderId}/capture/{poleId}?source={source}&afterAi={afterAi}"
 
-        // route = true: reached from the route pole card, so saving moves on to the next pole.
         fun createRoute(
             workOrderId: String,
             poleId: String,
             source: String = "camera",
-            route: Boolean = false,
-        ) = "survey/pole-videos/$workOrderId/capture/$poleId?source=$source&route=$route"
+            afterAi: Boolean = false,
+        ) = "survey/pole-videos/$workOrderId/capture/$poleId?source=$source&afterAi=$afterAi"
     }
 
     data object Map : Routes {

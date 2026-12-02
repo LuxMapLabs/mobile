@@ -10,6 +10,11 @@ interface PolePhotoRepository {
 
     fun observeUploadStatuses(photoIds: List<String>): Flow<Map<String, String>>
 
+    suspend fun acknowledgeAiComparison(
+        workOrderId: String,
+        localMediaId: String,
+    )
+
     // observation is the Field Engineer's own label picked right after the shutter ("on", "off"
     // or "unsure"). An "on"/"off" observation is also staged as the draft review, so it reaches
     // PATCH .../review on "Hoàn tất" without the engineer ever opening the AI result. Saving a
@@ -22,6 +27,9 @@ interface PolePhotoRepository {
         lng: Double,
         observation: String? = null,
         capturedAt: Instant? = null,
+        fileCapturedAt: Instant? = null,
+        locationFromDevice: Boolean = false,
+        observedAfterAi: Boolean = false,
     ): LocalPolePhotoEntity
 
     // Same shape as capture(), for a recorded video clip instead of a still photo. Writes
@@ -34,6 +42,9 @@ interface PolePhotoRepository {
         lng: Double,
         observation: String? = null,
         capturedAt: Instant? = null,
+        fileCapturedAt: Instant? = null,
+        locationFromDevice: Boolean = false,
+        observedAfterAi: Boolean = false,
     ): LocalPolePhotoEntity
 
     // Fetches the AI classification result for an already-uploaded photo and persists it

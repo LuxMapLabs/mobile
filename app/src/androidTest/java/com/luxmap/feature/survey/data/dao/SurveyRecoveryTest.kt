@@ -69,12 +69,13 @@ class SurveyRecoveryTest {
         status: String,
         error: String? = null,
         payload: String = "{}",
+        dependsOn: String? = null,
     ) = database.syncQueueDao().insert(
         SyncQueueEntity(
             clientOpId = id,
             opType = type,
             payloadJson = payload,
-            dependsOnClientOpId = null,
+            dependsOnClientOpId = dependsOn,
             status = status,
             attemptCount = 0,
             lastError = error,
@@ -153,6 +154,19 @@ class SurveyRecoveryTest {
         }
 
     @Test
+    fun skippingRejectedMediaRemovesReviewsThatStillWaitForItsUpload() =
+        runTest {
+            photo("bad", "POLE-1")
+            op("bad", "upload_pole_photo", "failed")
+            op("bad:review", "submit_pole_photo_review", "queued", dependsOn = "bad")
+
+            database.polePhotoDao()
+                .skipAndDropRejectedMedia(LocalSurveyPoleSkipEntity("WO-1", "POLE-1", "x", now))
+
+            assertNull(database.syncQueueDao().statusOf("bad:review"))
+        }
+
+    @Test
     fun aSurveyThatWasSentCannotBeReopened() =
         runTest {
             op("complete", "complete_work_order", "done")
@@ -177,5 +191,66 @@ class SurveyRecoveryTest {
 
             assertTrue(dropped.isEmpty())
             assertEquals(2, database.polePhotoDao().byPole("WO-1", "POLE-1").size)
+            val orders = database.workOrderCompletionDao()
+            assertTrue(orders.latestPoleMediaIds("WO-1").isEmpty())
+            assertTrue(orders.pendingLatestPoleReviewIds("WO-1").isEmpty())
+            assertTrue(database.polePhotoDao().latestUnskippedDrafts("WO-1").isEmpty())
+            assertEquals(setOf("sent", "waiting"), orders.skippedSurveyMediaIds("WO-1").toSet())
+        }
+
+    @Test
+    fun aCaptureWhoseUploadCannotBeStagedKeepsThePreviousSkip() =
+        runTest {
+            val photos = database.polePhotoDao()
+            val oldQueueId = op("existing", "upload_pole_photo", "queued")
+            val skip = LocalSurveyPoleSkipEntity("WO-1", "POLE-1", "Không tiếp cận được", now)
+            photos.upsertSkip(skip)
+            val capture = LocalPolePhotoEntity("new", "WO-1", "POLE-1", "/x/new.jpg", now, 10.0, 106.0)
+            val upload =
+                SyncQueueEntity(
+                    id = oldQueueId,
+                    clientOpId = "new",
+                    opType = "upload_pole_photo",
+                    payloadJson = "{}",
+                    dependsOnClientOpId = null,
+                    status = "queued",
+                    createdAt = now,
+                    updatedAt = now,
+                )
+
+            val result = runCatching { photos.stageCapture(capture, upload) }
+
+            assertTrue(result.isFailure)
+            assertNull(photos.byId("new"))
+            assertEquals(listOf(skip), photos.observeSkips("WO-1").first())
+        }
+
+    @Test
+    fun previouslyUploadedMediaDoesNotNeedItsOldQueueRow() =
+        runTest {
+            photo("sent", "POLE-1", serverId = "PPH-1")
+            photo("orphan", "POLE-2")
+            photo("inconsistent", "POLE-3")
+            op("inconsistent", "upload_pole_photo", "done")
+            val orders = database.workOrderCompletionDao()
+
+            assertEquals("done", orders.surveyMediaStatus("WO-1", "sent"))
+            assertNull(orders.surveyMediaStatus("WO-1", "orphan"))
+            assertNull(orders.surveyMediaStatus("WO-1", "inconsistent"))
+        }
+
+    @Test
+    fun aConflictedSurveyOnlyReopensAfterItsSpecificReportWasChecked() =
+        runTest {
+            val payload = Json.encodeToString(CompletionSyncPayload("WO-1"))
+            op("complete", "complete_work_order", "conflict", payload = payload)
+            completion("conflict")
+            val orders = database.workOrderCompletionDao()
+
+            assertFalse(orders.reopenFailedSurvey("WO-1"))
+            assertFalse(orders.reopenFailedSurvey("WO-1", "different-report"))
+            assertTrue(orders.reopenFailedSurvey("WO-1", "complete"))
+            assertNull(orders.completionByWorkOrderId("WO-1"))
+            assertNull(database.syncQueueDao().statusOf("complete"))
         }
 }

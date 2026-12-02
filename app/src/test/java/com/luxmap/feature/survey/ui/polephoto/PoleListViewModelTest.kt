@@ -21,6 +21,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -159,6 +160,7 @@ class PoleListViewModelTest {
                             syncStatus = SyncStatus.DONE,
                             identification = pole1,
                             filePath = "/data/POLE-1.jpg",
+                            localMediaId = "PH-POLE-1",
                         ),
                         PoleListRowState(
                             "POLE-2",
@@ -262,10 +264,8 @@ class PoleListViewModelTest {
                 )
             dispatcher.scheduler.advanceUntilIdle()
 
-            vm.surveyCompleted.test {
-                vm.onComplete()
-                awaitItem()
-            }
+            vm.onComplete()
+            dispatcher.scheduler.runCurrent()
             coVerify {
                 completionRepository.submitCompletion(
                     workOrderId = WORK_ORDER_ID,
@@ -298,17 +298,17 @@ class PoleListViewModelTest {
             every { polePhotoRepository.observeSkips(WORK_ORDER_ID) } returns flowOf(emptyList())
             every { polePhotoRepository.observePhotos(WORK_ORDER_ID) } returns flowOf(emptyList())
             every { polePhotoRepository.observeUploadStatuses(emptyList()) } returns flowOf(emptyMap())
-            every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns
-                flowOf(
-                    LocalWorkOrderCompletionEntity(
-                        workOrderId = WORK_ORDER_ID,
-                        reportNote = "Đã khảo sát 1/1 cột đèn bằng ảnh chụp.",
-                        materialsUsed = null,
-                        faultOutcomesJson = null,
-                        clientOpId = "OP-1",
-                        submitStatus = "pending",
-                    ),
+            val completion =
+                LocalWorkOrderCompletionEntity(
+                    workOrderId = WORK_ORDER_ID,
+                    reportNote = "Đã khảo sát 1/1 cột đèn bằng ảnh chụp.",
+                    materialsUsed = null,
+                    faultOutcomesJson = null,
+                    clientOpId = "OP-1",
+                    submitStatus = "pending",
                 )
+            val completions = MutableStateFlow(completion)
+            every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns completions
             val vm =
                 PoleListViewModel(
                     savedStateHandle(),
@@ -323,6 +323,11 @@ class PoleListViewModelTest {
                 awaitItem() // Loading
                 val success = awaitItem() as PoleListUiState.Success
                 assertEquals(true, success.isCompleted)
+                assertEquals(SurveySubmissionStatus.PENDING, success.submissionStatus)
+                completions.value = completion.copy(submitStatus = "conflict")
+                assertEquals(SurveySubmissionStatus.CONFLICT, (awaitItem() as PoleListUiState.Success).submissionStatus)
+                completions.value = completion.copy(submitStatus = "synced")
+                assertEquals(SurveySubmissionStatus.SYNCED, (awaitItem() as PoleListUiState.Success).submissionStatus)
             }
         }
 
@@ -709,10 +714,8 @@ class PoleListViewModelTest {
                 awaitItem() // Success
             }
 
-            vm.surveyCompleted.test {
-                vm.onComplete()
-                assertEquals(2, awaitItem())
-            }
+            vm.onComplete()
+            dispatcher.scheduler.runCurrent()
             coVerify { polePhotoRepository.enqueuePendingReviews(WORK_ORDER_ID) }
             coVerify { completionRepository.submitCompletion(any(), any(), any(), any(), any()) }
         }
@@ -753,12 +756,9 @@ class PoleListViewModelTest {
                 awaitItem()
             }
 
-            vm.surveyCompleted.test {
-                vm.surveyCompleteFailed.test {
-                    vm.onComplete()
-                    assertEquals("disk full", awaitItem())
-                }
-                expectNoEvents()
+            vm.surveyCompleteFailed.test {
+                vm.onComplete()
+                assertEquals("disk full", awaitItem())
             }
         }
 
@@ -1075,7 +1075,7 @@ class PoleListViewModelTest {
         }
 
     @Test
-    fun `a photo labelled at capture shows the engineer's label, not the AI's, and counts as covered`() =
+    fun `confirming an AI comparison keeps the engineer's label for that photo only`() =
         runTest {
             val pole = PoleListItem("POLE-1", 1, lat = null, lng = null, fixtureStatus = "normal")
             val poleListRepository = mockk<PoleListRepository>()
@@ -1084,15 +1084,17 @@ class PoleListViewModelTest {
             coEvery { poleListRepository.poles(WORK_ORDER_ID) } returns
                 Result.success(PoleListResult(listOf(pole), isStale = false))
             every { polePhotoRepository.observeSkips(WORK_ORDER_ID) } returns flowOf(emptyList())
-            every { polePhotoRepository.observePhotos(WORK_ORDER_ID) } returns
-                flowOf(
-                    listOf(
-                        photo("POLE-1", serverPhotoId = "S-1", aiStatus = "available", cvState = "on")
-                            .copy(engineerObservation = "off", confidence = 0.9),
-                    ),
-                )
+            val original =
+                photo("POLE-1", serverPhotoId = "S-1", aiStatus = "available", cvState = "on")
+                    .copy(engineerObservation = "off", confidence = 0.9)
+            val photos = MutableStateFlow(listOf(original))
+            every { polePhotoRepository.observePhotos(WORK_ORDER_ID) } returns photos
+            coEvery { polePhotoRepository.acknowledgeAiComparison(WORK_ORDER_ID, original.photoId) } coAnswers {
+                photos.value = listOf(original.copy(aiComparisonAcknowledged = true))
+            }
             every { polePhotoRepository.observeUploadStatuses(listOf("PH-POLE-1")) } returns
                 flowOf(mapOf("PH-POLE-1" to "done"))
+            every { polePhotoRepository.observeUploadStatuses(listOf("PH-2")) } returns flowOf(mapOf("PH-2" to "done"))
             every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns flowOf(null)
             val vm =
                 PoleListViewModel(
@@ -1111,10 +1113,14 @@ class PoleListViewModelTest {
                 assertEquals(Observation.OFF, row.observation)
                 assertEquals(null, row.aiVerdict)
                 assertEquals(true, success.canComplete)
-                assertEquals(
-                    listOf(AiMismatch("POLE-1", 1, "/data/POLE-1.jpg", Observation.OFF, "on", 0.9)),
-                    success.aiMismatches,
-                )
+                assertEquals(false, success.aiMismatches.single().isAcknowledged)
+                vm.onConfirmAiComparison(original.photoId)
+                val confirmed = (awaitItem() as PoleListUiState.Success).aiMismatches.single()
+                assertEquals(true, confirmed.isAcknowledged)
+                assertEquals(Observation.OFF, confirmed.observation)
+
+                photos.value = listOf(original.copy(photoId = "PH-2", serverPhotoId = "S-2"), original)
+                assertEquals(false, (awaitItem() as PoleListUiState.Success).aiMismatches.single().isAcknowledged)
             }
         }
 }

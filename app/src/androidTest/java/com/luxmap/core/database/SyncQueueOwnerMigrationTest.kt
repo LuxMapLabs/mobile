@@ -34,7 +34,10 @@ class SyncQueueOwnerMigrationTest {
             }
             downgradeTo37()
 
-            val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(MIGRATION_37_38).build()
+            val db =
+                Room.databaseBuilder(context, AppDatabase::class.java, name)
+                    .addMigrations(*chainToLatest(MIGRATION_37_38))
+                    .build()
             val row = db.syncQueueDao().queuedRows().single()
             db.close()
 
@@ -44,7 +47,7 @@ class SyncQueueOwnerMigrationTest {
 
     private fun downgradeTo37() {
         val callback =
-            object : SupportSQLiteOpenHelper.Callback(38) {
+            object : SupportSQLiteOpenHelper.Callback(DATABASE_VERSION) {
                 override fun onCreate(db: SupportSQLiteDatabase) = Unit
 
                 override fun onUpgrade(

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.theme.SyncStatus
+import com.luxmap.core.theme.badgeColors
+import com.luxmap.core.theme.icon
 import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -45,9 +55,11 @@ import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxSecondaryButton
+import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.components.StatusBadge
 import kotlin.math.roundToInt
 
 @Composable
@@ -58,14 +70,15 @@ fun PoleSurveySummaryRoute(
     onSurveyCompleted: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
-    var showSubmitted by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) {
-        viewModel.surveyCompleted.collect { showSubmitted = true }
-    }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.surveyCompleteFailed.collect { reason ->
             snackbarHostState.showSnackbar("Không lưu được báo cáo: $reason")
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.aiComparisonFailed.collect {
+            snackbarHostState.showSnackbar("Chưa lưu được xác nhận. Vui lòng thử lại.")
         }
     }
     (state as? PoleListUiState.Success)?.let { success ->
@@ -74,12 +87,9 @@ fun PoleSurveySummaryRoute(
             onBack = onBack,
             onRetake = onRetake,
             onSubmit = viewModel::onComplete,
+            onConfirmAiComparison = viewModel::onConfirmAiComparison,
             snackbarHostState = snackbarHostState,
-            showSubmitted = showSubmitted,
-            onSubmittedAcknowledged = {
-                showSubmitted = false
-                onSurveyCompleted()
-            },
+            onSubmittedAcknowledged = onSurveyCompleted,
         )
     }
 }
@@ -94,33 +104,60 @@ fun PoleSurveySummaryScreen(
     onBack: () -> Unit,
     onRetake: (poleId: String, mediaType: String) -> Unit,
     onSubmit: () -> Unit,
+    onConfirmAiComparison: (localMediaId: String) -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    showSubmitted: Boolean = false,
     onSubmittedAcknowledged: () -> Unit = {},
 ) {
-    if (showSubmitted) {
-        LuxSubmittedDialog(onDismiss = onSubmittedAcknowledged)
+    when (state.submissionStatus) {
+        SurveySubmissionStatus.PENDING ->
+            LuxSubmittedDialog(
+                onDismiss = onSubmittedAcknowledged,
+                title = "Báo cáo đang chờ gửi",
+                message = "Báo cáo đã lưu trên máy. Ứng dụng sẽ tự gửi khi có kết nối.",
+            )
+        SurveySubmissionStatus.SYNCED ->
+            LuxSubmittedDialog(
+                onDismiss = onSubmittedAcknowledged,
+                message = "Máy chủ đã nhận báo cáo và chuyển cho Quản lý duyệt.",
+            )
+        else -> Unit
     }
-    var keptPoleIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showConfirm by rememberSaveable { mutableStateOf(false) }
     val mismatches = state.aiMismatches
     Scaffold(
-        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack) },
+        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, subtitle = state.segmentLabel) },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         bottomBar = {
             SummaryBottomBar(
-                canSubmit = state.canComplete,
-                onSubmit = { showConfirm = true },
+                text = if (state.submissionStatus.canRequestReopen) "Về danh sách cột" else "Gửi khảo sát",
+                enabled = state.canComplete || state.submissionStatus.canRequestReopen,
+                onClick = if (state.submissionStatus.canRequestReopen) onBack else ({ showConfirm = true }),
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding).testTag("pole_survey_summary"),
             contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            item { SurveyCounts(state.poles) }
+            if (state.submissionStatus.canRequestReopen) {
+                item {
+                    LuxBanner(
+                        message =
+                            if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
+                                "Khảo sát xung đột với trạng thái trên máy chủ. Về danh sách cột để kiểm tra."
+                            } else {
+                                "Chưa gửi được khảo sát. Về danh sách cột để mở lại tuyến."
+                            },
+                        tone = LuxBannerTone.WARNING,
+                    )
+                }
+            }
+            item {
+                LuxSectionHeader(title = "Toàn tuyến · ${state.poles.size} cột")
+                PoleListOverview(state)
+            }
             val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
             if (rejected.isNotEmpty()) {
                 item {
@@ -136,27 +173,25 @@ fun PoleSurveySummaryScreen(
                 item {
                     LuxBanner(
                         message =
-                            "${state.awaitingAiCount} cột chưa được AI đọc (ảnh hoặc video chưa tải lên). " +
-                                "Bạn vẫn gửi được, Quản lý sẽ đối chiếu sau.",
+                            "Chờ AI · ${state.awaitingAiCount} cột. " +
+                                "Bạn có thể gửi khảo sát trong khi chờ kết quả.",
                         tone = LuxBannerTone.INFO,
                     )
                 }
             }
-            if (mismatches.isEmpty() && state.aiReadCount > 0) {
+            if (state.aiAgreementCount > 0) {
                 item {
                     LuxBanner(
-                        message = "AI đồng ý với bạn ở tất cả cột đã đọc.",
+                        message = "AI trùng nhãn · ${state.aiAgreementCount} cột",
                         tone = LuxBannerTone.SUCCESS,
                     )
                 }
-            } else if (mismatches.isNotEmpty()) {
+            }
+            if (mismatches.isNotEmpty()) {
                 item {
+                    LuxSectionHeader(title = "Cần đối chiếu với AI · ${mismatches.size} cột")
                     Text(
-                        text = "${mismatches.size} cột AI thấy khác bạn hoặc chưa kết luận được",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = "Nếu còn ở gần, hãy nhìn lại đèn. Nhãn của bạn không bị đổi.",
+                        text = "Nhãn đã lưu khi khảo sát. Bấm Xác nhận để ghi nhận bạn đã đối chiếu.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -164,8 +199,8 @@ fun PoleSurveySummaryScreen(
                 items(mismatches, key = { it.poleId }) { mismatch ->
                     MismatchCard(
                         mismatch = mismatch,
-                        isKept = mismatch.poleId in keptPoleIds,
-                        onKeep = { keptPoleIds = keptPoleIds + mismatch.poleId },
+                        canEdit = !state.isCompleted,
+                        onKeep = { mismatch.localMediaId?.let(onConfirmAiComparison) },
                         onRetake = { onRetake(mismatch.poleId, mismatch.mediaType) },
                     )
                 }
@@ -189,28 +224,11 @@ fun PoleSurveySummaryScreen(
     }
 }
 
-@Composable
-private fun SurveyCounts(poles: List<PoleListRowState>) {
-    val counts = poles.mapNotNull { it.observation }.groupingBy { it }.eachCount()
-    val videos = poles.count { it.observation == null && it.skipReason == null && it.isConfirmed }
-    val skipped = poles.count { it.skipReason != null }
-    LuxCard {
-        Text(text = "${poles.size} cột trên tuyến", style = MaterialTheme.typography.titleMedium)
-        Text(
-            text =
-                Observation.entries.joinToString(", ") { "${it.label} ${counts[it] ?: 0}" } +
-                    (if (videos > 0) ", Theo kết quả AI $videos" else "") +
-                    ", Bỏ qua $skipped",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MismatchCard(
     mismatch: AiMismatch,
-    isKept: Boolean,
+    canEdit: Boolean,
     onKeep: () -> Unit,
     onRetake: () -> Unit,
 ) {
@@ -239,38 +257,48 @@ private fun MismatchCard(
                     modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     text = mismatch.position?.let { "Cột $it, ${mismatch.displayCode}" } ?: mismatch.displayCode,
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Text(text = "Bạn: ${mismatch.observation.label}", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = aiLabel(mismatch),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    StatusBadge(
+                        text = "Bạn: ${mismatch.observation.label}",
+                        colors = mismatch.observation.condition.badgeColors(),
+                        icon = mismatch.observation.icon,
+                    )
+                    val (aiCondition, aiIcon) = aiLook(mismatch.cvState)
+                    StatusBadge(text = aiLabel(mismatch), colors = aiCondition.badgeColors(), icon = aiIcon)
+                }
             }
         }
-        if (isKept) {
-            Text(
+        if (mismatch.isAcknowledged) {
+            StatusBadge(
                 text = "Đã giữ nhãn của bạn",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                colors = SyncStatus.DONE.badgeColors(),
+                icon = SyncStatus.DONE.icon(),
                 modifier = Modifier.padding(top = Spacing.sm),
             )
-        } else {
-            LuxActionPair(
-                modifier = Modifier.padding(top = Spacing.md),
-                secondary = {
-                    LuxSecondaryButton(
-                        text = if (mismatch.mediaType == "video") "Quay lại" else "Chụp lại",
-                        onClick = onRetake,
-                        modifier = it,
-                    )
-                },
-                primary = { LuxSecondaryButton(text = "Giữ nhãn của tôi", onClick = onKeep, modifier = it) },
-            )
+        }
+        if (canEdit) {
+            val retakeLabel = if (mismatch.mediaType == "video") "Quay lại" else "Chụp lại"
+            if (mismatch.isAcknowledged) {
+                LuxSecondaryButton(
+                    text = retakeLabel,
+                    onClick = onRetake,
+                    modifier = Modifier.padding(top = Spacing.md),
+                )
+            } else {
+                LuxActionPair(
+                    modifier = Modifier.padding(top = Spacing.md),
+                    secondary = { LuxSecondaryButton(text = retakeLabel, onClick = onRetake, modifier = it) },
+                    primary = { LuxSecondaryButton(text = "Xác nhận", onClick = onKeep, modifier = it) },
+                )
+            }
         }
     }
 }
@@ -287,19 +315,27 @@ private fun aiLabel(mismatch: AiMismatch): String =
 
 @Composable
 private fun SummaryBottomBar(
-    canSubmit: Boolean,
-    onSubmit: () -> Unit,
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             PrimaryButton(
-                text = "Gửi khảo sát",
-                onClick = onSubmit,
-                enabled = canSubmit,
+                text = text,
+                onClick = onClick,
+                enabled = enabled,
                 branded = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
             )
         }
     }
 }
+
+private fun aiLook(cvState: String?): Pair<AssetCondition, ImageVector> =
+    when (cvState) {
+        "on" -> AssetCondition.NORMAL to Icons.Rounded.WbIncandescent
+        "off" -> AssetCondition.OUT to Icons.Outlined.Lightbulb
+        else -> AssetCondition.UNKNOWN to Icons.Rounded.Help
+    }

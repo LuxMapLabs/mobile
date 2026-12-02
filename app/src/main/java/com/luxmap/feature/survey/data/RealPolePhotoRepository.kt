@@ -8,8 +8,8 @@ import com.luxmap.feature.survey.data.dto.PolePhotoItemDto
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import com.luxmap.feature.survey.data.entity.LocalSurveyPoleSkipEntity
 import com.luxmap.feature.survey.data.sync.PolePhotoSyncPayload
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +34,11 @@ class RealPolePhotoRepository
         override fun observePhotos(workOrderId: String): Flow<List<LocalPolePhotoEntity>> =
             dao.observeByWorkOrder(workOrderId)
 
+        override suspend fun acknowledgeAiComparison(
+            workOrderId: String,
+            localMediaId: String,
+        ) = dao.acknowledgeAiComparison(workOrderId, localMediaId)
+
         override fun observeUploadStatuses(photoIds: List<String>): Flow<Map<String, String>> =
             if (photoIds.isEmpty()) {
                 flowOf(emptyMap())
@@ -49,6 +54,9 @@ class RealPolePhotoRepository
             lng: Double,
             observation: String?,
             capturedAt: Instant?,
+            fileCapturedAt: Instant?,
+            locationFromDevice: Boolean,
+            observedAfterAi: Boolean,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -61,15 +69,11 @@ class RealPolePhotoRepository
                     lng = lng,
                     engineerObservation = observation,
                     draftFinalCvState = observation?.takeIf { it == "on" || it == "off" },
+                    fileCapturedAt = fileCapturedAt,
+                    locationFromDevice = locationFromDevice,
+                    observedAfterAi = observedAfterAi,
                 )
-            dao.insert(entity)
-            dao.deleteSkip(workOrderId, poleId)
-            syncQueueManager.enqueue(
-                opType = "upload_pole_photo",
-                payloadJson = json.encodeToString(PolePhotoSyncPayload(entity.photoId)),
-                clientOpId = entity.photoId,
-                dependsOnClientOpId = syncQueueManager.pendingStartOf(workOrderId),
-            )
+            stageCapture(entity, "upload_pole_photo")
             return entity
         }
 
@@ -81,6 +85,9 @@ class RealPolePhotoRepository
             lng: Double,
             observation: String?,
             capturedAt: Instant?,
+            fileCapturedAt: Instant?,
+            locationFromDevice: Boolean,
+            observedAfterAi: Boolean,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -94,16 +101,33 @@ class RealPolePhotoRepository
                     mediaType = "video",
                     engineerObservation = observation,
                     draftFinalCvState = observation?.takeIf { it == "on" || it == "off" },
+                    fileCapturedAt = fileCapturedAt,
+                    locationFromDevice = locationFromDevice,
+                    observedAfterAi = observedAfterAi,
                 )
-            dao.insert(entity)
-            dao.deleteSkip(workOrderId, poleId)
-            syncQueueManager.enqueue(
-                opType = "upload_pole_video",
-                payloadJson = json.encodeToString(PolePhotoSyncPayload(entity.photoId)),
-                clientOpId = entity.photoId,
-                dependsOnClientOpId = syncQueueManager.pendingStartOf(workOrderId),
-            )
+            stageCapture(entity, "upload_pole_video")
             return entity
+        }
+
+        private suspend fun stageCapture(
+            entity: LocalPolePhotoEntity,
+            opType: String,
+        ) {
+            val operation =
+                syncQueueManager.queuedOperation(
+                    opType = opType,
+                    payloadJson = json.encodeToString(PolePhotoSyncPayload(entity.photoId)),
+                    clientOpId = entity.photoId,
+                    dependsOnClientOpId = syncQueueManager.pendingStartOf(entity.workOrderId),
+                )
+            dao.stageCapture(entity, operation)
+            try {
+                syncQueueManager.triggerSync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The periodic worker can send the persisted upload if immediate scheduling fails.
+            }
         }
 
         override suspend fun saveDraftReview(
@@ -116,9 +140,7 @@ class RealPolePhotoRepository
         }
 
         override suspend fun enqueuePendingReviews(workOrderId: String): Int {
-            val pending =
-                dao.observeByWorkOrder(workOrderId).first().distinctBy { it.poleId }
-                    .filter { it.draftFinalCvState != null }
+            val pending = dao.latestUnskippedDrafts(workOrderId)
             pending.forEach { photo ->
                 syncQueueManager.enqueue(
                     opType = "submit_pole_photo_review",

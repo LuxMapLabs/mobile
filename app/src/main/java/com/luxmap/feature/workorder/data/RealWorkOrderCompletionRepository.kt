@@ -119,7 +119,20 @@ class RealWorkOrderCompletionRepository
         }
 
         override suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
-            if (!dao.reopenFailedSurvey(workOrderId)) return false
+            val completion = dao.completionByWorkOrderId(workOrderId) ?: return false
+            val checkedConflictId =
+                if (completion.submitStatus == "conflict") {
+                    val remote = workOrdersApi.detail(workOrderId)
+                    if (remote.taskKind != "survey" || remote.woStatus != "in_progress" ||
+                        "complete" !in remote.allowedActions
+                    ) {
+                        return false
+                    }
+                    completion.clientOpId
+                } else {
+                    null
+                }
+            if (!dao.reopenFailedSurvey(workOrderId, checkedConflictId)) return false
             syncQueueManager.triggerSync()
             return true
         }

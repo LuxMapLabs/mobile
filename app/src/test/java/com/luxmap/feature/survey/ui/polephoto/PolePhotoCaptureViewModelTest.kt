@@ -9,15 +9,12 @@ import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.survey.data.PoleListResult
 import com.luxmap.feature.survey.data.PolePhotoRepository
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
-import com.luxmap.feature.survey.data.entity.LocalSurveyPoleSkipEntity
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -55,12 +52,12 @@ private fun poleListRepository(
             Result.success(PoleListResult(poleIds.map(::pole), isStale = false))
     }
 
-private fun savedStateHandle(routeMode: Boolean = false) =
+private fun savedStateHandle(afterAi: Boolean = false) =
     SavedStateHandle(
         mapOf(
             PolePhotoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
             PolePhotoCaptureViewModel.POLE_ID_ARG to POLE_ID,
-            PolePhotoCaptureViewModel.ROUTE_ARG to routeMode,
+            PolePhotoCaptureViewModel.AFTER_AI_ARG to afterAi,
         ),
     )
 
@@ -325,69 +322,13 @@ class PolePhotoCaptureViewModelTest {
         }
 
     @Test
-    fun `route mode hands back the next pole with neither a photo nor a skip`() =
-        runTest {
-            val repository = mockk<PolePhotoRepository>(relaxed = true)
-            every { repository.observeUploadStatuses(any()) } returns flowOf(emptyMap())
-            every { repository.observePhotos(WORK_ORDER_ID) } returns
-                flowOf(
-                    listOf(
-                        savedMedia().copy(poleId = POLE_ID),
-                        savedMedia().copy(poleId = "POLE-2", engineerObservation = "on"),
-                    ),
-                )
-            every { repository.observeSkips(WORK_ORDER_ID) } returns
-                flowOf(listOf(LocalSurveyPoleSkipEntity(WORK_ORDER_ID, "POLE-3", "Bị che", Instant.EPOCH)))
-            val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
-            val poles = listOf("POLE-0", POLE_ID, "POLE-2", "POLE-3")
-            val vm =
-                PolePhotoCaptureViewModel(
-                    savedStateHandle(routeMode = true),
-                    repository,
-                    locationTracker,
-                    mockk(relaxed = true),
-                    poleListRepository(poles),
-                )
-            var next: String? = "unset"
-
-            vm.onPhotoCaptured(File("x.jpg"), "off") { next = it }
-            dispatcher.scheduler.advanceUntilIdle()
-
-            // POLE-2 has a photo and POLE-3 a skip, so it wraps around to POLE-0.
-            assertEquals("POLE-0", next)
-            assertEquals(RouteProgress(index = 2, total = 4), vm.progress.value)
-        }
-
-    @Test
-    fun `skipping a pole records the reason and returns to the list outside route mode`() =
-        runTest {
-            val repository = mockk<PolePhotoRepository>(relaxed = true)
-            val vm =
-                PolePhotoCaptureViewModel(
-                    savedStateHandle(),
-                    repository,
-                    mockk(),
-                    mockk(relaxed = true),
-                    poleListRepository(listOf(POLE_ID, "POLE-2")),
-                )
-            var next: String? = "unset"
-
-            vm.onSkip("Không tìm thấy cột") { next = it }
-            dispatcher.scheduler.advanceUntilIdle()
-
-            coVerify { repository.skipPole(WORK_ORDER_ID, POLE_ID, "Không tìm thấy cột") }
-            assertNull(next)
-        }
-
-    @Test
-    fun `the route card reads the pole saved on the device without waiting for the network`() =
+    fun `the review title reads the pole saved on the device without waiting for the network`() =
         runTest {
             val poles = mockk<PoleListRepository>()
             coEvery { poles.cachedPoles(WORK_ORDER_ID) } returns listOf(pole("POLE-0"), pole(POLE_ID))
             val vm =
                 PolePhotoCaptureViewModel(
-                    savedStateHandle(routeMode = true),
+                    savedStateHandle(),
                     mockk(relaxed = true),
                     mockk(),
                     mockk(relaxed = true),
@@ -431,6 +372,7 @@ class PolePhotoCaptureViewModelTest {
                     lng = 106.49,
                     observation = "on",
                     capturedAt = takenAt,
+                    fileCapturedAt = takenAt,
                 )
             }
         }
@@ -464,6 +406,91 @@ class PolePhotoCaptureViewModelTest {
                     lat = 10.0,
                     lng = 106.0,
                     observation = "off",
+                    locationFromDevice = true,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery photo older than a day raises the time notice`() =
+        runTest {
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            val takenAt = Instant.now().minusSeconds(3 * 24 * 3600)
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
+
+            assertEquals(GalleryTimeNotice.Old(takenAt), vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a gallery photo without a time raises the missing time notice`() =
+        runTest {
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, null))
+
+            assertEquals(GalleryTimeNotice.Missing, vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a recent gallery photo raises no time notice`() =
+        runTest {
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, Instant.now().minusSeconds(3600)))
+
+            assertNull(vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a photo retaken after seeing the AI is saved flagged as such`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val locationTracker = mockk<LocationTracker>()
+            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(afterAi = true),
+                    repository,
+                    locationTracker,
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            val file = File("x.jpg")
+
+            vm.onPhotoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.capture(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.0,
+                    lng = 106.0,
+                    observation = "on",
+                    observedAfterAi = true,
                 )
             }
         }

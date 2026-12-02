@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.luxmap.core.sync.SyncQueueEntity
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import com.luxmap.feature.survey.data.entity.LocalSurveyPoleSkipEntity
 import kotlinx.coroutines.flow.Flow
@@ -15,8 +16,56 @@ interface PolePhotoDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(photo: LocalPolePhotoEntity)
 
+    @Insert
+    suspend fun insertUpload(operation: SyncQueueEntity)
+
+    @Transaction
+    suspend fun stageCapture(
+        photo: LocalPolePhotoEntity,
+        operation: SyncQueueEntity,
+    ) {
+        insert(photo)
+        deleteSkip(photo.workOrderId, photo.poleId)
+        insertUpload(operation)
+    }
+
     @Query("SELECT * FROM local_pole_photo WHERE workOrderId = :workOrderId ORDER BY rowid DESC")
     fun observeByWorkOrder(workOrderId: String): Flow<List<LocalPolePhotoEntity>>
+
+    @Query(
+        """
+        SELECT photo.* FROM local_pole_photo AS photo
+        WHERE photo.workOrderId = :workOrderId AND photo.draftFinalCvState IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM local_survey_pole_skip AS skip
+                WHERE skip.workOrderId = photo.workOrderId AND skip.poleId = photo.poleId
+            )
+            AND photo.rowid = (
+                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
+                WHERE latest.workOrderId = photo.workOrderId AND latest.poleId = photo.poleId
+            )
+        """,
+    )
+    suspend fun latestUnskippedDrafts(workOrderId: String): List<LocalPolePhotoEntity>
+
+    @Query(
+        """
+        UPDATE local_pole_photo SET aiComparisonAcknowledged = 1
+        WHERE workOrderId = :workOrderId AND photoId = :localMediaId
+            AND NOT EXISTS (
+                SELECT 1 FROM local_survey_pole_skip AS skip
+                WHERE skip.workOrderId = local_pole_photo.workOrderId AND skip.poleId = local_pole_photo.poleId
+            )
+            AND rowid = (
+                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
+                WHERE latest.workOrderId = local_pole_photo.workOrderId AND latest.poleId = local_pole_photo.poleId
+            )
+        """,
+    )
+    suspend fun acknowledgeAiComparison(
+        workOrderId: String,
+        localMediaId: String,
+    )
 
     @Query("SELECT * FROM local_pole_photo WHERE photoId = :photoId LIMIT 1")
     suspend fun byId(photoId: String): LocalPolePhotoEntity?
@@ -142,13 +191,16 @@ interface PolePhotoDao {
         poleId: String,
     ): List<LocalPolePhotoEntity>
 
-    @Query("DELETE FROM sync_queue WHERE clientOpId IN (:clientOpIds) AND status IN ('failed', 'conflict')")
-    suspend fun deleteTerminalOps(clientOpIds: List<String>)
+    @Query(
+        "DELETE FROM sync_queue WHERE clientOpId IN (:clientOpIds) AND " +
+            "(status IN ('failed', 'conflict') OR (opType = 'submit_pole_photo_review' AND status = 'queued'))",
+    )
+    suspend fun deleteRejectedMediaOperations(clientOpIds: List<String>)
 
     @Transaction
     suspend fun skipAndDropRejectedMedia(skip: LocalSurveyPoleSkipEntity): List<LocalPolePhotoEntity> {
         val rejected = rejectedMedia(skip.workOrderId, skip.poleId)
-        deleteTerminalOps(rejected.flatMap { listOf(it.photoId, "${it.photoId}:review") })
+        deleteRejectedMediaOperations(rejected.flatMap { listOf(it.photoId, "${it.photoId}:review") })
         deleteByIds(rejected.map { it.photoId })
         upsertSkip(skip)
         return rejected

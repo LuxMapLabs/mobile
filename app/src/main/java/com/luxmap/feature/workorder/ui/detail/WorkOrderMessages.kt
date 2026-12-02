@@ -53,7 +53,8 @@ fun workOrderMessages(
             )
     }
     val syncFailed = hasActiveLocalCompletion && syncStatus in setOf(SyncStatus.FAILED, SyncStatus.CONFLICT)
-    if (syncFailed) candidates += submittedMessage(syncStatus)
+    val isSurvey = detail.taskKind == "survey"
+    if (syncFailed) candidates += submittedMessage(syncStatus, isSurvey)
     if (isPastSchedule && status == WorkOrderStatus.IN_PROGRESS) {
         candidates +=
             WorkOrderMessage(
@@ -96,7 +97,7 @@ fun workOrderMessages(
                 )
     }
     if (!syncFailed && (hasActiveLocalCompletion || status == WorkOrderStatus.DONE)) {
-        candidates += submittedMessage(syncStatus)
+        candidates += submittedMessage(syncStatus, isSurvey)
     }
 
     val prominent = candidates.firstOrNull()
@@ -113,7 +114,10 @@ fun workOrderMessages(
     return WorkOrderMessages(prominent = prominent, notes = notes, showOffline = !isOnline)
 }
 
-private fun submittedMessage(syncStatus: SyncStatus?): WorkOrderMessage =
+private fun submittedMessage(
+    syncStatus: SyncStatus?,
+    isSurvey: Boolean,
+): WorkOrderMessage =
     when (syncStatus) {
         null, SyncStatus.DONE ->
             WorkOrderMessage(
@@ -129,7 +133,7 @@ private fun submittedMessage(syncStatus: SyncStatus?): WorkOrderMessage =
             )
         SyncStatus.QUEUED_OFFLINE, SyncStatus.QUEUED_ONLINE, SyncStatus.SYNCING ->
             WorkOrderMessage(
-                title = "Đã nộp báo cáo",
+                title = if (isSurvey) "Báo cáo đang chờ gửi" else "Đã nộp báo cáo",
                 body = "${syncStatus.label()}. Quản lý sẽ duyệt sau khi đồng bộ.",
                 tone = WorkOrderMessageTone.INFO,
             )

@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Videocam
@@ -35,13 +34,13 @@ import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +88,6 @@ fun PoleListRoute(
     onCaptureVideo: (poleId: String, source: PoleVideoCaptureSource) -> Unit,
     onViewAiResult: (serverPhotoId: String) -> Unit,
     onDone: () -> Unit,
-    onStartRoute: (firstPoleId: String) -> Unit = {},
     onOpenSummary: () -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
     viewModel: PoleListViewModel = hiltViewModel(),
@@ -97,6 +95,11 @@ fun PoleListRoute(
     val uiState by viewModel.uiState.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.surveyReopenFailed.collect {
+            snackbarHostState.showSnackbar("Chưa thể mở lại. Kiểm tra kết nối và trạng thái lệnh trên máy chủ.")
+        }
+    }
 
     PoleListScreen(
         snackbarHostState = snackbarHostState,
@@ -108,7 +111,6 @@ fun PoleListRoute(
         // device, 2026-10-29), so tapping the back arrow after capturing just 1 photo would
         // mark the whole survey complete even if the user only meant to leave.
         onBack = onDone,
-        onStartRoute = onStartRoute,
         onOpenSummary = onOpenSummary,
         onSkipPole = viewModel::onSkipPole,
         onReopen = viewModel::onReopenSurvey,
@@ -125,7 +127,6 @@ fun PoleListScreen(
     onCapturePole: (poleId: String, source: PolePhotoCaptureSource) -> Unit,
     onCaptureVideo: (poleId: String, source: PoleVideoCaptureSource) -> Unit = { _, _ -> },
     onBack: () -> Unit,
-    onStartRoute: (firstPoleId: String) -> Unit = {},
     onOpenSummary: () -> Unit = {},
     onSkipPole: (poleId: String, reason: String) -> Unit = { _, _ -> },
     onReopen: () -> Unit = {},
@@ -141,18 +142,23 @@ fun PoleListScreen(
     // afterward that it worked (see CLAUDE.md).
     var reportMethodSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var skipReasonPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
-        topBar = { LuxChildTopBar(title = "Chụp ảnh cột đèn", onBack = onBack, subtitle = workOrderId) },
+        topBar = {
+            LuxChildTopBar(
+                title = "Khảo sát cột đèn",
+                onBack = onBack,
+                subtitle = listOfNotNull(segmentLabel, workOrderId).joinToString(" · "),
+            )
+        },
         bottomBar = {
             if (state is PoleListUiState.Success) {
                 PoleListBottomBar(
-                    total = state.poles.size,
                     remaining = state.remainingCount,
-                    isCompleted = state.isCompleted,
-                    isSubmitFailed = state.isSubmitFailed,
+                    nextRemainingCode = state.nextRemainingCode,
+                    status = state.submissionStatus,
                     onReopen = onReopen,
-                    onStartRoute = { state.firstRemainingPoleId?.let(onStartRoute) },
                     onTapComplete = onOpenSummary,
                 )
             }
@@ -190,16 +196,22 @@ fun PoleListScreen(
                                     )
                                 }
                             }
-                            if (state.isSubmitFailed) {
+                            if (state.submissionStatus.canRequestReopen) {
                                 item {
                                     LuxBanner(
                                         message =
-                                            "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại.",
+                                            if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
+                                                "Khảo sát xung đột với trạng thái trên máy chủ. " +
+                                                    "Bấm Kiểm tra để xem có thể mở lại tuyến không."
+                                            } else {
+                                                "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại."
+                                            },
                                         tone = LuxBannerTone.WARNING,
                                     )
                                 }
                             }
-                            item { LuxSectionHeader(title = "Cột trên tuyến (${state.poles.size})") }
+                            item { PoleListOverview(state) }
+                            item { LuxSectionHeader(title = "Danh sách cột") }
                             item {
                                 LuxCard(contentPadding = PaddingValues(0.dp)) {
                                     Column {
@@ -369,61 +381,55 @@ private fun ReportMethodOption(
 
 @Composable
 private fun PoleListBottomBar(
-    total: Int,
     remaining: Int,
-    isCompleted: Boolean,
-    isSubmitFailed: Boolean,
+    nextRemainingCode: String?,
+    status: SurveySubmissionStatus,
     onReopen: () -> Unit,
-    onStartRoute: () -> Unit,
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            LinearProgressIndicator(
-                progress = { if (total == 0) 0f else (total - remaining).toFloat() / total },
-                drawStopIndicator = {},
-                modifier = Modifier.fillMaxWidth().testTag("route_progress"),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (remaining > 0) "Còn $remaining cột" else "Đã đủ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            when (status) {
+                SurveySubmissionStatus.FAILED, SurveySubmissionStatus.CONFLICT ->
+                    PrimaryButton(
+                        text = if (status == SurveySubmissionStatus.CONFLICT) "Kiểm tra" else "Mở lại",
+                        onClick = onReopen,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth().testTag("reopen_survey"),
                     )
-                    Text(
-                        text = "Xong ${total - remaining}/$total cột",
-                        style = MaterialTheme.typography.titleMedium,
+                SurveySubmissionStatus.PENDING, SurveySubmissionStatus.SYNCED ->
+                    PrimaryButton(
+                        text = if (status == SurveySubmissionStatus.PENDING) "Đang chờ gửi" else "Đã gửi khảo sát",
+                        onClick = {},
+                        enabled = false,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                when {
-                    isSubmitFailed ->
-                        PrimaryButton(
-                            text = "Mở lại",
-                            onClick = onReopen,
-                            branded = true,
-                            modifier = Modifier.testTag("reopen_survey"),
+                SurveySubmissionStatus.EDITING -> {
+                    if (remaining > 0) {
+                        Text(
+                            text =
+                                "Còn $remaining cột chưa khảo sát" +
+                                    (nextRemainingCode?.let { ", tiếp theo: $it" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("remaining_poles_hint"),
                         )
-                    isCompleted -> PrimaryButton(text = "Đã hoàn tất", onClick = {}, enabled = false, branded = true)
-                    remaining > 0 ->
-                        PrimaryButton(
-                            text = if (remaining == total) "Bắt đầu chụp" else "Chụp tiếp",
-                            onClick = onStartRoute,
-                            trailingIcon = Icons.Rounded.PhotoCamera,
-                            branded = true,
-                            modifier = Modifier.testTag("start_route_capture"),
-                        )
-                    else ->
-                        PrimaryButton(
-                            text = "Hoàn tất",
-                            onClick = onTapComplete,
-                            branded = true,
-                            modifier = Modifier.testTag("open_survey_summary"),
-                        )
+                    }
+                    PrimaryButton(
+                        text = "Hoàn tất",
+                        onClick = onTapComplete,
+                        enabled = remaining == 0,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
+                    )
                 }
             }
         }
@@ -457,7 +463,7 @@ private fun PoleRow(
                 .fillMaxWidth()
                 .heightIn(min = Dimens.minTouchTarget)
                 .then(click)
-                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                .padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -469,98 +475,101 @@ private fun PoleRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            pole.identification?.let { item ->
-                PoleIdentificationDetails(
-                    poleId = item.poleId,
-                    displayCode = item.displayCode,
-                    position = item.position,
-                    segmentId = item.segmentId,
-                    segmentLabel = item.segmentLabel,
-                    note = item.note,
-                    fixtureType = item.fixtureType,
-                    lampWatt = item.lampWatt,
-                    lampCount = item.lampCount,
-                    fixtureCount = item.fixtureCount,
-                    nearSensitivePoi = item.nearSensitivePoi,
-                    lat = item.lat,
-                    lng = item.lng,
-                    onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
-                )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                pole.observation?.let { observation ->
-                    val (condition, label, icon) = observation.badge()
-                    StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
-                }
-                if (pole.isMissingLocation && pole.skipReason == null) {
-                    StatusBadge(text = MISSING_LOCATION_REASON, colors = AssetCondition.UNKNOWN.badgeColors())
-                }
-                pole.skipReason?.let { reason ->
-                    StatusBadge(
-                        text = "Bỏ qua: $reason",
-                        colors = AssetCondition.UNKNOWN.badgeColors(),
-                        icon = Icons.Rounded.SkipNext,
-                    )
-                }
-                pole.aiVerdict?.let { verdict ->
-                    val (condition, label, icon) = verdict.badge()
-                    StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
-                }
-                poleProgressBadge(pole)?.let { progress ->
-                    val (colors, label, icon) = progress.badge()
-                    StatusBadge(text = label, colors = colors, icon = icon)
-                }
-                pole.lux?.let { lux ->
-                    val value = "${formatLux(lux.luxValue)} lux"
-                    StatusBadge(
-                        text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
-                        colors = if (lux.isSyncFailed) SyncStatus.FAILED.badgeColors() else LuxTheme.status.kind,
-                        icon = Icons.Rounded.WbSunny,
-                        modifier = Modifier.testTag("pole_lux_${pole.poleId}"),
-                    )
-                }
-            }
+            PoleStatusLine(pole = pole, isNext = isNext)
         }
-        when {
-            action is PoleRowAction.OpenAiResult ->
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
-                )
-            action is PoleRowAction.OpenReportSheet && pole.isMissingLocation ->
-                Icon(
-                    imageVector = Icons.Rounded.SkipNext,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            action is PoleRowAction.OpenReportSheet && pole.syncStatus == null ->
-                Icon(
-                    imageVector = Icons.Rounded.PhotoCamera,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            action is PoleRowAction.OpenReportSheet ->
-                Icon(
-                    imageVector = Icons.Rounded.Replay,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("pole_retake_${pole.poleId}"),
-                )
+        if (action is PoleRowAction.OpenAiResult) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
+            )
+        }
+        pole.identification?.let { item ->
+            PoleIdentificationDetails(
+                poleId = item.poleId,
+                displayCode = item.displayCode,
+                position = item.position,
+                segmentId = item.segmentId,
+                segmentLabel = item.segmentLabel,
+                note = item.note,
+                fixtureType = item.fixtureType,
+                lampWatt = item.lampWatt,
+                lampCount = item.lampCount,
+                fixtureCount = item.fixtureCount,
+                nearSensitivePoi = item.nearSensitivePoi,
+                lat = item.lat,
+                lng = item.lng,
+                onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
+                showSummary = false,
+            )
         }
     }
 }
 
-private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> =
-    when (this) {
-        Observation.ON -> Triple(AssetCondition.NORMAL, "Bạn: Sáng", icon)
-        Observation.OFF -> Triple(AssetCondition.OUT, "Bạn: Tắt", icon)
-        Observation.UNSURE -> Triple(AssetCondition.UNKNOWN, "Bạn: Không rõ", icon)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PoleStatusLine(
+    pole: PoleListRowState,
+    isNext: Boolean,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        val observation = pole.observation
+        val verdict = pole.aiVerdict
+        when {
+            pole.skipReason != null ->
+                StatusBadge(
+                    text = "Bỏ qua: ${pole.skipReason}",
+                    colors = AssetCondition.UNKNOWN.badgeColors(),
+                    icon = Icons.Rounded.SkipNext,
+                )
+            observation != null -> {
+                val (condition, label, icon) = observation.badge()
+                StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
+            }
+            verdict != null -> {
+                val (condition, label, icon) = verdict.badge()
+                StatusBadge(text = label, colors = condition.badgeColors(), icon = icon)
+            }
+            pole.isMissingLocation ->
+                StatusBadge(text = MISSING_LOCATION_REASON, colors = AssetCondition.UNKNOWN.badgeColors())
+            isNext ->
+                StatusBadge(
+                    text = "Tiếp theo",
+                    colors =
+                        BadgeColors(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                    icon = Icons.Rounded.PhotoCamera,
+                )
+            else ->
+                Text(
+                    text = "Chưa chụp",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+        }
+        poleProgressBadge(pole)?.takeIf { it.needsAttention }?.let { progress ->
+            val (colors, label, icon) = progress.badge()
+            StatusBadge(text = label, colors = colors, icon = icon)
+        }
+        pole.lux?.let { lux ->
+            val value = "${formatLux(lux.luxValue)} lux"
+            StatusBadge(
+                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
+                colors = if (lux.isSyncFailed) SyncStatus.FAILED.badgeColors() else LuxTheme.status.kind,
+                icon = Icons.Rounded.WbSunny,
+                modifier = Modifier.testTag("pole_lux_${pole.poleId}"),
+            )
+        }
     }
+}
+
+private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> = Triple(condition, label, icon)
 
 private fun PoleAiVerdict.badge(): Triple<AssetCondition, String, ImageVector> =
     when (this) {

@@ -1,5 +1,6 @@
 package com.luxmap.feature.survey.data.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.Instant
@@ -48,4 +49,8 @@ data class LocalPolePhotoEntity(
     // any AI result exists: "on", "off" or "unsure". Never changed afterwards, so it stays an
     // independent label next to cvState. Null for videos and for photos taken before this field.
     val engineerObservation: String? = null,
+    val fileCapturedAt: Instant? = null,
+    @ColumnInfo(defaultValue = "0") val locationFromDevice: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val observedAfterAi: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val aiComparisonAcknowledged: Boolean = false,
 )

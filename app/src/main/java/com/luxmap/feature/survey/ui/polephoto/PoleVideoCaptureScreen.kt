@@ -41,6 +41,7 @@ import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
+import com.luxmap.feature.profile.ui.luxmeter.hasLuxMeterPermissions
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardViewModel
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxMeasureSection
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +90,6 @@ fun PoleVideoCaptureRoute(
     poleId: String,
     source: PoleVideoCaptureSource = PoleVideoCaptureSource.CAMERA,
     onDone: () -> Unit,
-    onNextPole: (poleId: String, handoff: String) -> Unit = { _, _ -> },
     viewModel: PoleVideoCaptureViewModel = hiltViewModel(),
     luxCardViewModel: LuxCardViewModel = hiltViewModel(),
     luxPairingViewModel: LuxMeterPairingViewModel = hiltViewModel(),
@@ -101,17 +101,11 @@ fun PoleVideoCaptureRoute(
     var isSaving by remember { mutableStateOf(false) }
     var observation by remember { mutableStateOf<Observation?>(null) }
 
-    fun saved(nextPoleId: String?) {
-        if (nextPoleId != null) {
-            onNextPole(nextPoleId, RouteHandoff(poleId, observation?.wireValue.orEmpty()).encode())
-        } else {
-            onDone()
-        }
-    }
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     val locationMissing by viewModel.locationMissing.collectAsState()
     val saveFailed by viewModel.saveFailed.collectAsState()
     val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
+    val galleryTimeNotice by viewModel.galleryTimeNotice.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
 
@@ -120,6 +114,7 @@ fun PoleVideoCaptureRoute(
             val file = pendingFile
             if (success && file != null) {
                 previewFile = file
+                luxCardViewModel.expandIfPaired(hasPermission = context.hasLuxMeterPermissions())
             } else {
                 onDone()
             }
@@ -145,12 +140,14 @@ fun PoleVideoCaptureRoute(
         }
 
     fun closePreview() {
+        luxCardViewModel.collapse()
         previewFile?.delete()
         previewFile = null
         onDone()
     }
 
     fun launchCamera() {
+        luxCardViewModel.collapse()
         val file = viewModel.outputFile(context.filesDir)
         pendingFile = file
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -180,7 +177,7 @@ fun PoleVideoCaptureRoute(
             val file = previewFile
             val picked = observation
             if (file != null && picked != null) {
-                viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, ::saved)
+                viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, onDone)
             }
         }
 
@@ -190,7 +187,7 @@ fun PoleVideoCaptureRoute(
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, ::saved)
+            viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, onDone)
         } else {
             retryLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -233,8 +230,8 @@ fun PoleVideoCaptureRoute(
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
-                    } else if (galleryLocationMissing) {
-                        { GalleryLocationNotice("video") }
+                    } else if (galleryLocationMissing || galleryTimeNotice != null) {
+                        { GalleryOriginNotices("video", galleryLocationMissing, galleryTimeNotice) }
                     } else {
                         null
                     },
@@ -247,7 +244,7 @@ fun PoleVideoCaptureRoute(
                         fileToPreview,
                         picked.wireValue,
                         luxCardViewModel.recordedReading,
-                        ::saved,
+                        onDone,
                     )
                 },
                 onRetake = {
@@ -271,7 +268,7 @@ fun PoleVideoCaptureRoute(
                                 fileToPreview,
                                 picked.wireValue,
                                 luxCardViewModel.recordedReading,
-                                ::saved,
+                                onDone,
                             )
                         }
                     },
@@ -343,6 +340,7 @@ private fun PoleVideoPreview(
         poleId = poleId,
         isSaving = isSaving,
         footer = footer,
+        fillStage = true,
         onClose = onClose,
         actions = {
             ObservationActions(
