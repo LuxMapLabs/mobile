@@ -4,18 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import com.luxmap.core.camera.MediaOrigin
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
-import com.luxmap.feature.survey.data.PoleListItem
-import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.survey.data.PolePhotoRepository
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardUiState
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -23,7 +19,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -294,66 +289,6 @@ class PoleVideoCaptureViewModelTest {
 
             coVerify(exactly = 0) { luxRepository.record(any(), any(), any(), any(), any()) }
             assertFalse(done)
-        }
-
-    @Test
-    fun `in route mode a saved video hands back the next pole still missing`() =
-        runTest {
-            val repository = mockk<PolePhotoRepository>()
-            coEvery {
-                repository.captureVideo(any(), any(), any(), any(), any(), any())
-            } returns savedMedia()
-            val labelled = savedMedia().copy(engineerObservation = "on")
-            every { repository.observePhotos(any()) } returns flowOf(listOf(labelled))
-            every { repository.observeUploadStatuses(any()) } returns flowOf(emptyMap())
-            every { repository.observeSkips(any()) } returns flowOf(emptyList())
-            val poleList = mockk<PoleListRepository>()
-            coEvery { poleList.cachedPoles(any()) } returns
-                listOf(POLE_ID, "POLE-NEXT").mapIndexed { index, id ->
-                    PoleListItem(id, index + 1, 10.0, 106.0, "ok")
-                }
-            val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
-            val handle =
-                SavedStateHandle(
-                    mapOf(
-                        PoleVideoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
-                        PoleVideoCaptureViewModel.POLE_ID_ARG to POLE_ID,
-                        PoleVideoCaptureViewModel.ROUTE_ARG to true,
-                    ),
-                )
-            val vm = PoleVideoCaptureViewModel(handle, repository, locationTracker, mockk(relaxed = true), poleList)
-            var next: String? = null
-
-            vm.onVideoCaptured(File("x.mp4"), "on") { next = it }
-            dispatcher.scheduler.advanceUntilIdle()
-
-            assertEquals("POLE-NEXT", next)
-        }
-
-    @Test
-    fun `outside route mode a saved video hands back no next pole`() =
-        runTest {
-            val repository = mockk<PolePhotoRepository>()
-            coEvery {
-                repository.captureVideo(any(), any(), any(), any(), any(), any())
-            } returns savedMedia()
-            val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
-            val vm =
-                PoleVideoCaptureViewModel(
-                    savedStateHandle(),
-                    repository,
-                    locationTracker,
-                    mockk(relaxed = true),
-                    mockk(relaxed = true),
-                )
-            var next: String? = "unset"
-
-            vm.onVideoCaptured(File("x.mp4"), "on") { next = it }
-            dispatcher.scheduler.advanceUntilIdle()
-
-            assertNull(next)
         }
 
     private fun videoViewModel(

@@ -302,22 +302,12 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             type = NavType.StringType
                             defaultValue = "camera"
                         },
-                        navArgument("route") {
-                            type = NavType.BoolType
-                            defaultValue = false
-                        },
                         navArgument("afterAi") {
                             type = NavType.BoolType
                             defaultValue = false
                         },
-                        navArgument("saved") {
-                            type = NavType.StringType
-                            nullable = true
-                            defaultValue = null
-                        },
                     ),
             ) { backStackEntry ->
-                val captureWorkOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
                 val capturePoleId = backStackEntry.arguments?.getString("poleId") ?: return@composable
                 val captureSource =
                     PolePhotoCaptureSource.entries.firstOrNull {
@@ -327,28 +317,6 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     poleId = capturePoleId,
                     source = captureSource,
                     onDone = { navController.popBackStack() },
-                    onOpenMap = { pole ->
-                        navController.navigate(
-                            Routes.Map.createRoute(focusPoleId = pole.poleId, focusLat = pole.lat, focusLng = pole.lng),
-                        )
-                    },
-                    onNextPole = { nextPoleId, handoff ->
-                        navController.navigate(
-                            Routes.PolePhotoCapture.createRoute(
-                                captureWorkOrderId,
-                                nextPoleId,
-                                route = true,
-                                saved = handoff,
-                            ),
-                        ) {
-                            popUpTo(backStackEntry.destination.id) { inclusive = true }
-                        }
-                    },
-                    onRecordVideo = { videoPoleId ->
-                        navController.navigate(
-                            Routes.PoleVideoCapture.createRoute(captureWorkOrderId, videoPoleId, route = true),
-                        )
-                    },
                 )
             }
             composable(
@@ -361,17 +329,12 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             type = NavType.StringType
                             defaultValue = "camera"
                         },
-                        navArgument("route") {
-                            type = NavType.BoolType
-                            defaultValue = false
-                        },
                         navArgument("afterAi") {
                             type = NavType.BoolType
                             defaultValue = false
                         },
                     ),
             ) { backStackEntry ->
-                val captureVideoWorkOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
                 val captureVideoPoleId = backStackEntry.arguments?.getString("poleId") ?: return@composable
                 val captureVideoSource =
                     PoleVideoCaptureSource.entries.firstOrNull {
@@ -381,18 +344,6 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     poleId = captureVideoPoleId,
                     source = captureVideoSource,
                     onDone = { navController.popBackStack() },
-                    onNextPole = { nextPoleId, handoff ->
-                        navController.navigate(
-                            Routes.PolePhotoCapture.createRoute(
-                                captureVideoWorkOrderId,
-                                nextPoleId,
-                                route = true,
-                                saved = handoff,
-                            ),
-                        ) {
-                            popUpTo(Routes.PolePhotoCapture.route) { inclusive = true }
-                        }
-                    },
                 )
             }
             composable(

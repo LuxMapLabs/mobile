@@ -46,18 +46,15 @@ class PoleVideoCaptureViewModel
         private val _galleryTimeNotice = MutableStateFlow<GalleryTimeNotice?>(null)
         val galleryTimeNotice: StateFlow<GalleryTimeNotice?> = _galleryTimeNotice.asStateFlow()
         private val observedAfterAi: Boolean = savedStateHandle.get<Boolean>(AFTER_AI_ARG) ?: false
-        val isRouteMode: Boolean = savedStateHandle.get<Boolean>(ROUTE_ARG) ?: false
         private val _progress = MutableStateFlow<RouteProgress?>(null)
         val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
         private val _pole = MutableStateFlow<PoleListItem?>(null)
         val pole: StateFlow<PoleListItem?> = _pole.asStateFlow()
-        private var routePoles: List<PoleListItem>? = null
 
         init {
             viewModelScope.launch {
-                val poles = if (isRouteMode) loadRoutePoles() else poleListRepository.cachedPoles(workOrderId)
-                routeProgressOf(poles, poleId)?.let { (position, item) ->
-                    if (isRouteMode) _progress.value = position
+                routeProgressOf(poleListRepository.cachedPoles(workOrderId), poleId)?.let { (position, item) ->
+                    _progress.value = position
                     _pole.value = item
                 }
             }
@@ -80,7 +77,7 @@ class PoleVideoCaptureViewModel
             file: File,
             observation: String,
             lux: LuxCardUiState.Recorded? = null,
-            onDone: (nextPoleId: String?) -> Unit,
+            onDone: () -> Unit,
         ) {
             _locationMissing.value = false
             _saveFailed.value = false
@@ -132,24 +129,13 @@ class PoleVideoCaptureViewModel
                         )
                     }
                 }
-                onDone(nextPoleId())
+                onDone()
             }
-        }
-
-        private suspend fun loadRoutePoles(): List<PoleListItem> {
-            routePoles?.let { return it }
-            return poleListRepository.routePoles(workOrderId).also { routePoles = it }
-        }
-
-        private suspend fun nextPoleId(): String? {
-            if (!isRouteMode) return null
-            return repository.nextPoleToCapture(workOrderId, loadRoutePoles(), poleId)
         }
 
         companion object {
             const val WORK_ORDER_ID_ARG = "workOrderId"
             const val POLE_ID_ARG = "poleId"
-            const val ROUTE_ARG = "route"
             const val AFTER_AI_ARG = "afterAi"
             private const val LOCATION_TIMEOUT_MS = 10_000L
         }
