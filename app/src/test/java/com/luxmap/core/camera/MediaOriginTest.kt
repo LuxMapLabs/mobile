@@ -43,6 +43,12 @@ class MediaOriginTest {
     }
 
     @Test
+    fun `a clip that never recorded its creation date has no date, not 1 January 1904`() {
+        assertNull(parseVideoDate("19040101T000000.000Z"))
+        assertNull(parseVideoDate("19040101T000000Z"))
+    }
+
+    @Test
     fun `an origin has a location only when both parts are present`() {
         assertEquals(true, MediaOrigin(10.0, 106.0, null).hasLocation)
         assertEquals(false, MediaOrigin(10.0, null, null).hasLocation)

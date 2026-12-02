@@ -45,8 +45,12 @@ internal fun parseIso6709(value: String?): Pair<Double, Double>? {
 // "20261201T103000.000Z" as written by the MP4 creation date; always UTC.
 internal fun parseVideoDate(value: String?): Instant? {
     val text = value?.trim()?.removeSuffix("Z")?.takeIf { it.isNotEmpty() } ?: return null
-    return runCatching { LocalDateTime.parse(text, BASIC_ISO_DATE).toInstant(ZoneOffset.UTC) }.getOrNull()
+    return runCatching { LocalDateTime.parse(text, BASIC_ISO_DATE).toInstant(ZoneOffset.UTC) }
+        .getOrNull()
+        ?.takeIf { it.isAfter(MP4_UNSET_DATE) }
 }
+
+private val MP4_UNSET_DATE: Instant = Instant.parse("1904-01-01T00:00:00Z")
 
 fun readPhotoOrigin(file: File): MediaOrigin =
     runCatching { ExifPhotoLocationReader().read(file) }.getOrNull()
