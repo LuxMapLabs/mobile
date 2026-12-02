@@ -166,12 +166,6 @@ private fun ObservationButton(
     }
 }
 
-fun RouteHandoff.message(label: String = poleId): String =
-    when (outcome) {
-        RouteHandoff.SKIPPED -> "Đã bỏ qua $label"
-        else -> "Đã lưu $label: ${Observation.fromWire(outcome)?.label.orEmpty()}"
-    }
-
 @Composable
 fun SkipReasonSheet(
     poleLabel: String,
