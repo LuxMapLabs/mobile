@@ -1,9 +1,14 @@
 package com.luxmap.core.sync
 
+import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
+import androidx.work.WorkRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 class SyncWorkPolicyTest {
     @Test
@@ -22,5 +27,16 @@ class SyncWorkPolicyTest {
     fun `no pass at all or a finished one starts a new pass`() {
         assertEquals(ExistingWorkPolicy.REPLACE, syncWorkPolicy(emptyList()))
         assertEquals(ExistingWorkPolicy.REPLACE, syncWorkPolicy(listOf(WorkInfo.State.SUCCEEDED)))
+    }
+
+    @Test
+    fun `a pass that has to retry waits the shortest backoff WorkManager allows`() {
+        val one = OneTimeWorkRequestBuilder<SyncWorker>().setSyncBackoff().build().workSpec
+        val periodic = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setSyncBackoff().build().workSpec
+
+        for (spec in listOf(one, periodic)) {
+            assertEquals(BackoffPolicy.EXPONENTIAL, spec.backoffPolicy)
+            assertEquals(WorkRequest.MIN_BACKOFF_MILLIS, spec.backoffDelayDuration)
+        }
     }
 }

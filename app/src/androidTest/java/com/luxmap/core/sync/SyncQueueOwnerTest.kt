@@ -113,10 +113,7 @@ class SyncQueueOwnerTest {
                 object : SyncOpHandler {
                     override val opType = "upload_pole_photo"
 
-                    override suspend fun handle(
-                        payloadJson: String,
-                        onProgress: suspend (Long, Long) -> Unit,
-                    ): SyncOpResult {
+                    override suspend fun handle(payloadJson: String): SyncOpResult {
                         user.value = null
                         return SyncOpResult.Done
                     }

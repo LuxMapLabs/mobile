@@ -29,10 +29,7 @@ class UploadPolePhotoSyncHandler
     ) : SyncOpHandler {
         override val opType = "upload_pole_photo"
 
-        override suspend fun handle(
-            payloadJson: String,
-            onProgress: suspend (Long, Long) -> Unit,
-        ): SyncOpResult =
+        override suspend fun handle(payloadJson: String): SyncOpResult =
             withdrawal.mediaMutex.withLock {
                 val payload = Json.decodeFromString<PolePhotoSyncPayload>(payloadJson)
                 val photo = dao.byId(payload.photoId) ?: return@withLock SyncOpResult.Done

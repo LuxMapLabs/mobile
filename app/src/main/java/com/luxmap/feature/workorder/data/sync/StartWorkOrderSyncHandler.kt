@@ -28,10 +28,7 @@ class StartWorkOrderSyncHandler
     ) : SyncOpHandler {
         override val opType = SyncQueueManager.START_WORK_ORDER_OP
 
-        override suspend fun handle(
-            payloadJson: String,
-            onProgress: suspend (Long, Long) -> Unit,
-        ): SyncOpResult {
+        override suspend fun handle(payloadJson: String): SyncOpResult {
             val payload = Json.decodeFromString<StartWorkOrderSyncPayload>(payloadJson)
             return try {
                 api.start(payload.workOrderId)

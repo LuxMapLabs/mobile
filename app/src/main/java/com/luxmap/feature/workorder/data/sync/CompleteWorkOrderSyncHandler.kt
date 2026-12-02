@@ -35,10 +35,7 @@ class CompleteWorkOrderSyncHandler
     ) : SyncOpHandler {
         override val opType = "complete_work_order"
 
-        override suspend fun handle(
-            payloadJson: String,
-            onProgress: suspend (Long, Long) -> Unit,
-        ): SyncOpResult {
+        override suspend fun handle(payloadJson: String): SyncOpResult {
             var payload = Json.decodeFromString<CompletionSyncPayload>(payloadJson)
             val completion =
                 dao.completionByWorkOrderId(payload.workOrderId)

@@ -104,18 +104,6 @@ class SyncQueueDaoTest {
         }
 
     @Test
-    fun observeOpsForSessionOnlyReturnsRowsForThatSession() =
-        runTest {
-            dao.insert(row("SESSION-1:clip:0"))
-            dao.insert(row("SESSION-2:clip:0"))
-
-            val rows = dao.observeOpsForSession("SESSION-1:%").first()
-
-            assertEquals(1, rows.size)
-            assertEquals("SESSION-1:clip:0", rows.first().clientOpId)
-        }
-
-    @Test
     fun observePendingCountCountsOnlyQueuedAndSyncingRows() =
         runTest {
             dao.insert(row("OP-1", status = "queued"))

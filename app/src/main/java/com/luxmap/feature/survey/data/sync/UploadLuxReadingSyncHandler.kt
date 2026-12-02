@@ -33,10 +33,7 @@ class UploadLuxReadingSyncHandler
     ) : SyncOpHandler {
         override val opType = OP_TYPE
 
-        override suspend fun handle(
-            payloadJson: String,
-            onProgress: suspend (Long, Long) -> Unit,
-        ): SyncOpResult {
+        override suspend fun handle(payloadJson: String): SyncOpResult {
             val payload = Json.decodeFromString<LuxReadingSyncPayload>(payloadJson)
             val reading = dao.byId(payload.clientOpId) ?: return SyncOpResult.Done
             if (reading.serverLuxId != null) return SyncOpResult.Done
