@@ -57,6 +57,7 @@ internal class DetailViewModelFixture {
         every { gps.observeAttachments("W") } returns flowOf(emptyList())
         every { connectivity.isOnline } returns flowOf(false)
         coEvery { poles.poles("W") } returns Result.success(PoleListResult(emptyList(), false))
+        coEvery { poles.cachedPoles("W") } returns emptyList()
         coEvery { drafts.ownerUserId() } returns "U"
         coEvery { drafts.load("U", "W") } returns null
     }

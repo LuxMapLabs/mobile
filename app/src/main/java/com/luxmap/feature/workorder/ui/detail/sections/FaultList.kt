@@ -49,6 +49,7 @@ internal fun FaultListCard(
     modifier: Modifier = Modifier,
     onOpenPoleOnMap: ((poleId: String, lat: Double, lng: Double) -> Unit)? = null,
     showLocation: Boolean = true,
+    poleCodes: Map<String, String> = emptyMap(),
     footer: @Composable (WorkOrderFaultDetail) -> Unit = {},
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -72,6 +73,7 @@ internal fun FaultListCard(
                         onNavigate = { onNavigateFault(fault.lat, fault.lng) },
                         onOpenPoleOnMap = onOpenPoleOnMap,
                         showLocation = showLocation,
+                        poleCode = fault.poleId?.let { poleCodes[it] },
                     )
                     footer(fault)
                 }
@@ -93,11 +95,12 @@ private fun FaultItem(
     onNavigate: () -> Unit,
     onOpenPoleOnMap: ((poleId: String, lat: Double, lng: Double) -> Unit)? = null,
     showLocation: Boolean = true,
+    poleCode: String? = null,
 ) {
     val canOpenMap = showLocation && (!fault.poleId.isNullOrBlank() || fault.hasLocation())
     LuxListItem(
         headline = faultTypeLabel(fault.faultType),
-        supporting = faultSupportingText(fault),
+        supporting = faultSupportingText(fault, poleCode),
         supportingMaxLines = Int.MAX_VALUE,
         leadingIcon = faultTypeIcon(fault.faultType),
         onClick =

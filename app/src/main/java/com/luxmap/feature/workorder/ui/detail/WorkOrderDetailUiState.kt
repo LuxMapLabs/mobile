@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.core.theme.SyncStatus
+import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
@@ -32,6 +33,7 @@ sealed interface WorkOrderDetailUiState {
         val poleReferences: List<PoleReference> = emptyList(),
         val poleMeasurements: List<PoleMeasurement> = emptyList(),
         val poleAttachments: List<PoleGpsAttachment> = emptyList(),
+        val poleLabels: OrderPoleLabels = OrderPoleLabels(),
     ) : WorkOrderDetailUiState
 
     data object Empty : WorkOrderDetailUiState
@@ -89,3 +91,26 @@ fun WorkOrderDetailUiState.Success.syncStatus(): SyncStatus? =
         "conflict" -> SyncStatus.CONFLICT
         else -> null
     }
+
+data class OrderPoleLabels(
+    val poleCodes: Map<String, String> = emptyMap(),
+    val segmentLabels: List<String> = emptyList(),
+)
+
+internal fun orderPoleLabels(
+    detail: WorkOrderDetail,
+    poles: List<PoleListItem>,
+): OrderPoleLabels {
+    val wholeList = detail.taskKind == "survey" || detail.taskKind == "pole_gps_update"
+    val faultPoleIds = detail.faults.mapNotNull { it.poleId }.toSet()
+    val relevant =
+        if (wholeList) {
+            poles
+        } else {
+            poles.filter { it.poleId in faultPoleIds || (detail.segmentId != null && it.segmentId == detail.segmentId) }
+        }
+    return OrderPoleLabels(
+        poleCodes = poles.associate { it.poleId to it.displayCode },
+        segmentLabels = relevant.mapNotNull { it.segmentLabel }.distinct(),
+    )
+}

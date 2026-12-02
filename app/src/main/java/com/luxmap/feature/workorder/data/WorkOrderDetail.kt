@@ -22,6 +22,7 @@ data class WorkOrderDetail(
     val cancellationRejectNote: String? = null,
     val faults: List<WorkOrderFaultDetail>,
     val poleIds: List<String> = emptyList(),
+    val segmentId: String? = null,
     val attachments: List<WorkOrderAttachment> = emptyList(),
     val poleLocations: List<WorkOrderPoleLocation> = emptyList(),
     // Started on this device without signal: the start is queued and sent when the network
@@ -81,6 +82,7 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
         cancellationRejectNote = cancellationRejectNote,
         faults = faults.map { it.toWorkOrderFaultDetail() },
         poleIds = poleIds,
+        segmentId = segmentId,
         attachments =
             attachments.map {
                 WorkOrderAttachment(

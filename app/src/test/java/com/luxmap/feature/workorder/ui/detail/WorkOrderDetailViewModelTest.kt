@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.core.theme.SyncStatus
+import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.survey.data.PoleListResult
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
@@ -136,6 +137,7 @@ class WorkOrderDetailViewModelTest {
         val resolvedPoleListRepository =
             poleListRepository ?: mockk<PoleListRepository>().also {
                 coEvery { it.poles(WORK_ORDER_ID) } returns Result.success(PoleListResult(emptyList(), isStale = false))
+                coEvery { it.cachedPoles(WORK_ORDER_ID) } returns emptyList()
             }
         val connectivityObserver = mockk<ConnectivityObserver>()
         every { connectivityObserver.isOnline } returns flowOf(isOnline)
@@ -646,6 +648,7 @@ class WorkOrderDetailViewModelTest {
             coEvery { poleGpsRepository.refreshRoute(WORK_ORDER_ID) } returns Unit
             coEvery { poleListRepository.poles(WORK_ORDER_ID) } returns
                 Result.success(PoleListResult(emptyList(), isStale = false))
+            coEvery { poleListRepository.cachedPoles(WORK_ORDER_ID) } returns emptyList()
             val vm =
                 viewModel(
                     detail = poleGpsDetail(),
@@ -962,5 +965,47 @@ class WorkOrderDetailViewModelTest {
             val success = vm.uiState.value as WorkOrderDetailUiState.Success
             assertEquals(WORK_ORDER_ID, success.detail.workOrderId)
             assertFalse(vm.isRefreshing.value)
+        }
+
+    @Test
+    fun `a repair order shows the pole code and road name of its faults`() =
+        runTest {
+            val poleListRepository = mockk<PoleListRepository>()
+            coEvery { poleListRepository.cachedPoles(WORK_ORDER_ID) } returns emptyList()
+            coEvery { poleListRepository.poles(WORK_ORDER_ID) } returns
+                Result.success(
+                    PoleListResult(
+                        listOf(
+                            PoleListItem(
+                                "POLE-1", 1, 10.0, 106.0, "on", segmentId = "SEG-1",
+                                externalRef = "TB-047", segmentExternalRef = "DX-12", segmentName = "Đường xóm 12",
+                            ),
+                            PoleListItem(
+                                "POLE-9", 2, 10.0, 106.0, "on", segmentId = "SEG-2", segmentName = "Tuyến khác",
+                            ),
+                        ),
+                        isStale = false,
+                    ),
+                )
+            val detail = repairDetail(faults = listOf(fault("F-1").copy(poleId = "POLE-1")))
+            val vm = viewModel(detail = detail, poleListRepository = poleListRepository)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            val labels = (vm.uiState.value as WorkOrderDetailUiState.Success).poleLabels
+
+            assertEquals("TB-047", labels.poleCodes["POLE-1"])
+            assertEquals(listOf("DX-12"), labels.segmentLabels)
+        }
+
+    @Test
+    fun `an order whose faults have no pole does not fetch the pole list`() =
+        runTest {
+            val poleListRepository = mockk<PoleListRepository>(relaxed = true)
+            val vm =
+                viewModel(detail = repairDetail(faults = listOf(fault("F-1"))), poleListRepository = poleListRepository)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(OrderPoleLabels(), (vm.uiState.value as WorkOrderDetailUiState.Success).poleLabels)
+            coVerify(exactly = 0) { poleListRepository.poles(any()) }
         }
 }

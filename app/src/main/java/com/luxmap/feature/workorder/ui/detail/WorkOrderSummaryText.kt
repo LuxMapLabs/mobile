@@ -61,3 +61,12 @@ fun dueTone(
         due.isToday -> DueTone.WARNING
         else -> DueTone.NEUTRAL
     }
+
+internal fun segmentLabelsText(labels: List<String>): String =
+    if (labels.size <= MAX_SEGMENT_LABELS) {
+        labels.joinToString(", ")
+    } else {
+        labels.take(MAX_SEGMENT_LABELS).joinToString(", ") + " và ${labels.size - MAX_SEGMENT_LABELS} tuyến khác"
+    }
+
+private const val MAX_SEGMENT_LABELS = 3

@@ -606,6 +606,7 @@ private fun WorkOrderDetailContent(
                 )
             WorkOrderSummaryCard(
                 detail = detail,
+                segmentLabels = state.poleLabels.segmentLabels,
                 showSubmittedBadge = hasActiveLocalCompletion,
                 syncStatus = state.syncStatus(),
             )
@@ -677,6 +678,7 @@ private fun WorkOrderDetailContent(
                     onOpenPoleOnMap = { poleId, lat, lng ->
                         onOpenMap(poleId, lat.takeIf { it != 0.0 }, lng.takeIf { it != 0.0 }, false)
                     },
+                    poleCodes = state.poleLabels.poleCodes,
                 )
                 val photos = state.localEvidence.filter { it.kind == "observation" }
                 if (canComplete || photos.isNotEmpty()) {
@@ -703,6 +705,7 @@ private fun WorkOrderDetailContent(
                         onOpenMap(poleId, lat.takeIf { it != 0.0 }, lng.takeIf { it != 0.0 }, false)
                     },
                     showLocation = false,
+                    poleCodes = state.poleLabels.poleCodes,
                     footer = { fault ->
                         fault.inspectionOutcome?.let { outcome ->
                             FaultFooter { InspectionOutcomeBadge(outcome) }
@@ -806,6 +809,7 @@ private fun Modifier.lumenAccentStart(): Modifier {
 @Composable
 private fun WorkOrderSummaryCard(
     detail: WorkOrderDetail,
+    segmentLabels: List<String>,
     showSubmittedBadge: Boolean,
     syncStatus: SyncStatus?,
 ) {
@@ -849,6 +853,9 @@ private fun WorkOrderSummaryCard(
         }
         Spacer(Modifier.height(Spacing.md))
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (segmentLabels.isNotEmpty()) {
+                SummaryRow(label = "Tuyến") { SummaryValue(text = segmentLabelsText(segmentLabels)) }
+            }
             SummaryRow(label = "Hạn xử lý") {
                 SummaryValue(text = due.dateText)
                 due.statusText?.let { SummaryAlertLine(text = it, color = dueColor) }
