@@ -3,6 +3,7 @@ package com.luxmap.feature.survey.ui.polephoto
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -41,7 +42,9 @@ class VideoFrameThumbnailTest {
             }
         }
 
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("video_frame_fallback").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("video_frame_fallback").assertExists()
         composeRule.onNodeWithTag("video_frame").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Video cột TB-047").assertExists()

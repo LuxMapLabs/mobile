@@ -777,7 +777,7 @@ private fun VideoPreviewPlaceholder() {
     }
 }
 
-private fun String.toAbsoluteVideoUrl(): String {
+internal fun String.toAbsoluteMediaUrl(): String {
     if (startsWith("http://") || startsWith("https://")) return this
     val base = BuildConfig.API_BASE_URL.trimEnd('/')
     val path = if (startsWith("/")) this else "/$this"
@@ -812,7 +812,7 @@ private fun VideoPlayer(
             if (localFile.exists()) {
                 MediaItem.fromUri(Uri.fromFile(localFile))
             } else if (videoUrl != null) {
-                MediaItem.fromUri(Uri.parse(videoUrl.toAbsoluteVideoUrl()))
+                MediaItem.fromUri(Uri.parse(videoUrl.toAbsoluteMediaUrl()))
             } else {
                 null
             }

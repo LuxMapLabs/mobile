@@ -174,6 +174,7 @@ private fun MediaThumbnail(row: PoleListRowState) {
             path = row.filePath,
             contentDescription = "Video cột ${row.displayCode}",
             modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
+            remoteFrameUrl = row.remoteFrameUrl,
             onClick = row.filePath?.let { { playing = true } },
         )
         val path = row.filePath

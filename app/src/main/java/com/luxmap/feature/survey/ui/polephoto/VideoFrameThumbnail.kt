@@ -16,7 +16,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.luxmap.core.theme.LuxTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,16 +65,55 @@ private fun shrink(frame: Bitmap): Bitmap {
     return shrunk
 }
 
+internal enum class VideoFrameSource { LOADING, LOCAL, REMOTE, NONE }
+
+internal fun videoFrameSource(
+    localFrameFound: Boolean?,
+    remoteFrameUrl: String?,
+    remoteFrameFailed: Boolean,
+): VideoFrameSource =
+    when {
+        localFrameFound == null -> VideoFrameSource.LOADING
+        localFrameFound -> VideoFrameSource.LOCAL
+        remoteFrameUrl != null && !remoteFrameFailed -> VideoFrameSource.REMOTE
+        else -> VideoFrameSource.NONE
+    }
+
+private sealed interface LocalFrame {
+    data object Reading : LocalFrame
+
+    data class Found(val bitmap: ImageBitmap) : LocalFrame
+
+    data object Missing : LocalFrame
+}
+
 @Composable
 internal fun VideoFrameThumbnail(
     path: String?,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    remoteFrameUrl: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val frame by produceState<ImageBitmap?>(initialValue = null, path) {
-        value = path?.let { withContext(Dispatchers.IO) { readVideoFrame(it)?.asImageBitmap() } }
+    val localFrame by produceState<LocalFrame>(initialValue = LocalFrame.Reading, path) {
+        value =
+            path
+                ?.let { withContext(Dispatchers.IO) { readVideoFrame(it)?.asImageBitmap() } }
+                ?.let { LocalFrame.Found(it) }
+                ?: LocalFrame.Missing
     }
+    var remoteFrameFailed by remember(remoteFrameUrl) { mutableStateOf(false) }
+    val source =
+        videoFrameSource(
+            localFrameFound =
+                when (localFrame) {
+                    LocalFrame.Reading -> null
+                    is LocalFrame.Found -> true
+                    LocalFrame.Missing -> false
+                },
+            remoteFrameUrl = remoteFrameUrl,
+            remoteFrameFailed = remoteFrameFailed,
+        )
     Box(
         modifier =
             modifier
@@ -83,21 +126,34 @@ internal fun VideoFrameThumbnail(
                 ).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
-        val loaded = frame
-        if (loaded == null) {
-            Icon(
-                imageVector = Icons.Rounded.Videocam,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("video_frame_fallback"),
-            )
-        } else {
-            Image(
-                bitmap = loaded,
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize().testTag("video_frame"),
-            )
+        when (source) {
+            VideoFrameSource.LOADING -> Unit
+            VideoFrameSource.NONE ->
+                Icon(
+                    imageVector = Icons.Rounded.Videocam,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("video_frame_fallback"),
+                )
+            VideoFrameSource.LOCAL ->
+                (localFrame as? LocalFrame.Found)?.let {
+                    Image(
+                        bitmap = it.bitmap,
+                        contentDescription = contentDescription,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize().testTag("video_frame"),
+                    )
+                }
+            VideoFrameSource.REMOTE ->
+                AsyncImage(
+                    model = remoteFrameUrl,
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    onError = { remoteFrameFailed = true },
+                    modifier = Modifier.matchParentSize().testTag("video_frame_remote"),
+                )
+        }
+        if (source == VideoFrameSource.LOCAL || source == VideoFrameSource.REMOTE) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,

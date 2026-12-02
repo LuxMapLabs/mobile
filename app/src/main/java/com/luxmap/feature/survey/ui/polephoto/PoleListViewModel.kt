@@ -355,6 +355,11 @@ class PoleListViewModel
                                             localMediaId = info?.photoId,
                                             isAiComparisonAcknowledged = info?.aiComparisonAcknowledged == true,
                                             chosenStatus = info?.chosenStatus,
+                                            remoteFrameUrl =
+                                                info?.serverPhotoId?.let {
+                                                    "/api/v1/work-orders/$workOrderId/pole-photos/$it/thumbnail"
+                                                        .toAbsoluteMediaUrl()
+                                                },
                                         )
                                     },
                                 isStale = result.isStale,

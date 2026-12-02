@@ -161,6 +161,9 @@ class PoleListViewModelTest {
                             identification = pole1,
                             filePath = "/data/POLE-1.jpg",
                             localMediaId = "PH-POLE-1",
+                            remoteFrameUrl =
+                                "/api/v1/work-orders/$WORK_ORDER_ID/pole-photos/SERVER-PH-POLE-1/thumbnail"
+                                    .toAbsoluteMediaUrl(),
                         ),
                         PoleListRowState(
                             "POLE-2",
@@ -1173,6 +1176,10 @@ class PoleListViewModelTest {
                 awaitItem()
                 val state = awaitItem() as PoleListUiState.Success
                 assertEquals(SurveyReviewGroup.MATCHES_AI, state.poles.single().reviewGroup())
+                assertEquals(
+                    "/api/v1/work-orders/$WORK_ORDER_ID/pole-photos/S-1/thumbnail",
+                    state.poles.single().remoteFrameUrl?.substringAfter("5141"),
+                )
                 assertEquals(true, state.canComplete)
 
                 vm.onConfirmStatus(original.photoId, Observation.OFF)
