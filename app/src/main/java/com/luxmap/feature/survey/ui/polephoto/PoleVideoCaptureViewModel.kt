@@ -43,6 +43,9 @@ class PoleVideoCaptureViewModel
         private var galleryOrigin: MediaOrigin? = null
         private val _galleryLocationMissing = MutableStateFlow(false)
         val galleryLocationMissing: StateFlow<Boolean> = _galleryLocationMissing.asStateFlow()
+        private val _galleryTimeNotice = MutableStateFlow<GalleryTimeNotice?>(null)
+        val galleryTimeNotice: StateFlow<GalleryTimeNotice?> = _galleryTimeNotice.asStateFlow()
+        private val observedAfterAi: Boolean = savedStateHandle.get<Boolean>(AFTER_AI_ARG) ?: false
         val isRouteMode: Boolean = savedStateHandle.get<Boolean>(ROUTE_ARG) ?: false
         private val _progress = MutableStateFlow<RouteProgress?>(null)
         val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
@@ -63,6 +66,7 @@ class PoleVideoCaptureViewModel
         fun onGalleryOrigin(origin: MediaOrigin) {
             galleryOrigin = origin
             _galleryLocationMissing.value = !origin.hasLocation
+            _galleryTimeNotice.value = galleryTimeNotice(origin, Instant.now())
         }
 
         fun outputFile(filesDir: File): File {
@@ -108,6 +112,7 @@ class PoleVideoCaptureViewModel
                             capturedAt = origin?.capturedAt?.takeIf { it.isUsableVideoCaptureTime(Instant.now()) },
                             fileCapturedAt = origin?.capturedAt,
                             locationFromDevice = origin != null && !origin.hasLocation,
+                            observedAfterAi = observedAfterAi,
                         )
                     }.getOrNull()
                 if (saved == null) {
@@ -145,6 +150,7 @@ class PoleVideoCaptureViewModel
             const val WORK_ORDER_ID_ARG = "workOrderId"
             const val POLE_ID_ARG = "poleId"
             const val ROUTE_ARG = "route"
+            const val AFTER_AI_ARG = "afterAi"
             private const val LOCATION_TIMEOUT_MS = 10_000L
         }
     }

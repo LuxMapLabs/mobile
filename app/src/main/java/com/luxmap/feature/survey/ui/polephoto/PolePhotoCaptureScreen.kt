@@ -63,6 +63,7 @@ fun PolePhotoCaptureRoute(
     val poleLabel = pole?.displayCode ?: poleId
     val saveFailed by viewModel.saveFailed.collectAsState()
     val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
+    val galleryTimeNotice by viewModel.galleryTimeNotice.collectAsState()
     var observation by remember { mutableStateOf<Observation?>(null) }
 
     // Route mode starts on the pole card rather than straight in the camera.
@@ -252,8 +253,8 @@ fun PolePhotoCaptureRoute(
                 footer =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
-                    } else if (galleryLocationMissing) {
-                        { GalleryLocationNotice("ảnh") }
+                    } else if (galleryLocationMissing || galleryTimeNotice != null) {
+                        { GalleryOriginNotices("ảnh", galleryLocationMissing, galleryTimeNotice) }
                     } else {
                         null
                     },

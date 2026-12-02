@@ -250,9 +250,9 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     onRetake = { poleId, mediaType ->
                         navController.navigate(
                             if (mediaType == "video") {
-                                Routes.PoleVideoCapture.createRoute(summaryWorkOrderId, poleId)
+                                Routes.PoleVideoCapture.createRoute(summaryWorkOrderId, poleId, afterAi = true)
                             } else {
-                                Routes.PolePhotoCapture.createRoute(summaryWorkOrderId, poleId)
+                                Routes.PolePhotoCapture.createRoute(summaryWorkOrderId, poleId, afterAi = true)
                             },
                         )
                     },
@@ -288,9 +288,9 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                         navController.popBackStack()
                         val route =
                             if (mediaType == "video") {
-                                Routes.PoleVideoCapture.createRoute(resultWorkOrderId, poleId, source)
+                                Routes.PoleVideoCapture.createRoute(resultWorkOrderId, poleId, source, afterAi = true)
                             } else {
-                                Routes.PolePhotoCapture.createRoute(resultWorkOrderId, poleId, source)
+                                Routes.PolePhotoCapture.createRoute(resultWorkOrderId, poleId, source, afterAi = true)
                             }
                         navController.navigate(route)
                     },
@@ -308,6 +308,10 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             defaultValue = "camera"
                         },
                         navArgument("route") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                        navArgument("afterAi") {
                             type = NavType.BoolType
                             defaultValue = false
                         },
@@ -363,6 +367,10 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             defaultValue = "camera"
                         },
                         navArgument("route") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                        navArgument("afterAi") {
                             type = NavType.BoolType
                             defaultValue = false
                         },

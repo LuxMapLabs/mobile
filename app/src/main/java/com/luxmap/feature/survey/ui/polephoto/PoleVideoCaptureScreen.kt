@@ -112,6 +112,7 @@ fun PoleVideoCaptureRoute(
     val locationMissing by viewModel.locationMissing.collectAsState()
     val saveFailed by viewModel.saveFailed.collectAsState()
     val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
+    val galleryTimeNotice by viewModel.galleryTimeNotice.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
 
@@ -233,8 +234,8 @@ fun PoleVideoCaptureRoute(
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
-                    } else if (galleryLocationMissing) {
-                        { GalleryLocationNotice("video") }
+                    } else if (galleryLocationMissing || galleryTimeNotice != null) {
+                        { GalleryOriginNotices("video", galleryLocationMissing, galleryTimeNotice) }
                     } else {
                         null
                     },

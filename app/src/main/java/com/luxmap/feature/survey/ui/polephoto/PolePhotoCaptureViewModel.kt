@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
@@ -80,6 +81,9 @@ class PolePhotoCaptureViewModel
         private var galleryOrigin: MediaOrigin? = null
         private val _galleryLocationMissing = MutableStateFlow(false)
         val galleryLocationMissing: StateFlow<Boolean> = _galleryLocationMissing.asStateFlow()
+        private val _galleryTimeNotice = MutableStateFlow<GalleryTimeNotice?>(null)
+        val galleryTimeNotice: StateFlow<GalleryTimeNotice?> = _galleryTimeNotice.asStateFlow()
+        private val observedAfterAi: Boolean = savedStateHandle.get<Boolean>(AFTER_AI_ARG) ?: false
         private var routePoles: List<PoleListItem>? = null
 
         init {
@@ -98,6 +102,7 @@ class PolePhotoCaptureViewModel
         fun onGalleryOrigin(origin: MediaOrigin) {
             galleryOrigin = origin
             _galleryLocationMissing.value = !origin.hasLocation
+            _galleryTimeNotice.value = galleryTimeNotice(origin, Instant.now())
         }
 
         fun outputFile(filesDir: File): File {
@@ -144,6 +149,7 @@ class PolePhotoCaptureViewModel
                             capturedAt = origin?.capturedAt,
                             fileCapturedAt = origin?.capturedAt,
                             locationFromDevice = origin != null && !origin.hasLocation,
+                            observedAfterAi = observedAfterAi,
                         )
                     }.getOrNull()
                 if (saved == null) {
@@ -196,6 +202,7 @@ class PolePhotoCaptureViewModel
             const val WORK_ORDER_ID_ARG = "workOrderId"
             const val POLE_ID_ARG = "poleId"
             const val ROUTE_ARG = "route"
+            const val AFTER_AI_ARG = "afterAi"
             const val HANDOFF_ARG = "saved"
             private const val LOCATION_TIMEOUT_MS = 10_000L
         }

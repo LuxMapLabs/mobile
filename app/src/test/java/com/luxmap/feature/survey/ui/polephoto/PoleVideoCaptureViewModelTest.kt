@@ -34,11 +34,12 @@ import java.time.Instant
 private const val WORK_ORDER_ID = "WO-1"
 private const val POLE_ID = "POLE-1"
 
-private fun savedStateHandle() =
+private fun savedStateHandle(afterAi: Boolean = false) =
     SavedStateHandle(
         mapOf(
             PoleVideoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
             PoleVideoCaptureViewModel.POLE_ID_ARG to POLE_ID,
+            PoleVideoCaptureViewModel.AFTER_AI_ARG to afterAi,
         ),
     )
 
@@ -466,6 +467,49 @@ class PoleVideoCaptureViewModelTest {
                     lng = 106.0,
                     observation = "off",
                     locationFromDevice = true,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery clip older than a day raises the time notice`() =
+        runTest {
+            val vm = videoViewModel(mockk(relaxed = true), mockk())
+            val takenAt = Instant.now().minusSeconds(3 * 24 * 3600)
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
+
+            assertEquals(GalleryTimeNotice.Old(takenAt), vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a clip recorded after seeing the AI is saved flagged as such`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val locationTracker = mockk<LocationTracker>()
+            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            val vm =
+                PoleVideoCaptureViewModel(
+                    savedStateHandle(afterAi = true),
+                    repository,
+                    locationTracker,
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.0,
+                    lng = 106.0,
+                    observation = "on",
+                    observedAfterAi = true,
                 )
             }
         }

@@ -55,14 +55,17 @@ private fun poleListRepository(
             Result.success(PoleListResult(poleIds.map(::pole), isStale = false))
     }
 
-private fun savedStateHandle(routeMode: Boolean = false) =
-    SavedStateHandle(
-        mapOf(
-            PolePhotoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
-            PolePhotoCaptureViewModel.POLE_ID_ARG to POLE_ID,
-            PolePhotoCaptureViewModel.ROUTE_ARG to routeMode,
-        ),
-    )
+private fun savedStateHandle(
+    routeMode: Boolean = false,
+    afterAi: Boolean = false,
+) = SavedStateHandle(
+    mapOf(
+        PolePhotoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
+        PolePhotoCaptureViewModel.POLE_ID_ARG to POLE_ID,
+        PolePhotoCaptureViewModel.ROUTE_ARG to routeMode,
+        PolePhotoCaptureViewModel.AFTER_AI_ARG to afterAi,
+    ),
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PolePhotoCaptureViewModelTest {
@@ -466,6 +469,90 @@ class PolePhotoCaptureViewModelTest {
                     lng = 106.0,
                     observation = "off",
                     locationFromDevice = true,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery photo older than a day raises the time notice`() =
+        runTest {
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            val takenAt = Instant.now().minusSeconds(3 * 24 * 3600)
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
+
+            assertEquals(GalleryTimeNotice.Old(takenAt), vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a gallery photo without a time raises the missing time notice`() =
+        runTest {
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, null))
+
+            assertEquals(GalleryTimeNotice.Missing, vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a recent gallery photo raises no time notice`() =
+        runTest {
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, Instant.now().minusSeconds(3600)))
+
+            assertNull(vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a photo retaken after seeing the AI is saved flagged as such`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val locationTracker = mockk<LocationTracker>()
+            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(afterAi = true),
+                    repository,
+                    locationTracker,
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            val file = File("x.jpg")
+
+            vm.onPhotoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.capture(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.0,
+                    lng = 106.0,
+                    observation = "on",
+                    observedAfterAi = true,
                 )
             }
         }
