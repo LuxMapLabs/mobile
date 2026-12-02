@@ -14,6 +14,9 @@ class SurveyReportNoteTest {
         fileCapturedAt: Instant? = null,
         locationFromDevice: Boolean = false,
         observedAfterAi: Boolean = false,
+        aiStatus: String? = "available",
+        cvState: String? = null,
+        confirmed: Observation? = null,
     ) = PoleListRowState(
         poleId = poleId,
         position = null,
@@ -26,6 +29,10 @@ class SurveyReportNoteTest {
         fileCapturedAt = fileCapturedAt,
         locationFromDevice = locationFromDevice,
         observedAfterAi = observedAfterAi,
+        aiStatus = aiStatus,
+        cvState = cvState,
+        isAiComparisonAcknowledged = confirmed != null,
+        chosenStatus = confirmed,
     )
 
     @Test
@@ -53,12 +60,39 @@ class SurveyReportNoteTest {
     }
 
     @Test
-    fun `unsure poles are named`() {
+    fun `poles settled differently on the check screen show both labels`() {
         val note =
-            surveyReportNote(listOf(row("P1", Observation.UNSURE), row("P2", Observation.UNSURE)), ZoneOffset.UTC)
+            surveyReportNote(
+                listOf(
+                    row("P1", Observation.OFF, filePath = "/a/1.jpg", cvState = "on", confirmed = Observation.ON),
+                    row("P2", Observation.UNSURE, filePath = "/a/2.jpg", confirmed = Observation.OFF),
+                    row("P3", Observation.ON, filePath = "/a/3.jpg", cvState = "off", confirmed = Observation.ON),
+                ),
+                ZoneOffset.UTC,
+            )
 
         assertEquals(
-            "Đã khảo sát 2/2 cột: sáng 0, tắt 0, không rõ 2. Không rõ 2 cột: P1, P2.",
+            "Đã khảo sát 3/3 cột: sáng 1, tắt 1, không rõ 1. " +
+                "Chốt lại ở bước kiểm tra 2 cột: P1 (Tắt → Sáng), P2 (Không rõ → Tắt).",
+            note,
+        )
+    }
+
+    @Test
+    fun `poles the AI had not read when sending are named`() {
+        val note =
+            surveyReportNote(
+                listOf(
+                    row("P1", Observation.ON, filePath = "/a/1.jpg", aiStatus = null),
+                    row("P2", Observation.OFF, filePath = "/a/2.jpg", cvState = "off"),
+                    row("P3", Observation.UNSURE, filePath = "/a/3.jpg", aiStatus = null, confirmed = Observation.ON),
+                ),
+                ZoneOffset.UTC,
+            )
+
+        assertEquals(
+            "Đã khảo sát 3/3 cột: sáng 1, tắt 1, không rõ 1. " +
+                "Chốt lại ở bước kiểm tra 1 cột: P3 (Không rõ → Sáng). Chưa đối chiếu AI 1 cột: P1.",
             note,
         )
     }
