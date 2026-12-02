@@ -52,4 +52,5 @@ data class LocalPolePhotoEntity(
     val fileCapturedAt: Instant? = null,
     @ColumnInfo(defaultValue = "0") val locationFromDevice: Boolean = false,
     @ColumnInfo(defaultValue = "0") val observedAfterAi: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val aiComparisonAcknowledged: Boolean = false,
 )

@@ -37,7 +37,7 @@ class PolePhotoSourceMigrationTest {
 
             val db =
                 Room.databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(*chainToLatest(MIGRATION_38_39))
+                    .addMigrations(*chainToLatest(MIGRATION_38_39, MIGRATION_39_40))
                     .build()
             val photo = db.polePhotoDao().byId("PHOTO-1")
             db.close()
@@ -47,6 +47,7 @@ class PolePhotoSourceMigrationTest {
             assertNull(photo?.fileCapturedAt)
             assertFalse(photo?.locationFromDevice ?: true)
             assertFalse(photo?.observedAfterAi ?: true)
+            assertFalse(photo?.aiComparisonAcknowledged ?: true)
         }
 
     private fun downgradeTo38() {

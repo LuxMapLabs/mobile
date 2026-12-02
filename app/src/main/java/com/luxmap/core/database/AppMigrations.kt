@@ -242,3 +242,10 @@ val MIGRATION_38_39: Migration =
             db.execSQL("ALTER TABLE local_pole_photo ADD COLUMN observedAfterAi INTEGER NOT NULL DEFAULT 0")
         }
     }
+
+val MIGRATION_39_40: Migration =
+    object : Migration(39, 40) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_pole_photo ADD COLUMN aiComparisonAcknowledged INTEGER NOT NULL DEFAULT 0")
+        }
+    }

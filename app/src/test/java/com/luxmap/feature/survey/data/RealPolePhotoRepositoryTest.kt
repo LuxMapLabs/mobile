@@ -78,36 +78,33 @@ class RealPolePhotoRepositoryTest {
     @Test
     fun `a photo taken after an offline start waits for that start before uploading`() =
         runTest {
-            val syncQueueManager =
-                mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf("WO-1") } returns "start:WO-1" }
+            val dao = mockk<PolePhotoDao>(relaxed = true)
+            val syncQueueDao =
+                mockk<SyncQueueDao>(relaxed = true) {
+                    coEvery { statusOf("start:WO-1", null) } returns "queued"
+                }
             val repository =
                 RealPolePhotoRepository(
                     mockk(relaxed = true),
-                    mockk(relaxed = true),
-                    syncQueueManager,
-                    mockk(relaxed = true),
+                    dao,
+                    SyncQueueManager(syncQueueDao, mockk(relaxed = true)),
+                    syncQueueDao,
                 )
 
             val result = repository.capture("WO-1", "POLE-1", "/data/photo.jpg", 10.97, 106.49, observation = "on")
 
             coVerify {
-                syncQueueManager.enqueue(
-                    opType = "upload_pole_photo",
-                    payloadJson = any(),
-                    clientOpId = result.photoId,
-                    dependsOnClientOpId = "start:WO-1",
-                )
+                dao.stageCapture(result, match { it.dependsOnClientOpId == "start:WO-1" })
             }
         }
 
     @Test
-    fun `capture writes the local row then enqueues an upload op keyed by the photo id`() =
+    fun `capture stages the photo and an upload op keyed by its photo id`() =
         runTest {
             val api = mockk<WorkOrdersApi>(relaxed = true)
             val dao = mockk<PolePhotoDao>(relaxed = true)
-            val syncQueueManager =
-                mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf(any()) } returns null }
             val syncQueueDao = mockk<SyncQueueDao>(relaxed = true)
+            val syncQueueManager = SyncQueueManager(syncQueueDao, mockk(relaxed = true))
             val repository = RealPolePhotoRepository(api, dao, syncQueueManager, syncQueueDao)
 
             val result =
@@ -120,18 +117,15 @@ class RealPolePhotoRepositoryTest {
                 )
 
             coVerify {
-                dao.insert(
+                dao.stageCapture(
                     match {
                         it.photoId == result.photoId && it.workOrderId == "WO-1" &&
                             it.poleId == "POLE-1" && it.filePath == "/data/photo.jpg"
                     },
-                )
-            }
-            coVerify {
-                syncQueueManager.enqueue(
-                    opType = "upload_pole_photo",
-                    payloadJson = "{\"photo_id\":\"${result.photoId}\"}",
-                    clientOpId = result.photoId,
+                    match {
+                        it.opType == "upload_pole_photo" && it.clientOpId == result.photoId &&
+                            it.payloadJson == "{\"photo_id\":\"${result.photoId}\"}"
+                    },
                 )
             }
         }
@@ -158,20 +152,20 @@ class RealPolePhotoRepositoryTest {
             )
 
             coVerify {
-                dao.insert(
+                dao.stageCapture(
                     match { it.fileCapturedAt == takenAt && it.locationFromDevice && it.observedAfterAi },
+                    any(),
                 )
             }
         }
 
     @Test
-    fun `captureVideo writes the local row with mediaType video then enqueues an upload_pole_video op`() =
+    fun `captureVideo stages the video with its matching upload operation`() =
         runTest {
             val api = mockk<WorkOrdersApi>(relaxed = true)
             val dao = mockk<PolePhotoDao>(relaxed = true)
-            val syncQueueManager =
-                mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf(any()) } returns null }
             val syncQueueDao = mockk<SyncQueueDao>(relaxed = true)
+            val syncQueueManager = SyncQueueManager(syncQueueDao, mockk(relaxed = true))
             val repository = RealPolePhotoRepository(api, dao, syncQueueManager, syncQueueDao)
 
             val result =
@@ -185,19 +179,16 @@ class RealPolePhotoRepositoryTest {
                 )
 
             coVerify {
-                dao.insert(
+                dao.stageCapture(
                     match {
                         it.photoId == result.photoId && it.workOrderId == "WO-1" &&
                             it.poleId == "POLE-1" && it.filePath == "/data/clip.mp4" && it.mediaType == "video" &&
                             it.engineerObservation == "off" && it.draftFinalCvState == "off"
                     },
-                )
-            }
-            coVerify {
-                syncQueueManager.enqueue(
-                    opType = "upload_pole_video",
-                    payloadJson = "{\"photo_id\":\"${result.photoId}\"}",
-                    clientOpId = result.photoId,
+                    match {
+                        it.opType == "upload_pole_video" && it.clientOpId == result.photoId &&
+                            it.payloadJson == "{\"photo_id\":\"${result.photoId}\"}"
+                    },
                 )
             }
         }
@@ -344,13 +335,8 @@ class RealPolePhotoRepositoryTest {
             val syncQueueManager =
                 mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf(any()) } returns null }
             val syncQueueDao = mockk<SyncQueueDao>()
-            every { dao.observeByWorkOrder("WO-1") } returns
-                flowOf(
-                    listOf(
-                        localPhoto(photoId = "PHOTO-1").copy(draftFinalCvState = "off"),
-                        localPhoto(photoId = "PHOTO-2").copy(draftFinalCvState = "on"),
-                    ),
-                )
+            coEvery { dao.latestUnskippedDrafts("WO-1") } returns
+                listOf(localPhoto(photoId = "PHOTO-1").copy(draftFinalCvState = "off"))
             val repository = RealPolePhotoRepository(api, dao, syncQueueManager, syncQueueDao)
 
             val count = repository.enqueuePendingReviews("WO-1")
@@ -376,7 +362,7 @@ class RealPolePhotoRepositoryTest {
             val syncQueueManager =
                 mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf(any()) } returns null }
             val syncQueueDao = mockk<SyncQueueDao>()
-            every { dao.observeByWorkOrder("WO-1") } returns flowOf(listOf(localPhoto()))
+            coEvery { dao.latestUnskippedDrafts("WO-1") } returns emptyList()
             val repository = RealPolePhotoRepository(api, dao, syncQueueManager, syncQueueDao)
 
             val count = repository.enqueuePendingReviews("WO-1")

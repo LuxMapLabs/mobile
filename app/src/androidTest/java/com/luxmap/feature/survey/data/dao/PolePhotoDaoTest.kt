@@ -94,6 +94,22 @@ class PolePhotoDaoTest {
                 assertEquals(2, rows.size)
                 assertEquals(setOf("POLE-1"), rows.map { it.poleId }.toSet())
             }
+
+            @Test
+            fun acknowledgingAiComparisonUpdatesOnlyTheCurrentMediaInTheWorkOrder() =
+                runTest {
+                    dao.insert(photo("FIRST").copy(engineerObservation = "off"))
+                    dao.insert(photo("SECOND").copy(engineerObservation = "on"))
+
+                    dao.acknowledgeAiComparison("WO-2", "SECOND")
+                    assertEquals(false, dao.byId("SECOND")?.aiComparisonAcknowledged)
+                    dao.acknowledgeAiComparison("WO-1", "FIRST")
+                    assertEquals(false, dao.byId("FIRST")?.aiComparisonAcknowledged)
+
+                    dao.acknowledgeAiComparison("WO-1", "SECOND")
+                    assertEquals(true, dao.byId("SECOND")?.aiComparisonAcknowledged)
+                    assertEquals("on", dao.byId("SECOND")?.engineerObservation)
+                }
         }
 
     @Test
