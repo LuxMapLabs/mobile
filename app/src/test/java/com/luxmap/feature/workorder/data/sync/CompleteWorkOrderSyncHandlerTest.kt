@@ -113,6 +113,7 @@ class CompleteWorkOrderSyncHandlerTest {
             val api = orderApi()
             val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { dao.surveyMediaStatus("WO-1", "PH-ORPHAN") } returns null
             coEvery { api.complete("WO-1", any()) } returns detailDto()
             val payload = CompletionSyncPayload("WO-1", poleMediaClientOpIds = listOf("PH-ORPHAN"))
 

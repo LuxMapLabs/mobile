@@ -160,6 +160,7 @@ class PoleListViewModelTest {
                             syncStatus = SyncStatus.DONE,
                             identification = pole1,
                             filePath = "/data/POLE-1.jpg",
+                            localMediaId = "PH-POLE-1",
                         ),
                         PoleListRowState(
                             "POLE-2",
