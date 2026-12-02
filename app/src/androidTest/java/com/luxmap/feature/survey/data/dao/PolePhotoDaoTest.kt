@@ -72,6 +72,18 @@ class PolePhotoDaoTest {
         }
 
     @Test
+    fun aGalleryReplacementTakenBeforeTheCurrentPhotoStillComesFirst() =
+        runTest {
+            dao.insert(photo("CAMERA", capturedAt = Instant.parse("2026-10-15T10:00:00Z")))
+            dao.insert(photo("GALLERY", capturedAt = Instant.parse("2026-10-14T20:00:00Z")))
+
+            dao.observeByWorkOrder("WO-1").test {
+                assertEquals(listOf("GALLERY", "CAMERA"), awaitItem().map { it.photoId })
+            }
+            assertEquals(listOf("GALLERY", "CAMERA"), dao.byPole("WO-1", "POLE-1").map { it.photoId })
+        }
+
+    @Test
     fun observeByWorkOrderCanReturnTwoRowsForTheSamePoleWhenRecaptured() =
         runTest {
             dao.insert(photo("FIRST", poleId = "POLE-1", capturedAt = Instant.parse("2026-10-15T09:00:00Z")))

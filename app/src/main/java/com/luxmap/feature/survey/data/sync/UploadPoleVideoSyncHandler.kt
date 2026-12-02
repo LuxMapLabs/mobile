@@ -37,6 +37,7 @@ class UploadPoleVideoSyncHandler
                 if (photo.serverPhotoId == null && !file.isFile) {
                     return@withLock SyncOpResult.Failed(POLE_MEDIA_FILE_MISSING)
                 }
+                var serverPhotoId = photo.serverPhotoId
                 try {
                     if (photo.serverPhotoId == null) {
                         val response =
@@ -51,6 +52,7 @@ class UploadPoleVideoSyncHandler
                                 body = file.asRequestBody("video/mp4".toMediaType()),
                             )
                         dao.updateServerPhotoId(photo.photoId, response.photoId)
+                        serverPhotoId = response.photoId
                         response.aiStatus?.let { aiStatus ->
                             dao.updateUploadAiResult(
                                 photoId = photo.photoId,
@@ -79,7 +81,7 @@ class UploadPoleVideoSyncHandler
                 } catch (e: IOException) {
                     return@withLock e.toSyncResult()
                 }
-                withdrawal.withdrawAfterUpload(photo.workOrderId, photo.poleId).also {
+                withdrawal.withdrawAfterUpload(photo.workOrderId, photo.poleId, checkNotNull(serverPhotoId)).also {
                     if (it == SyncOpResult.Done) file.delete()
                 }
             }
