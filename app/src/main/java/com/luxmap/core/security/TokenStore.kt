@@ -60,7 +60,8 @@ class TokenStore
                 prefs[REFRESH_TOKEN_KEY] = cipher.encrypt(refreshToken)
                 prefs[EXPIRES_AT_KEY] = expiresAt
                 if (rememberMe != null || username != null) {
-                    prefs.remove(CACHED_USER_ID_KEY)
+                    val userId = jwtSubject(accessToken)
+                    if (userId != null) prefs[CACHED_USER_ID_KEY] = userId else prefs.remove(CACHED_USER_ID_KEY)
                     prefs[SESSION_ID_KEY] = UUID.randomUUID().toString()
                 }
                 if (rememberMe != null) prefs[REMEMBER_ME_KEY] = rememberMe
