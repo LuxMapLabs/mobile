@@ -30,6 +30,7 @@ class SyncScheduler
             val request =
                 PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType).build())
+                    .setSyncBackoff()
                     .build()
             workManager.enqueueUniquePeriodicWork(PERIODIC_SYNC_WORK_NAME, policy, request)
         }
