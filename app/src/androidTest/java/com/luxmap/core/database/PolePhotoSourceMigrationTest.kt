@@ -51,7 +51,7 @@ class PolePhotoSourceMigrationTest {
 
     private fun downgradeTo38() {
         val callback =
-            object : SupportSQLiteOpenHelper.Callback(39) {
+            object : SupportSQLiteOpenHelper.Callback(DATABASE_VERSION) {
                 override fun onCreate(db: SupportSQLiteDatabase) = Unit
 
                 override fun onUpgrade(

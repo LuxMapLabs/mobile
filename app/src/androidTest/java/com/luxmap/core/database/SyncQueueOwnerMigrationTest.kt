@@ -47,7 +47,7 @@ class SyncQueueOwnerMigrationTest {
 
     private fun downgradeTo37() {
         val callback =
-            object : SupportSQLiteOpenHelper.Callback(38) {
+            object : SupportSQLiteOpenHelper.Callback(DATABASE_VERSION) {
                 override fun onCreate(db: SupportSQLiteDatabase) = Unit
 
                 override fun onUpgrade(
