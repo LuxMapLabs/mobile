@@ -87,7 +87,7 @@ fun PoleSurveySummaryRoute(
             onBack = onBack,
             onRetake = onRetake,
             onSubmit = viewModel::onComplete,
-            onConfirmAiComparison = viewModel::onConfirmAiComparison,
+            onConfirmStatus = { localMediaId, status -> viewModel.onConfirmStatus(localMediaId, status) },
             snackbarHostState = snackbarHostState,
             onSubmittedAcknowledged = onSurveyCompleted,
         )
@@ -104,7 +104,7 @@ fun PoleSurveySummaryScreen(
     onBack: () -> Unit,
     onRetake: (poleId: String, mediaType: String) -> Unit,
     onSubmit: () -> Unit,
-    onConfirmAiComparison: (localMediaId: String) -> Unit,
+    onConfirmStatus: (localMediaId: String, status: Observation) -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onSubmittedAcknowledged: () -> Unit = {},
 ) {
@@ -200,7 +200,7 @@ fun PoleSurveySummaryScreen(
                     MismatchCard(
                         mismatch = mismatch,
                         canEdit = !state.isCompleted,
-                        onKeep = { mismatch.localMediaId?.let(onConfirmAiComparison) },
+                        onKeep = { mismatch.localMediaId?.let { onConfirmStatus(it, mismatch.observation) } },
                         onRetake = { onRetake(mismatch.poleId, mismatch.mediaType) },
                     )
                 }

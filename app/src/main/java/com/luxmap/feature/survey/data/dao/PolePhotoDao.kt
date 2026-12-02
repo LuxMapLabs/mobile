@@ -50,25 +50,6 @@ interface PolePhotoDao {
 
     @Query(
         """
-        UPDATE local_pole_photo SET aiComparisonAcknowledged = 1
-        WHERE workOrderId = :workOrderId AND photoId = :localMediaId
-            AND NOT EXISTS (
-                SELECT 1 FROM local_survey_pole_skip AS skip
-                WHERE skip.workOrderId = local_pole_photo.workOrderId AND skip.poleId = local_pole_photo.poleId
-            )
-            AND rowid = (
-                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
-                WHERE latest.workOrderId = local_pole_photo.workOrderId AND latest.poleId = local_pole_photo.poleId
-            )
-        """,
-    )
-    suspend fun acknowledgeAiComparison(
-        workOrderId: String,
-        localMediaId: String,
-    )
-
-    @Query(
-        """
         UPDATE local_pole_photo
         SET draftFinalCvState = :status, draftReviewNote = :note, aiComparisonAcknowledged = 1
         WHERE workOrderId = :workOrderId AND photoId = :localMediaId

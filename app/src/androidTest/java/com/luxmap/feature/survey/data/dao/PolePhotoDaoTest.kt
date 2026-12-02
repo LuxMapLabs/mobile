@@ -98,27 +98,13 @@ class PolePhotoDaoTest {
         }
 
     @Test
-    fun acknowledgingAiComparisonUpdatesOnlyTheCurrentMediaInTheWorkOrder() =
-        runTest {
-            dao.insert(photo("FIRST").copy(engineerObservation = "off"))
-            dao.insert(photo("SECOND").copy(engineerObservation = "on"))
-
-            dao.acknowledgeAiComparison("WO-2", "SECOND")
-            assertEquals(false, dao.byId("SECOND")?.aiComparisonAcknowledged)
-            dao.acknowledgeAiComparison("WO-1", "FIRST")
-            assertEquals(false, dao.byId("FIRST")?.aiComparisonAcknowledged)
-
-            dao.acknowledgeAiComparison("WO-1", "SECOND")
-            assertEquals(true, dao.byId("SECOND")?.aiComparisonAcknowledged)
-            assertEquals("on", dao.byId("SECOND")?.engineerObservation)
-        }
-
-    @Test
     fun confirmingAStatusKeepsTheCaptureLabelAndOnlyTouchesTheCurrentMedia() =
         runTest {
             dao.insert(photo("FIRST").copy(engineerObservation = "off", draftFinalCvState = "off"))
             dao.insert(photo("SECOND").copy(engineerObservation = "unsure"))
 
+            dao.confirmStatus("WO-2", "SECOND", "on", null)
+            assertEquals(false, dao.byId("SECOND")?.aiComparisonAcknowledged)
             dao.confirmStatus("WO-1", "FIRST", "on", "note")
             assertEquals("off", dao.byId("FIRST")?.draftFinalCvState)
             assertEquals(false, dao.byId("FIRST")?.aiComparisonAcknowledged)

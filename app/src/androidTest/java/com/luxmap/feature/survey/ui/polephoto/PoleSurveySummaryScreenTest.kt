@@ -42,19 +42,23 @@ class PoleSurveySummaryScreenTest {
         onSubmittedAcknowledged: () -> Unit = {},
         submissionStatus: SurveySubmissionStatus = SurveySubmissionStatus.EDITING,
     ) {
-        val acknowledged = mutableStateOf(emptySet<String>())
+        val confirmed = mutableStateOf(emptyMap<String, Observation>())
         composeRule.setContent {
             LuxMapTheme {
                 PoleSurveySummaryScreen(
                     state =
                         PoleListUiState.Success(
-                            poles.map { it.copy(isAiComparisonAcknowledged = it.localMediaId in acknowledged.value) },
+                            poles.map { row ->
+                                confirmed.value[row.localMediaId]
+                                    ?.let { row.copy(isAiComparisonAcknowledged = true, chosenStatus = it) }
+                                    ?: row
+                            },
                             submissionStatus = submissionStatus,
                         ),
                     onBack = {},
                     onRetake = onRetake,
                     onSubmit = onSubmit,
-                    onConfirmAiComparison = { acknowledged.value = acknowledged.value + it },
+                    onConfirmStatus = { id, status -> confirmed.value = confirmed.value + (id to status) },
                     onSubmittedAcknowledged = onSubmittedAcknowledged,
                 )
             }

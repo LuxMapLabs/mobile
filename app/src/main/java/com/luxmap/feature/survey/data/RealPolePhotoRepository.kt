@@ -34,11 +34,6 @@ class RealPolePhotoRepository
         override fun observePhotos(workOrderId: String): Flow<List<LocalPolePhotoEntity>> =
             dao.observeByWorkOrder(workOrderId)
 
-        override suspend fun acknowledgeAiComparison(
-            workOrderId: String,
-            localMediaId: String,
-        ) = dao.acknowledgeAiComparison(workOrderId, localMediaId)
-
         override suspend fun confirmStatus(
             workOrderId: String,
             localMediaId: String,
