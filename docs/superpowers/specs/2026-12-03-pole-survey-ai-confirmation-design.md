@@ -23,7 +23,9 @@ Confirmed with the user (2026-12-03):
 - **D7 — Revised after the first device test (2026-12-03):**
   - After "Gửi", one dialog with fixed wording ("Đã lưu báo cáo") is shown, whatever the sync state. A dialog that switched from "đang chờ gửi" to "đã nộp" about half a second later, as sync finished, read as two dialogs. The live send state stays on the pole list bottom bar and on F09.
   - "Khớp AI" poles are shown as read-only cards with their photo or video, not as a folded list of codes.
-  - A video card shows the clip's first frame (read with the platform `MediaMetadataRetriever`, no new library). Playback is out of scope.
+  - A video card shows a frame: the clip's first frame while the file is still on the phone (platform `MediaMetadataRetriever`, no new library), otherwise the server frame `GET /work-orders/{id}/pole-photos/{photo_id}/thumbnail` (the frame the AI judged). `UploadPoleVideoSyncHandler` deletes the local clip after a successful upload, so by the check screen it is usually gone.
+  - Only "Cần đối chiếu" video cards play: tapping the frame (with ▶) opens a full-screen ExoPlayer (`media3`, already a dependency) on the local file, or on the server `video_url` with the bearer token. Nothing is downloaded until tapped. Offline or on error the player says it needs a connection; the pole can still be confirmed. "Khớp AI" video cards show the frame with a "Video" label and do not play.
+  - `video.video_url` from the `PUT .../pole-videos/{client_op_id}` response is stored in Room at upload. Before this it was only stored after "Gửi" (from the review response), so the check screen had no address to play.
 
 ## 2. Backend contract (unchanged, confirmed from source earlier)
 
