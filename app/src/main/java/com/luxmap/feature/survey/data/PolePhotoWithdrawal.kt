@@ -1,9 +1,13 @@
 package com.luxmap.feature.survey.data
 
 import com.luxmap.core.network.WorkOrdersApi
+import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.core.sync.toSyncResult
 import com.luxmap.feature.survey.data.dao.PolePhotoDao
 import com.luxmap.feature.survey.data.dto.PolePhotoItemDto
 import kotlinx.coroutines.sync.Mutex
+import retrofit2.HttpException
+import java.io.IOException
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,6 +36,20 @@ class PolePhotoWithdrawal
                 dao.deleteByServerPhotoId(workOrderId, old.photoId)
             }
         }
+
+        suspend fun withdrawAfterUpload(
+            workOrderId: String,
+            poleId: String,
+        ): SyncOpResult =
+            try {
+                withdrawReplacedMedia(workOrderId, poleId)
+                SyncOpResult.Done
+            } catch (e: HttpException) {
+                val result = e.toSyncResult()
+                if (e.code() in 400..499 && result != SyncOpResult.Unavailable) SyncOpResult.Done else result
+            } catch (e: IOException) {
+                e.toSyncResult()
+            }
 
         suspend fun withdrawPole(
             workOrderId: String,

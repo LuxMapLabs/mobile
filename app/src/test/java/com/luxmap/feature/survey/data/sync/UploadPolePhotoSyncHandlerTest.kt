@@ -4,6 +4,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.network.dto.PagedResultDto
 import com.luxmap.core.sync.SyncOpResult
 import com.luxmap.feature.survey.data.dao.PolePhotoDao
+import com.luxmap.feature.survey.data.dto.PolePhotoItemDto
 import com.luxmap.feature.survey.data.dto.PolePhotoUploadResponseDto
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import io.mockk.coEvery
@@ -15,11 +16,13 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 
 private fun httpException(
@@ -195,4 +198,71 @@ class UploadPolePhotoSyncHandlerTest {
             assertTrue(result is SyncOpResult.Done)
             coVerify { dao.updateUploadAiResult("PHOTO-1", "available", "on", null, null, null) }
         }
+
+    @Test
+    fun `a refused withdrawal of the older photo still finishes the upload`() =
+        runTest {
+            val tempFile = File.createTempFile("pole-photo", ".jpg").apply { writeBytes(byteArrayOf(1)) }
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns
+                PagedResultDto(1, 100, 2, listOf(serverItem("PPH-OLD"), serverItem("PPH-000001")))
+            coEvery { api.withdrawPolePhoto("WO-1", "PPH-OLD") } throws
+                httpException(409, "POLE_PHOTO_ALREADY_DECIDED")
+            coEvery { api.uploadPolePhoto(any(), any(), any(), any(), any(), any(), any()) } returns
+                PolePhotoUploadResponseDto(photoId = "PPH-000001")
+            val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byId("PHOTO-1") } returns photoEntity(tempFile.absolutePath)
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coJustRun { dao.updateServerPhotoId("PHOTO-1", "PPH-000001") }
+            val handler = UploadPolePhotoSyncHandler(api, dao)
+
+            val result = handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
+
+            assertTrue(result is SyncOpResult.Done)
+            coVerify { dao.updateServerPhotoId("PHOTO-1", "PPH-000001") }
+        }
+
+    @Test
+    fun `a photo file gone from the device fails right away instead of retrying`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byId("PHOTO-1") } returns photoEntity("gone/pole-photo.jpg")
+            val handler = UploadPolePhotoSyncHandler(api, dao)
+
+            val result = handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
+
+            assertEquals(SyncOpResult.Failed(POLE_MEDIA_FILE_MISSING), result)
+            coVerify(exactly = 0) { api.uploadPolePhoto(any(), any(), any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `losing signal while withdrawing the older photo retries without uploading again`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.listPolePhotos(any(), any(), any(), any()) } throws IOException("offline")
+            val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byId("PHOTO-1") } returns
+                photoEntity("missing.jpg").copy(serverPhotoId = "PPH-000001")
+            val handler = UploadPolePhotoSyncHandler(api, dao)
+
+            val result = handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
+
+            assertTrue(result is SyncOpResult.Unavailable)
+            coVerify(exactly = 0) { api.uploadPolePhoto(any(), any(), any(), any(), any(), any(), any()) }
+        }
 }
+
+private fun serverItem(photoId: String) =
+    PolePhotoItemDto(
+        photoId = photoId,
+        workOrderId = "WO-1",
+        poleId = "POLE-1",
+        dataSource = "field",
+        capturedAt = "2026-10-16T10:00:00Z",
+        lat = 10.97,
+        lng = 106.49,
+        uploadedBy = "U-1",
+        uploadedAt = "2026-10-16T10:00:00Z",
+        aiStatus = "available",
+    )
