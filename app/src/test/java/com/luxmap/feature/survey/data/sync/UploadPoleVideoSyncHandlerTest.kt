@@ -16,6 +16,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -144,6 +145,22 @@ class UploadPoleVideoSyncHandlerTest {
 
             assertTrue(result is SyncOpResult.Done)
             assertFalse(tempFile.exists())
+        }
+
+    @Test
+    fun `a clip file gone from the device fails right away instead of retrying`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byId("PHOTO-1") } returns videoEntity("gone/pole-video.mp4")
+            val handler = UploadPoleVideoSyncHandler(api, dao)
+
+            val result = handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
+
+            assertEquals(SyncOpResult.Failed(POLE_MEDIA_FILE_MISSING), result)
+            coVerify(exactly = 0) {
+                api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
+            }
         }
 
     @Test

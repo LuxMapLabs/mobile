@@ -37,6 +37,9 @@ class UploadPoleVideoSyncHandler
                 val photo = dao.byId(payload.photoId) ?: return@withLock SyncOpResult.Done
 
                 val file = File(photo.filePath)
+                if (photo.serverPhotoId == null && !file.isFile) {
+                    return@withLock SyncOpResult.Failed(POLE_MEDIA_FILE_MISSING)
+                }
                 try {
                     if (photo.serverPhotoId == null) {
                         val response =
