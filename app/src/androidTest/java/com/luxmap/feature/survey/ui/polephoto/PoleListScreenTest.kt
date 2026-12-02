@@ -351,7 +351,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
-        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát").assertExists()
+        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát, tiếp theo: POLE-2").assertExists()
         composeRule.onNodeWithTag("open_survey_summary").assertIsNotEnabled()
         composeRule.onNodeWithText("Chụp tiếp").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt đầu chụp").assertDoesNotExist()

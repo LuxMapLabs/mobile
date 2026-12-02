@@ -150,6 +150,7 @@ fun PoleListScreen(
             if (state is PoleListUiState.Success) {
                 PoleListBottomBar(
                     remaining = state.remainingCount,
+                    nextRemainingCode = state.nextRemainingCode,
                     isCompleted = state.isCompleted,
                     isSubmitFailed = state.isSubmitFailed,
                     onReopen = onReopen,
@@ -371,6 +372,7 @@ private fun ReportMethodOption(
 @Composable
 private fun PoleListBottomBar(
     remaining: Int,
+    nextRemainingCode: String?,
     isCompleted: Boolean,
     isSubmitFailed: Boolean,
     onReopen: () -> Unit,
@@ -404,7 +406,9 @@ private fun PoleListBottomBar(
                 else -> {
                     if (remaining > 0) {
                         Text(
-                            text = "Còn $remaining cột chưa khảo sát",
+                            text =
+                                "Còn $remaining cột chưa khảo sát" +
+                                    (nextRemainingCode?.let { ", tiếp theo: $it" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("remaining_poles_hint"),
