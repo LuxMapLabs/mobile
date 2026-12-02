@@ -233,7 +233,7 @@ class PoleSurveySummaryScreenTest {
     }
 
     @Test
-    fun poles_that_agree_with_the_ai_are_folded_away() {
+    fun poles_that_agree_with_the_ai_are_shown_as_cards_without_actions() {
         show(
             listOf(
                 labelled("POLE-1", Observation.ON, cvState = "on"),
@@ -241,12 +241,12 @@ class PoleSurveySummaryScreenTest {
             ),
         )
         composeRule.onNodeWithText("Khớp AI · 2 cột").assertExists()
-        composeRule.onNodeWithTag("matching_poles").assertDoesNotExist()
-
-        composeRule.onNodeWithText("Xem").performScrollTo().performClick()
-
-        composeRule.onNodeWithTag("matching_poles").assertExists()
-        composeRule.onNodeWithText("POLE-2 · Tắt").assertExists()
+        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("match_card_POLE-2"))
+        composeRule.onNodeWithTag("match_card_POLE-2").assertExists()
+        composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
+        composeRule.onNodeWithText("AI: Đèn tắt (87%)").assertExists()
+        composeRule.onNodeWithText("Xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Chụp lại").assertDoesNotExist()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsEnabled()
     }
 

@@ -47,7 +47,6 @@ import kotlin.math.roundToInt
 
 private val STATUS_CHOICES = listOf(Observation.ON, Observation.OFF).map { LuxSegment(it, it.label, it.icon) }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SurveyConfirmationCard(
     row: PoleListRowState,
@@ -60,27 +59,7 @@ internal fun SurveyConfirmationCard(
     val confirmed = row.confirmedStatus
     LuxCard(modifier = Modifier.testTag("confirm_card_${row.poleId}")) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                MediaThumbnail(row)
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(
-                        text = row.position?.let { "Cột $it, ${row.displayCode}" } ?: row.displayCode,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        StatusBadge(
-                            text = "Lúc chụp: ${seen.label}",
-                            colors = seen.condition.badgeColors(),
-                            icon = seen.icon,
-                        )
-                        val (aiCondition, aiIcon) = aiLook(row.cvState)
-                        StatusBadge(text = aiLabel(row), colors = aiCondition.badgeColors(), icon = aiIcon)
-                    }
-                }
-            }
+            SurveyPoleHeader(row, seen)
             when {
                 confirmed != null ->
                     ConfirmedStatus(
@@ -98,6 +77,43 @@ internal fun SurveyConfirmationCard(
                         onConfirm = onConfirm,
                         onRetake = onRetake,
                     )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SurveyMatchCard(row: PoleListRowState) {
+    val seen = row.observation ?: return
+    LuxCard(modifier = Modifier.testTag("match_card_${row.poleId}")) {
+        SurveyPoleHeader(row, seen)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SurveyPoleHeader(
+    row: PoleListRowState,
+    seen: Observation,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        MediaThumbnail(row)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(
+                text = row.position?.let { "Cột $it, ${row.displayCode}" } ?: row.displayCode,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                StatusBadge(
+                    text = "Lúc chụp: ${seen.label}",
+                    colors = seen.condition.badgeColors(),
+                    icon = seen.icon,
+                )
+                val (aiCondition, aiIcon) = aiLook(row.cvState)
+                StatusBadge(text = aiLabel(row), colors = aiCondition.badgeColors(), icon = aiIcon)
             }
         }
     }

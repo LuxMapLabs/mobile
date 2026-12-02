@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.testTag
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
-import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxSectionHeader
@@ -100,7 +99,6 @@ fun PoleSurveySummaryScreen(
         )
     }
     var showConfirm by rememberSaveable { mutableStateOf(false) }
-    var showMatches by rememberSaveable { mutableStateOf(false) }
     val disputed = state.needsConfirmation
     val matching = state.poles.filter { it.reviewGroup() == SurveyReviewGroup.MATCHES_AI }
     val canReopen = state.submissionStatus.canRequestReopen
@@ -182,14 +180,8 @@ fun PoleSurveySummaryScreen(
                 }
             }
             if (matching.isNotEmpty()) {
-                item {
-                    LuxSectionHeader(
-                        title = "Khớp AI · ${matching.size} cột",
-                        actionLabel = if (showMatches) "Ẩn" else "Xem",
-                        onAction = { showMatches = !showMatches },
-                    )
-                    if (showMatches) MatchingPoles(matching)
-                }
+                item { LuxSectionHeader(title = "Khớp AI · ${matching.size} cột") }
+                items(matching, key = { it.poleId }) { row -> SurveyMatchCard(row) }
             }
         }
     }
@@ -207,20 +199,6 @@ fun PoleSurveySummaryScreen(
                 onSubmit()
             },
         )
-    }
-}
-
-@Composable
-private fun MatchingPoles(rows: List<PoleListRowState>) {
-    LuxCard(modifier = Modifier.testTag("matching_poles")) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            rows.forEach { row ->
-                Text(
-                    text = "${row.displayCode} · ${row.observation?.label.orEmpty()}",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
     }
 }
 
