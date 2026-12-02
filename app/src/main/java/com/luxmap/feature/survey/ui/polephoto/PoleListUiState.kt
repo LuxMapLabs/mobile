@@ -99,6 +99,23 @@ sealed interface PoleListUiState {
 
         // Labelled photos the AI has not read yet (still queued, or offline).
         val awaitingAiCount: Int get() = poles.count { it.observation != null && it.aiStatus == null }
+
+        val onCount: Int get() = countObserved(Observation.ON)
+        val offCount: Int get() = countObserved(Observation.OFF)
+        val unsureCount: Int get() = countObserved(Observation.UNSURE)
+        val skippedCount: Int get() = poles.count { it.skipReason != null }
+        val pendingUploadCount: Int get() = poles.count { it.syncStatus in PENDING_UPLOAD }
+        val failedUploadCount: Int get() = poles.count { it.syncStatus in REJECTED_UPLOAD }
+        val segmentLabel: String?
+            get() = poles.mapNotNull { it.identification?.segmentLabel }.distinct().singleOrNull()
+
+        private fun countObserved(observation: Observation) =
+            poles.count { it.skipReason == null && it.observation == observation }
+
+        private companion object {
+            val PENDING_UPLOAD = setOf(SyncStatus.QUEUED_OFFLINE, SyncStatus.QUEUED_ONLINE, SyncStatus.SYNCING)
+            val REJECTED_UPLOAD = setOf(SyncStatus.FAILED, SyncStatus.CONFLICT)
+        }
     }
 
     data object Empty : PoleListUiState
