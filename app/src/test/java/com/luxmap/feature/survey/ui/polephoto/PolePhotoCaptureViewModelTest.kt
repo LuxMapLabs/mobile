@@ -431,6 +431,7 @@ class PolePhotoCaptureViewModelTest {
                     lng = 106.49,
                     observation = "on",
                     capturedAt = takenAt,
+                    fileCapturedAt = takenAt,
                 )
             }
         }
@@ -464,6 +465,7 @@ class PolePhotoCaptureViewModelTest {
                     lat = 10.0,
                     lng = 106.0,
                     observation = "off",
+                    locationFromDevice = true,
                 )
             }
         }

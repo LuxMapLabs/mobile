@@ -142,6 +142,8 @@ class PolePhotoCaptureViewModel
                             lng = lng,
                             observation = observation,
                             capturedAt = origin?.capturedAt,
+                            fileCapturedAt = origin?.capturedAt,
+                            locationFromDevice = origin != null && !origin.hasLocation,
                         )
                     }.getOrNull()
                 if (saved == null) {

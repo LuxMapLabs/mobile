@@ -106,6 +106,8 @@ class PoleVideoCaptureViewModel
                             lng = lng,
                             observation = observation,
                             capturedAt = origin?.capturedAt?.takeIf { it.isUsableVideoCaptureTime(Instant.now()) },
+                            fileCapturedAt = origin?.capturedAt,
+                            locationFromDevice = origin != null && !origin.hasLocation,
                         )
                     }.getOrNull()
                 if (saved == null) {

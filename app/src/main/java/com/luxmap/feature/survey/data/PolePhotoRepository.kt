@@ -22,6 +22,9 @@ interface PolePhotoRepository {
         lng: Double,
         observation: String? = null,
         capturedAt: Instant? = null,
+        fileCapturedAt: Instant? = null,
+        locationFromDevice: Boolean = false,
+        observedAfterAi: Boolean = false,
     ): LocalPolePhotoEntity
 
     // Same shape as capture(), for a recorded video clip instead of a still photo. Writes
@@ -34,6 +37,9 @@ interface PolePhotoRepository {
         lng: Double,
         observation: String? = null,
         capturedAt: Instant? = null,
+        fileCapturedAt: Instant? = null,
+        locationFromDevice: Boolean = false,
+        observedAfterAi: Boolean = false,
     ): LocalPolePhotoEntity
 
     // Fetches the AI classification result for an already-uploaded photo and persists it

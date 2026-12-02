@@ -37,6 +37,9 @@ data class PoleListRowState(
     val cvState: String? = null,
     val confidence: Double? = null,
     val mediaType: String = "photo",
+    val fileCapturedAt: Instant? = null,
+    val locationFromDevice: Boolean = false,
+    val observedAfterAi: Boolean = false,
 ) {
     // Every route pole needs an answer before "Hoàn tất": a labelled photo, a skip reason, or a
     // confirmed AI result for a video.

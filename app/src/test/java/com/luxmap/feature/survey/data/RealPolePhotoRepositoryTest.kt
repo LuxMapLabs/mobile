@@ -137,6 +137,34 @@ class RealPolePhotoRepositoryTest {
         }
 
     @Test
+    fun `capture stores where the file came from and how the label was chosen`() =
+        runTest {
+            val dao = mockk<PolePhotoDao>(relaxed = true)
+            val syncQueueManager =
+                mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf(any()) } returns null }
+            val repository =
+                RealPolePhotoRepository(mockk(relaxed = true), dao, syncQueueManager, mockk(relaxed = true))
+            val takenAt = java.time.Instant.parse("2026-11-28T13:15:00Z")
+
+            repository.capture(
+                workOrderId = "WO-1",
+                poleId = "POLE-1",
+                filePath = "/data/gallery-1.jpg",
+                lat = 10.97,
+                lng = 106.49,
+                fileCapturedAt = takenAt,
+                locationFromDevice = true,
+                observedAfterAi = true,
+            )
+
+            coVerify {
+                dao.insert(
+                    match { it.fileCapturedAt == takenAt && it.locationFromDevice && it.observedAfterAi },
+                )
+            }
+        }
+
+    @Test
     fun `captureVideo writes the local row with mediaType video then enqueues an upload_pole_video op`() =
         runTest {
             val api = mockk<WorkOrdersApi>(relaxed = true)

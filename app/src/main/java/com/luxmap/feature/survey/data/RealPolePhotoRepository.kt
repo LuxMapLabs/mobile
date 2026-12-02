@@ -49,6 +49,9 @@ class RealPolePhotoRepository
             lng: Double,
             observation: String?,
             capturedAt: Instant?,
+            fileCapturedAt: Instant?,
+            locationFromDevice: Boolean,
+            observedAfterAi: Boolean,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -61,6 +64,9 @@ class RealPolePhotoRepository
                     lng = lng,
                     engineerObservation = observation,
                     draftFinalCvState = observation?.takeIf { it == "on" || it == "off" },
+                    fileCapturedAt = fileCapturedAt,
+                    locationFromDevice = locationFromDevice,
+                    observedAfterAi = observedAfterAi,
                 )
             dao.insert(entity)
             dao.deleteSkip(workOrderId, poleId)
@@ -81,6 +87,9 @@ class RealPolePhotoRepository
             lng: Double,
             observation: String?,
             capturedAt: Instant?,
+            fileCapturedAt: Instant?,
+            locationFromDevice: Boolean,
+            observedAfterAi: Boolean,
         ): LocalPolePhotoEntity {
             val entity =
                 LocalPolePhotoEntity(
@@ -94,6 +103,9 @@ class RealPolePhotoRepository
                     mediaType = "video",
                     engineerObservation = observation,
                     draftFinalCvState = observation?.takeIf { it == "on" || it == "off" },
+                    fileCapturedAt = fileCapturedAt,
+                    locationFromDevice = locationFromDevice,
+                    observedAfterAi = observedAfterAi,
                 )
             dao.insert(entity)
             dao.deleteSkip(workOrderId, poleId)

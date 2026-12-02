@@ -387,6 +387,7 @@ class PoleVideoCaptureViewModelTest {
                     lng = 106.49,
                     observation = "on",
                     capturedAt = takenAt,
+                    fileCapturedAt = takenAt,
                 )
             }
         }
@@ -396,7 +397,8 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val vm = videoViewModel(repository, mockk())
-            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, Instant.now().minusSeconds(10 * 24 * 3600)))
+            val takenAt = Instant.now().minusSeconds(10 * 24 * 3600)
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
             val file = File("x.mp4")
 
             vm.onVideoCaptured(file, "on") {}
@@ -411,6 +413,7 @@ class PoleVideoCaptureViewModelTest {
                     lng = 106.49,
                     observation = "on",
                     capturedAt = null,
+                    fileCapturedAt = takenAt,
                 )
             }
         }
@@ -420,7 +423,8 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val vm = videoViewModel(repository, mockk())
-            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, Instant.now().plusSeconds(7 * 3600)))
+            val takenAt = Instant.now().plusSeconds(7 * 3600)
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, takenAt))
             val file = File("x.mp4")
 
             vm.onVideoCaptured(file, "on") {}
@@ -435,6 +439,33 @@ class PoleVideoCaptureViewModelTest {
                     lng = 106.49,
                     observation = "on",
                     capturedAt = null,
+                    fileCapturedAt = takenAt,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery clip without a location records that the phone's fix was used`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val locationTracker = mockk<LocationTracker>()
+            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            val vm = videoViewModel(repository, locationTracker)
+            vm.onGalleryOrigin(MediaOrigin(null, null, null))
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "off") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.0,
+                    lng = 106.0,
+                    observation = "off",
+                    locationFromDevice = true,
                 )
             }
         }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -209,6 +210,9 @@ class PoleListViewModel
             val cvState: String?,
             val confidence: Double?,
             val mediaType: String,
+            val fileCapturedAt: Instant?,
+            val locationFromDevice: Boolean,
+            val observedAfterAi: Boolean,
         )
 
         private fun load() {
@@ -258,6 +262,9 @@ class PoleListViewModel
                                                     cvState = photo.cvState,
                                                     confidence = photo.confidence,
                                                     mediaType = photo.mediaType,
+                                                    fileCapturedAt = photo.fileCapturedAt,
+                                                    locationFromDevice = photo.locationFromDevice,
+                                                    observedAfterAi = photo.observedAfterAi,
                                                 )
                                             }
                                         }
@@ -295,6 +302,9 @@ class PoleListViewModel
                                             cvState = info?.cvState,
                                             confidence = info?.confidence,
                                             mediaType = info?.mediaType ?: "photo",
+                                            fileCapturedAt = info?.fileCapturedAt,
+                                            locationFromDevice = info?.locationFromDevice ?: false,
+                                            observedAfterAi = info?.observedAfterAi ?: false,
                                         )
                                     },
                                 isStale = result.isStale,
@@ -329,16 +339,3 @@ class PoleListViewModel
             const val WORK_ORDER_ID_ARG = "workOrderId"
         }
     }
-
-// Sent as the completion report: the backend has no per-pole skip field, so the skipped poles and
-// their reasons are listed here for the Manager.
-internal fun surveyReportNote(poles: List<PoleListRowState>): String {
-    val counts = poles.mapNotNull { it.observation }.groupingBy { it }.eachCount()
-    val skipped = poles.filter { it.skipReason != null }
-    val summary =
-        "Đã khảo sát ${poles.size - skipped.size}/${poles.size} cột: " +
-            Observation.entries.joinToString(", ") { "${it.label.lowercase()} ${counts[it] ?: 0}" } + "."
-    if (skipped.isEmpty()) return summary
-    return summary + " Bỏ qua ${skipped.size} cột: " +
-        skipped.joinToString("; ") { "${it.poleId} (${it.skipReason})" } + "."
-}

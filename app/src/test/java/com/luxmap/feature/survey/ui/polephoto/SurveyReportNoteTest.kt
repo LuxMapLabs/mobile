@@ -1,0 +1,131 @@
+package com.luxmap.feature.survey.ui.polephoto
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneOffset
+
+class SurveyReportNoteTest {
+    private fun row(
+        poleId: String,
+        observation: Observation? = null,
+        skipReason: String? = null,
+        filePath: String? = null,
+        fileCapturedAt: Instant? = null,
+        locationFromDevice: Boolean = false,
+        observedAfterAi: Boolean = false,
+    ) = PoleListRowState(
+        poleId = poleId,
+        position = null,
+        fixtureStatus = "unknown",
+        serverPhotoId = null,
+        syncStatus = null,
+        observation = observation,
+        skipReason = skipReason,
+        filePath = filePath,
+        fileCapturedAt = fileCapturedAt,
+        locationFromDevice = locationFromDevice,
+        observedAfterAi = observedAfterAi,
+    )
+
+    @Test
+    fun `a plain survey lists only the counts`() {
+        val note =
+            surveyReportNote(
+                listOf(
+                    row("P1", Observation.ON, filePath = "/a/1.jpg"),
+                    row("P2", Observation.OFF, filePath = "/a/2.jpg"),
+                ),
+                ZoneOffset.UTC,
+            )
+
+        assertEquals("Đã khảo sát 2/2 cột: sáng 1, tắt 1, không rõ 0.", note)
+    }
+
+    @Test
+    fun `skipped poles keep their reasons`() {
+        val note = surveyReportNote(listOf(row("P1", Observation.ON), row("P2", skipReason = "Bị che")), ZoneOffset.UTC)
+
+        assertEquals(
+            "Đã khảo sát 1/2 cột: sáng 1, tắt 0, không rõ 0. Bỏ qua 1 cột: P2 (Bị che).",
+            note,
+        )
+    }
+
+    @Test
+    fun `unsure poles are named`() {
+        val note =
+            surveyReportNote(listOf(row("P1", Observation.UNSURE), row("P2", Observation.UNSURE)), ZoneOffset.UTC)
+
+        assertEquals(
+            "Đã khảo sát 2/2 cột: sáng 0, tắt 0, không rõ 2. Không rõ 2 cột: P1, P2.",
+            note,
+        )
+    }
+
+    @Test
+    fun `gallery files are listed with when they were taken and whether they had a location`() {
+        val takenAt = Instant.parse("2026-11-28T13:15:00Z")
+        val note =
+            surveyReportNote(
+                listOf(
+                    row("P1", Observation.ON, filePath = "/a/gallery-1.jpg", fileCapturedAt = takenAt),
+                    row(
+                        "P2",
+                        Observation.OFF,
+                        filePath = "/a/gallery-2.jpg",
+                        fileCapturedAt = takenAt,
+                        locationFromDevice = true,
+                    ),
+                    row(
+                        "P3",
+                        Observation.ON,
+                        filePath = "/a/gallery-3.mp4",
+                        locationFromDevice = true,
+                    ),
+                    row("P4", Observation.ON, filePath = "/a/4.jpg"),
+                ),
+                ZoneOffset.UTC,
+            )
+
+        assertEquals(
+            "Đã khảo sát 4/4 cột: sáng 3, tắt 1, không rõ 0. Dùng file từ thư viện 3 cột: " +
+                "P1 (chụp 28/11/2026 13:15); P2 (chụp 28/11/2026 13:15, không có vị trí); " +
+                "P3 (không có thời điểm chụp, không có vị trí).",
+            note,
+        )
+    }
+
+    @Test
+    fun `poles relabelled after seeing the AI are named`() {
+        val note =
+            surveyReportNote(
+                listOf(row("P1", Observation.ON, observedAfterAi = true), row("P2", Observation.OFF)),
+                ZoneOffset.UTC,
+            )
+
+        assertEquals(
+            "Đã khảo sát 2/2 cột: sáng 1, tắt 1, không rõ 0. Chọn lại sau khi xem kết quả AI 1 cột: P1.",
+            note,
+        )
+    }
+
+    @Test
+    fun `a skipped pole is not listed as gallery or unsure`() {
+        val note =
+            surveyReportNote(
+                listOf(
+                    row(
+                        "P1",
+                        Observation.UNSURE,
+                        skipReason = "Bị che",
+                        filePath = "/a/gallery-1.jpg",
+                        observedAfterAi = true,
+                    ),
+                ),
+                ZoneOffset.UTC,
+            )
+
+        assertEquals("Đã khảo sát 0/1 cột: sáng 0, tắt 0, không rõ 1. Bỏ qua 1 cột: P1 (Bị che).", note)
+    }
+}
