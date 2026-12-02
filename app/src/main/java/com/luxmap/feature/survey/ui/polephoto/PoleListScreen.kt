@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -141,9 +140,16 @@ fun PoleListScreen(
     // afterward that it worked (see CLAUDE.md).
     var reportMethodSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var skipReasonPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
-        topBar = { LuxChildTopBar(title = "Chụp ảnh cột đèn", onBack = onBack, subtitle = workOrderId) },
+        topBar = {
+            LuxChildTopBar(
+                title = "Khảo sát cột đèn",
+                onBack = onBack,
+                subtitle = listOfNotNull(segmentLabel, workOrderId).joinToString(" · "),
+            )
+        },
         bottomBar = {
             if (state is PoleListUiState.Success) {
                 PoleListBottomBar(
@@ -199,7 +205,8 @@ fun PoleListScreen(
                                     )
                                 }
                             }
-                            item { LuxSectionHeader(title = "Cột trên tuyến (${state.poles.size})") }
+                            item { PoleListOverview(state) }
+                            item { LuxSectionHeader(title = "Danh sách cột") }
                             item {
                                 LuxCard(contentPadding = PaddingValues(0.dp)) {
                                     Column {
@@ -378,53 +385,44 @@ private fun PoleListBottomBar(
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            LinearProgressIndicator(
-                progress = { if (total == 0) 0f else (total - remaining).toFloat() / total },
-                drawStopIndicator = {},
-                modifier = Modifier.fillMaxWidth().testTag("route_progress"),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (remaining > 0) "Còn $remaining cột" else "Đã đủ",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        ) {
+            when {
+                isSubmitFailed ->
+                    PrimaryButton(
+                        text = "Mở lại",
+                        onClick = onReopen,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth().testTag("reopen_survey"),
                     )
-                    Text(
-                        text = "Xong ${total - remaining}/$total cột",
-                        style = MaterialTheme.typography.titleMedium,
+                isCompleted ->
+                    PrimaryButton(
+                        text = "Đã hoàn tất",
+                        onClick = {},
+                        enabled = false,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                when {
-                    isSubmitFailed ->
-                        PrimaryButton(
-                            text = "Mở lại",
-                            onClick = onReopen,
-                            branded = true,
-                            modifier = Modifier.testTag("reopen_survey"),
-                        )
-                    isCompleted -> PrimaryButton(text = "Đã hoàn tất", onClick = {}, enabled = false, branded = true)
-                    remaining > 0 ->
-                        PrimaryButton(
-                            text = if (remaining == total) "Bắt đầu chụp" else "Chụp tiếp",
-                            onClick = onStartRoute,
-                            trailingIcon = Icons.Rounded.PhotoCamera,
-                            branded = true,
-                            modifier = Modifier.testTag("start_route_capture"),
-                        )
-                    else ->
-                        PrimaryButton(
-                            text = "Hoàn tất",
-                            onClick = onTapComplete,
-                            branded = true,
-                            modifier = Modifier.testTag("open_survey_summary"),
-                        )
-                }
+                remaining > 0 ->
+                    PrimaryButton(
+                        text = if (remaining == total) "Bắt đầu chụp" else "Chụp tiếp",
+                        onClick = onStartRoute,
+                        trailingIcon = Icons.Rounded.PhotoCamera,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth().testTag("start_route_capture"),
+                    )
+                else ->
+                    PrimaryButton(
+                        text = "Hoàn tất",
+                        onClick = onTapComplete,
+                        branded = true,
+                        modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
+                    )
             }
         }
     }

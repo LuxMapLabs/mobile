@@ -110,7 +110,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Chụp ảnh cột đèn").assertExists()
+        composeRule.onNodeWithText("Khảo sát cột đèn").assertExists()
         composeRule.onNodeWithText("WO-1").assertExists()
     }
 
@@ -648,5 +648,36 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Đã hoàn tất").assertDoesNotExist()
         composeRule.onNodeWithText("Mở lại").performClick()
         assertTrue(reopened)
+    }
+
+    @Test
+    fun the_overview_counts_each_label_and_flags_uploads_that_need_attention() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    pole(poleId = "POLE-1", syncStatus = SyncStatus.DONE)
+                                        .copy(observation = Observation.ON),
+                                    pole(poleId = "POLE-2", position = 2, syncStatus = SyncStatus.FAILED)
+                                        .copy(observation = Observation.OFF),
+                                    pole(poleId = "POLE-3", position = 3, syncStatus = SyncStatus.QUEUED_ONLINE)
+                                        .copy(observation = Observation.OFF),
+                                    pole(poleId = "POLE-4", position = 4).copy(skipReason = "Bị che"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Xong 3/4 cột").assertExists()
+        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Bỏ qua 1 cột").assertExists()
+        composeRule.onNodeWithText("1 cột gửi lỗi, cần xử lý").assertExists()
+        composeRule.onNodeWithText("1 cột đang chờ gửi").assertExists()
     }
 }
