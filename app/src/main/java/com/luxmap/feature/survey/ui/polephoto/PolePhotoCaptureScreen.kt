@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
@@ -95,7 +96,10 @@ fun PolePhotoCaptureRoute(
                 // Show the photo back to the field engineer first instead of saving right away -
                 // a bad shot (blur, wrong pole, auto-exposure washed it out) should not go to
                 // Room/sync_queue at all, so retake can simply overwrite this file.
-                previewFile = file
+                scope.launch {
+                    shrinkPhotoForUpload(file)
+                    previewFile = file
+                }
             } else {
                 leaveWithoutPhoto()
             }
@@ -110,6 +114,7 @@ fun PolePhotoCaptureRoute(
                 scope.launch {
                     val copied = copyGalleryImageAsJpeg(context.contentResolver.openInputStream(uri), file)
                     if (copied) {
+                        shrinkPhotoForUpload(file)
                         previewFile = file
                     } else {
                         file.delete()
