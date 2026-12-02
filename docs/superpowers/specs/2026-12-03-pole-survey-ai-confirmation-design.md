@@ -20,6 +20,10 @@ Confirmed with the user (2026-12-03):
 - **D4 — Groups (approved proposal):** only poles that disagree with the AI need confirmation; poles whose AI result is still pending do not block sending (offline-first).
 - **D5 — Note:** when the confirmed status differs from the AI, mobile writes the required `review_note` itself; the engineer may add text but is not forced to type.
 - **D6 — After sending:** no new prompts. An AI result that arrives after sending is checked by the Manager on the Web.
+- **D7 — Revised after the first device test (2026-12-03):**
+  - After "Gửi", one dialog with fixed wording ("Đã lưu báo cáo") is shown, whatever the sync state. A dialog that switched from "đang chờ gửi" to "đã nộp" about half a second later, as sync finished, read as two dialogs. The live send state stays on the pole list bottom bar and on F09.
+  - "Khớp AI" poles are shown as read-only cards with their photo or video, not as a folded list of codes.
+  - A video card shows the clip's first frame (read with the platform `MediaMetadataRetriever`, no new library). Playback is out of scope.
 
 ## 2. Backend contract (unchanged, confirmed from source earlier)
 
@@ -71,8 +75,8 @@ Confirmed with the user (2026-12-03):
 The engineer's optional text is appended after the generated sentence, so the required note is never empty.
 
 ### 4.5 Summary screen (`PoleSurveySummaryScreen.kt`)
-- Section **"Cần đối chiếu · N cột"**: one card per pole with media preview, the capture label, the AI label and confidence (or "AI chưa có kết quả"), a Sáng/Tắt segmented choice (preselected: current status), an optional note field, "Chụp lại", and "Xác nhận". A confirmed card shows a "Đã xác nhận: Sáng/Tắt" badge and keeps the choice editable until sending.
-- Section **"Khớp AI · N cột"**: collapsed count, expandable list (code + label).
+- Section **"Cần đối chiếu · N cột"**: one card per pole with media preview (first frame for a video, D7), the capture label, the AI label and confidence (or "AI chưa có kết quả"), a Sáng/Tắt segmented choice (preselected: current status), an optional note field, "Chụp lại", and "Xác nhận". A confirmed card shows a "Đã xác nhận: Sáng/Tắt" badge and keeps the choice editable until sending.
+- Section **"Khớp AI · N cột"**: one read-only card per pole (media preview, capture label, AI label). No confirm action (D7).
 - Banner **"Chờ AI · N cột"**: unchanged wording; does not block.
 - Bottom bar: "Gửi khảo sát" disabled with the hint "Còn N cột cần xác nhận" while any `NEEDS_CONFIRMATION` row is unconfirmed.
 - `PoleListViewModel.onConfirmAiComparison` becomes `onConfirmStatus(localMediaId, status, note)`; add `onChangeStatus(localMediaId)` → `clearConfirmation`.

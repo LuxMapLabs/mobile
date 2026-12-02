@@ -88,19 +88,15 @@ fun PoleSurveySummaryScreen(
         state.submissionStatus == SurveySubmissionStatus.PENDING ||
             state.submissionStatus == SurveySubmissionStatus.SYNCED
     if (isSubmitted && !submittedAcknowledged) {
-        val synced = state.submissionStatus == SurveySubmissionStatus.SYNCED
         LuxSubmittedDialog(
             onDismiss = {
                 submittedAcknowledged = true
                 onSubmittedAcknowledged()
             },
-            title = if (synced) "Đã nộp báo cáo" else "Báo cáo đang chờ gửi",
+            title = "Đã lưu báo cáo",
             message =
-                if (synced) {
-                    "Máy chủ đã nhận báo cáo và chuyển cho Quản lý duyệt."
-                } else {
-                    "Báo cáo đã lưu trên máy. Ứng dụng sẽ tự gửi khi có kết nối."
-                },
+                "Ứng dụng sẽ tự gửi cho Quản lý, kể cả khi đang mất mạng. " +
+                    "Trạng thái gửi xem ở chi tiết lệnh.",
         )
     }
     var showConfirm by rememberSaveable { mutableStateOf(false) }

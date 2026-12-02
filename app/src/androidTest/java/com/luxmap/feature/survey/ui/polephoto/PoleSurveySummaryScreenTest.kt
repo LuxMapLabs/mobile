@@ -86,15 +86,14 @@ class PoleSurveySummaryScreenTest {
             onSubmittedAcknowledged = { acknowledged++ },
             submissionStatus = SurveySubmissionStatus.PENDING,
         )
-        composeRule.onNodeWithText("Báo cáo đang chờ gửi").assertExists()
-        composeRule.onNodeWithText("Đã nộp báo cáo").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã lưu báo cáo").assertExists()
         assertEquals(0, acknowledged)
         composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
         assertEquals(1, acknowledged)
     }
 
     @Test
-    fun the_submitted_dialog_updates_in_place_and_stays_closed_once_acknowledged() {
+    fun the_saved_dialog_keeps_its_wording_when_sync_finishes_and_stays_closed_once_read() {
         val status = mutableStateOf(SurveySubmissionStatus.PENDING)
         var acknowledged = 0
         composeRule.setContent {
@@ -115,12 +114,12 @@ class PoleSurveySummaryScreenTest {
             }
         }
         composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(1)
-        composeRule.onNodeWithText("Báo cáo đang chờ gửi").assertExists()
+        composeRule.onNodeWithText("Đã lưu báo cáo").assertExists()
 
         status.value = SurveySubmissionStatus.SYNCED
         composeRule.onAllNodesWithTag("submitted_dialog").assertCountEquals(1)
-        composeRule.onNodeWithText("Báo cáo đang chờ gửi").assertDoesNotExist()
-        composeRule.onNodeWithText("Đã nộp báo cáo").assertExists()
+        composeRule.onNodeWithText("Đã lưu báo cáo").assertExists()
+        composeRule.onNodeWithText("Đã nộp báo cáo").assertDoesNotExist()
 
         composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
         assertEquals(1, acknowledged)
@@ -155,12 +154,12 @@ class PoleSurveySummaryScreenTest {
     }
 
     @Test
-    fun synced_dialog_confirms_delivery() {
+    fun a_survey_already_delivered_shows_the_same_saved_dialog() {
         show(
             listOf(labelled("POLE-1", Observation.ON, cvState = "on")),
             submissionStatus = SurveySubmissionStatus.SYNCED,
         )
-        composeRule.onNodeWithText("Đã nộp báo cáo").assertExists()
+        composeRule.onNodeWithText("Đã lưu báo cáo").assertExists()
     }
 
     @Test
