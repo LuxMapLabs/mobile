@@ -156,10 +156,13 @@ interface WorkOrderCompletionDao {
         SELECT photo.photoId || ':review'
         FROM local_pole_photo AS photo
         WHERE photo.workOrderId = :workOrderId AND photo.draftFinalCvState IS NOT NULL
-            AND photo.photoId = (
-                SELECT latest.photoId FROM local_pole_photo AS latest
+            AND NOT EXISTS (
+                SELECT 1 FROM local_survey_pole_skip AS skip
+                WHERE skip.workOrderId = photo.workOrderId AND skip.poleId = photo.poleId
+            )
+            AND photo.rowid = (
+                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
                 WHERE latest.workOrderId = photo.workOrderId AND latest.poleId = photo.poleId
-                ORDER BY latest.capturedAt DESC, latest.rowid DESC LIMIT 1
             )
         """,
     )
@@ -170,17 +173,41 @@ interface WorkOrderCompletionDao {
         """
         SELECT photo.photoId FROM local_pole_photo AS photo
         WHERE photo.workOrderId = :workOrderId
-            AND photo.photoId = (
-                SELECT latest.photoId FROM local_pole_photo AS latest
+            AND NOT EXISTS (
+                SELECT 1 FROM local_survey_pole_skip AS skip
+                WHERE skip.workOrderId = photo.workOrderId AND skip.poleId = photo.poleId
+            )
+            AND photo.rowid = (
+                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
                 WHERE latest.workOrderId = photo.workOrderId AND latest.poleId = photo.poleId
-                ORDER BY latest.capturedAt DESC, latest.rowid DESC LIMIT 1
             )
         """,
     )
     suspend fun latestPoleMediaIds(workOrderId: String): List<String>
 
-    @Query("SELECT status FROM sync_queue WHERE clientOpId = :clientOpId ORDER BY id DESC LIMIT 1")
-    suspend fun operationStatus(clientOpId: String): String?
+    @Query(
+        """
+        SELECT COALESCE(
+            (SELECT status FROM sync_queue WHERE clientOpId = :photoId
+                AND (status != 'done' OR photo.serverPhotoId IS NOT NULL) ORDER BY id DESC LIMIT 1),
+            CASE WHEN photo.serverPhotoId IS NOT NULL THEN 'done' END
+        )
+        FROM local_pole_photo AS photo WHERE photo.workOrderId = :workOrderId AND photo.photoId = :photoId
+        """,
+    )
+    suspend fun surveyMediaStatus(
+        workOrderId: String,
+        photoId: String,
+    ): String?
+
+    @Query(
+        """
+        SELECT photo.photoId FROM local_pole_photo AS photo
+        JOIN local_survey_pole_skip AS skip USING (workOrderId, poleId)
+        WHERE photo.workOrderId = :workOrderId
+        """,
+    )
+    suspend fun skippedSurveyMediaIds(workOrderId: String): List<String>
 
     @Query("DELETE FROM sync_queue WHERE id = :id AND status = 'failed'")
     suspend fun deleteFailedOperation(id: Long)
@@ -250,21 +277,40 @@ interface WorkOrderCompletionDao {
         now: Instant,
     )
 
-    @Query("DELETE FROM local_work_order_completion WHERE workOrderId = :workOrderId AND submitStatus = 'failed'")
-    suspend fun deleteFailedCompletion(workOrderId: String)
+    @Query("DELETE FROM sync_queue WHERE id = :id AND status IN ('failed', 'conflict')")
+    suspend fun deleteTerminalSurveyOperation(id: Long)
+
+    @Query(
+        "DELETE FROM local_work_order_completion WHERE workOrderId = :workOrderId " +
+            "AND clientOpId = :clientOpId AND submitStatus IN ('failed', 'conflict')",
+    )
+    suspend fun deleteTerminalSurveyCompletion(
+        workOrderId: String,
+        clientOpId: String,
+    )
 
     @Transaction
-    suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
-        val operation = failedEvidenceCompletion(workOrderId) ?: return false
+    suspend fun reopenFailedSurvey(
+        workOrderId: String,
+        checkedConflictId: String? = null,
+    ): Boolean {
+        val report = completionByWorkOrderId(workOrderId) ?: return false
+        if (report.submitStatus != "failed" &&
+            (report.submitStatus != "conflict" || report.clientOpId != checkedConflictId)
+        ) {
+            return false
+        }
+        val operation =
+            submissionOperation(report.clientOpId, "complete_work_order")
+                ?.takeIf { it.status == report.submitStatus } ?: return false
         val payload = Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
         resetExhaustedOperations(payload.poleMediaClientOpIds.orEmpty(), Instant.now())
         payload.poleReviewClientOpIds.orEmpty().forEach { reviewId ->
             submissionOperation(reviewId, "submit_pole_photo_review")
-                ?.takeIf { it.status == "failed" }
-                ?.let { deleteFailedOperation(it.id) }
+                ?.let { deleteTerminalSurveyOperation(it.id) }
         }
-        deleteFailedOperation(operation.id)
-        deleteFailedCompletion(workOrderId)
+        deleteTerminalSurveyOperation(operation.id)
+        deleteTerminalSurveyCompletion(workOrderId, report.clientOpId)
         return true
     }
 

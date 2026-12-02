@@ -70,19 +70,27 @@ class CompleteWorkOrderSyncHandler
                 return SyncOpResult.Failed("Evidence upload failed: ${failed.key}")
             }
             if (evidenceStates.values.any { it != "done" }) return SyncOpResult.WaitingForDependency
-            // A media row without a queue op has nothing left to send, so only queued ops count.
+            // Older staged reports may still reference media from a skipped pole.
+            val skippedMedia =
+                if (payload.poleMediaClientOpIds.isNullOrEmpty() && payload.poleReviewClientOpIds.isNullOrEmpty()) {
+                    emptySet()
+                } else {
+                    dao.skippedSurveyMediaIds(payload.workOrderId).toSet()
+                }
             val mediaStates =
-                payload.poleMediaClientOpIds.orEmpty().mapNotNull { id -> dao.operationStatus(id)?.let { id to it } }
-            val blockedMedia = mediaStates.firstOrNull { it.second in terminalReviewErrors }
+                (payload.poleMediaClientOpIds.orEmpty() - skippedMedia).associateWith {
+                    dao.surveyMediaStatus(payload.workOrderId, it)
+                }
+            val blockedMedia = mediaStates.entries.firstOrNull { it.value == null || it.value in terminalReviewErrors }
             if (blockedMedia != null) {
                 dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
-                return SyncOpResult.Failed("Pole media upload failed: ${blockedMedia.first}")
+                return SyncOpResult.Failed("Pole media upload failed: ${blockedMedia.key}")
             }
-            if (mediaStates.any { it.second != "done" }) return SyncOpResult.WaitingForDependency
+            if (mediaStates.values.any { it != "done" }) return SyncOpResult.WaitingForDependency
             val reviewStates =
-                payload.poleReviewClientOpIds.orEmpty().associateWith {
-                    dao.submissionOperation(it, "submit_pole_photo_review")?.status
-                }
+                payload.poleReviewClientOpIds.orEmpty()
+                    .filterNot { it.removeSuffix(":review") in skippedMedia }
+                    .associateWith { dao.submissionOperation(it, "submit_pole_photo_review")?.status }
             val blockedReview =
                 reviewStates.entries.firstOrNull { it.value == null || it.value in terminalReviewErrors }
             if (blockedReview != null) {

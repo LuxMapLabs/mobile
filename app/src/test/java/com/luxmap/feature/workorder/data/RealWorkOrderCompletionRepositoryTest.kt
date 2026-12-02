@@ -52,6 +52,32 @@ private fun syncOp(
 
 class RealWorkOrderCompletionRepositoryTest {
     @Test
+    fun `a conflicted survey reopens only when the server still permits completion`() =
+        runTest {
+            val dao = mockk<WorkOrderCompletionDao>()
+            val api = mockk<WorkOrdersApi>()
+            val syncQueueManager = mockk<SyncQueueManager>(relaxed = true)
+            val repository =
+                RealWorkOrderCompletionRepository(dao, syncQueueManager, mockk(), mockk(), api)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns syncCompletion("WO-1", "OP-1", "conflict")
+            val remote =
+                mockk<WorkOrderDetailDto> {
+                    every { taskKind } returns "survey"
+                    every { woStatus } returns "in_progress"
+                    every { allowedActions } returns emptyList()
+                }
+            coEvery { api.detail("WO-1") } returns remote
+
+            assertFalse(repository.reopenFailedSurvey("WO-1"))
+            coVerify(exactly = 0) { dao.reopenFailedSurvey(any(), any()) }
+
+            every { remote.allowedActions } returns listOf("complete")
+            coEvery { dao.reopenFailedSurvey("WO-1", "OP-1") } returns true
+            assertEquals(true, repository.reopenFailedSurvey("WO-1"))
+            coVerify(exactly = 1) { syncQueueManager.triggerSync() }
+        }
+
+    @Test
     fun `syncNow starts a sync pass right away`() =
         runTest {
             val syncQueueManager = mockk<SyncQueueManager>(relaxed = true)
