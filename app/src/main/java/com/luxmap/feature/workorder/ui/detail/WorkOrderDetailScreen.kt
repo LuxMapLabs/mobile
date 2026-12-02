@@ -607,7 +607,9 @@ private fun WorkOrderDetailContent(
             WorkOrderSummaryCard(
                 detail = detail,
                 segmentLabels = state.poleLabels.segmentLabels,
-                showSubmittedBadge = hasActiveLocalCompletion,
+                showSubmittedBadge =
+                    hasActiveLocalCompletion &&
+                        (kind != WorkOrderTaskKind.SURVEY || state.syncStatus() == SyncStatus.DONE),
                 syncStatus = state.syncStatus(),
             )
             if (state.hasDraft && !hasActiveLocalCompletion && !state.justSubmitted) {

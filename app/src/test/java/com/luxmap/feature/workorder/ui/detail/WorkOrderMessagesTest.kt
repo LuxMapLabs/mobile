@@ -97,6 +97,17 @@ class WorkOrderMessagesTest {
     }
 
     @Test
+    fun `a survey report queued offline is shown as waiting to send`() {
+        val result =
+            messages(
+                detail(woStatus = "in_progress").copy(taskKind = "survey"),
+                submitted = true,
+                syncStatus = SyncStatus.QUEUED_OFFLINE,
+            )
+        assertEquals("Báo cáo đang chờ gửi", result.prominent?.title)
+    }
+
+    @Test
     fun `a synced or server done order only says it is waiting for review`() {
         val synced = messages(detail(woStatus = "in_progress"), submitted = true, syncStatus = SyncStatus.DONE)
         val done = messages(detail(woStatus = "done"))

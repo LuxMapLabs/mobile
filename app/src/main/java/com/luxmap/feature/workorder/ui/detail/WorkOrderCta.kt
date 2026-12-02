@@ -91,7 +91,17 @@ internal fun workOrderCtaState(
             )
         "complete" in detail.allowedActions && state.hasActiveLocalCompletion() ->
             WorkOrderCtaState(
-                text = "Đã nộp báo cáo",
+                text =
+                    if (kind == WorkOrderTaskKind.SURVEY) {
+                        when (state.syncStatus()) {
+                            SyncStatus.CONFLICT -> "Báo cáo có xung đột"
+                            SyncStatus.FAILED -> "Báo cáo chưa gửi được"
+                            SyncStatus.DONE -> "Đã nộp báo cáo"
+                            else -> "Báo cáo đang chờ gửi"
+                        }
+                    } else {
+                        "Đã nộp báo cáo"
+                    },
                 icon = Icons.Rounded.HourglassTop,
                 enabled = false,
                 onClick = {},
