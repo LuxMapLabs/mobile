@@ -53,6 +53,7 @@ class UploadPoleVideoSyncHandler
                             )
                         dao.updateServerPhotoId(photo.photoId, response.photoId)
                         serverPhotoId = response.photoId
+                        response.video?.let { dao.updateVideoUrl(photo.photoId, it.videoUrl) }
                         response.aiStatus?.let { aiStatus ->
                             dao.updateUploadAiResult(
                                 photoId = photo.photoId,

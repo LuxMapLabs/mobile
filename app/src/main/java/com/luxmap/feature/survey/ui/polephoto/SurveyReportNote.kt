@@ -24,9 +24,16 @@ internal fun surveyReportNote(
             "Bỏ qua ${skipped.size} cột: " +
             skipped.joinToString("; ") { "${it.poleId} (${it.skipReason})" } + "."
     }
-    val unsure = answered.filter { it.observation == Observation.UNSURE }
-    if (unsure.isNotEmpty()) {
-        sections += "Không rõ ${unsure.size} cột: ${unsure.joinToString(", ") { it.poleId }}."
+    val settled = answered.filter { it.confirmedStatus != null && it.confirmedStatus != it.observation }
+    if (settled.isNotEmpty()) {
+        sections +=
+            "Chốt lại ở bước kiểm tra ${settled.size} cột: " +
+            settled.joinToString(", ") { "${it.poleId} (${it.observation?.label} → ${it.confirmedStatus?.label})" } +
+            "."
+    }
+    val awaitingAi = answered.filter { it.reviewGroup() == SurveyReviewGroup.AWAITING_AI }
+    if (awaitingAi.isNotEmpty()) {
+        sections += "Chưa đối chiếu AI ${awaitingAi.size} cột: ${awaitingAi.joinToString(", ") { it.poleId }}."
     }
     val fromGallery = answered.filter { row -> row.filePath?.let(::mediaCaptureSource) == "gallery" }
     if (fromGallery.isNotEmpty()) {

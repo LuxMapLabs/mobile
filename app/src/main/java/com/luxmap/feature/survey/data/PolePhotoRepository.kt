@@ -10,7 +10,14 @@ interface PolePhotoRepository {
 
     fun observeUploadStatuses(photoIds: List<String>): Flow<Map<String, String>>
 
-    suspend fun acknowledgeAiComparison(
+    suspend fun confirmStatus(
+        workOrderId: String,
+        localMediaId: String,
+        status: String,
+        note: String?,
+    )
+
+    suspend fun clearConfirmation(
         workOrderId: String,
         localMediaId: String,
     )

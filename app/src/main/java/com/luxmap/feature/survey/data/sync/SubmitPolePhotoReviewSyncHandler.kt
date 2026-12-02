@@ -37,7 +37,7 @@ class SubmitPolePhotoReviewSyncHandler
                         serverPhotoId,
                         PolePhotoReviewRequestDto(
                             finalCvState = draftFinalCvState,
-                            reviewNote = photo.draftReviewNote ?: observationNote(photo, draftFinalCvState),
+                            reviewNote = reviewNote(photo, draftFinalCvState),
                         ),
                     )
                 dao.updateAiResult(
@@ -72,13 +72,22 @@ class SubmitPolePhotoReviewSyncHandler
         // The server requires a note whenever the label differs from the AI's cv_state. A label the
         // engineer picked at the pole before seeing any AI result explains itself, so say that
         // instead of making them type a reason.
-        private fun observationNote(
+        private fun reviewNote(
             photo: LocalPolePhotoEntity,
             finalCvState: String,
-        ): String? =
-            OBSERVATION_NOTE.takeIf { photo.engineerObservation == finalCvState && photo.cvState != finalCvState }
+        ): String? {
+            val typed = photo.draftReviewNote?.trim()?.takeIf { it.isNotEmpty() }
+            val differsFromAi = photo.cvState != finalCvState
+            if (photo.aiComparisonAcknowledged) {
+                return listOfNotNull(CONFIRMED_NOTE.takeIf { differsFromAi }, typed)
+                    .joinToString(" ")
+                    .ifEmpty { null }
+            }
+            return typed ?: OBSERVATION_NOTE.takeIf { photo.engineerObservation == finalCvState && differsFromAi }
+        }
 
         private companion object {
             const val OBSERVATION_NOTE = "Kỹ sư quan sát trực tiếp tại cột, chọn trước khi có kết quả AI."
+            const val CONFIRMED_NOTE = "Kỹ sư đã xem lại ảnh và chốt trạng thái ở bước kiểm tra trước khi gửi."
         }
     }

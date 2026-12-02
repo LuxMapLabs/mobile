@@ -42,6 +42,9 @@ data class PoleListRowState(
     val observedAfterAi: Boolean = false,
     val localMediaId: String? = null,
     val isAiComparisonAcknowledged: Boolean = false,
+    val chosenStatus: Observation? = null,
+    val remoteFrameUrl: String? = null,
+    val videoUrl: String? = null,
 ) {
     // Every route pole needs an answer before "Hoàn tất": a labelled photo, a skip reason, or a
     // confirmed AI result for a video.
@@ -59,32 +62,22 @@ data class PoleListRowState(
 
     val canCompareWithAi: Boolean
         get() = skipReason == null && !isUploadRejected && observation != null && filePath != null
+
+    val confirmedStatus: Observation?
+        get() = chosenStatus?.takeIf { isAiComparisonAcknowledged && it != Observation.UNSURE }
 }
 
-// A pole on the end-of-route check: the AI either read the photo differently from the engineer
-// or could not decide. Never changes the engineer's label by itself.
-data class AiMismatch(
-    val poleId: String,
-    val position: Int?,
-    val filePath: String,
-    val observation: Observation,
-    val cvState: String?,
-    val confidence: Double?,
-    val mediaType: String = "photo",
-    val displayCode: String = poleId,
-    val localMediaId: String? = null,
-    val isAcknowledged: Boolean = false,
-)
+enum class SurveyReviewGroup { NEEDS_CONFIRMATION, MATCHES_AI, AWAITING_AI }
 
-fun PoleListRowState.aiMismatch(): AiMismatch? {
+fun PoleListRowState.reviewGroup(): SurveyReviewGroup? {
     if (!canCompareWithAi) return null
     val seen = observation ?: return null
-    val path = filePath ?: return null
-    if (aiStatus == null || (isConclusive(cvState) && cvState == seen.wireValue)) return null
-    return AiMismatch(
-        poleId, position, path, seen, cvState, confidence, mediaType, displayCode, localMediaId,
-        isAiComparisonAcknowledged,
-    )
+    return when {
+        seen == Observation.UNSURE -> SurveyReviewGroup.NEEDS_CONFIRMATION
+        aiStatus == null -> SurveyReviewGroup.AWAITING_AI
+        isConclusive(cvState) && cvState == seen.wireValue -> SurveyReviewGroup.MATCHES_AI
+        else -> SurveyReviewGroup.NEEDS_CONFIRMATION
+    }
 }
 
 enum class SurveySubmissionStatus {
@@ -121,18 +114,13 @@ sealed interface PoleListUiState {
         val isCompleted: Boolean get() = submissionStatus != SurveySubmissionStatus.EDITING
         val remainingCount: Int get() = poles.count { !it.isCovered }
         val nextRemainingCode: String? get() = poles.firstOrNull { !it.isCovered }?.displayCode
-        val canComplete: Boolean get() = !isCompleted && poles.isNotEmpty() && remainingCount == 0
-        val aiMismatches: List<AiMismatch> get() = poles.mapNotNull { it.aiMismatch() }
-
-        val aiAgreementCount: Int
-            get() =
-                poles.count {
-                    it.canCompareWithAi && it.aiStatus != null && isConclusive(it.cvState) &&
-                        it.cvState == it.observation?.wireValue
-                }
-
-        // Labelled photos the AI has not read yet (still queued, or offline).
-        val awaitingAiCount: Int get() = poles.count { it.canCompareWithAi && it.aiStatus == null }
+        val needsConfirmation: List<PoleListRowState>
+            get() = poles.filter { it.reviewGroup() == SurveyReviewGroup.NEEDS_CONFIRMATION }
+        val unconfirmedCount: Int get() = needsConfirmation.count { it.confirmedStatus == null }
+        val canComplete: Boolean
+            get() = !isCompleted && poles.isNotEmpty() && remainingCount == 0 && unconfirmedCount == 0
+        val aiAgreementCount: Int get() = poles.count { it.reviewGroup() == SurveyReviewGroup.MATCHES_AI }
+        val awaitingAiCount: Int get() = poles.count { it.reviewGroup() == SurveyReviewGroup.AWAITING_AI }
 
         val onCount: Int get() = countOf(Observation.ON)
         val offCount: Int get() = countOf(Observation.OFF)

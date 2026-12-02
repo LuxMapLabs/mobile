@@ -11,4 +11,5 @@ data class PolePhotoUploadResponseDto(
     val confidence: Double? = null,
     @SerialName("model_version") val modelVersion: String? = null,
     @SerialName("analyzed_at") val analyzedAt: String? = null,
+    val video: PolePhotoVideoDto? = null,
 )

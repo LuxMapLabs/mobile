@@ -161,6 +161,9 @@ class PoleListViewModelTest {
                             identification = pole1,
                             filePath = "/data/POLE-1.jpg",
                             localMediaId = "PH-POLE-1",
+                            remoteFrameUrl =
+                                "/api/v1/work-orders/$WORK_ORDER_ID/pole-photos/SERVER-PH-POLE-1/thumbnail"
+                                    .toAbsoluteMediaUrl(),
                         ),
                         PoleListRowState(
                             "POLE-2",
@@ -1074,53 +1077,115 @@ class PoleListViewModelTest {
             }
         }
 
+    private fun confirmationViewModel(
+        photos: MutableStateFlow<List<LocalPolePhotoEntity>>,
+        polePhotoRepository: PolePhotoRepository,
+    ): PoleListViewModel {
+        val pole = PoleListItem("POLE-1", 1, lat = null, lng = null, fixtureStatus = "normal")
+        val poleListRepository = mockk<PoleListRepository>()
+        val completionRepository = mockk<WorkOrderCompletionRepository>(relaxed = true)
+        coEvery { poleListRepository.poles(WORK_ORDER_ID) } returns
+            Result.success(PoleListResult(listOf(pole), isStale = false))
+        every { polePhotoRepository.observeSkips(WORK_ORDER_ID) } returns flowOf(emptyList())
+        every { polePhotoRepository.observePhotos(WORK_ORDER_ID) } returns photos
+        every { polePhotoRepository.observeUploadStatuses(any()) } answers {
+            flowOf(firstArg<List<String>>().associateWith { "done" })
+        }
+        every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns flowOf(null)
+        return PoleListViewModel(
+            savedStateHandle(),
+            poleListRepository,
+            polePhotoRepository,
+            completionRepository,
+            mockk<TokenStore>(relaxed = true),
+            luxReadings(),
+        )
+    }
+
     @Test
-    fun `confirming an AI comparison keeps the engineer's label for that photo only`() =
+    fun `a pole the AI read differently blocks sending until its status is confirmed`() =
         runTest {
-            val pole = PoleListItem("POLE-1", 1, lat = null, lng = null, fixtureStatus = "normal")
-            val poleListRepository = mockk<PoleListRepository>()
-            val polePhotoRepository = mockk<PolePhotoRepository>()
-            val completionRepository = mockk<WorkOrderCompletionRepository>(relaxed = true)
-            coEvery { poleListRepository.poles(WORK_ORDER_ID) } returns
-                Result.success(PoleListResult(listOf(pole), isStale = false))
-            every { polePhotoRepository.observeSkips(WORK_ORDER_ID) } returns flowOf(emptyList())
             val original =
                 photo("POLE-1", serverPhotoId = "S-1", aiStatus = "available", cvState = "on")
-                    .copy(engineerObservation = "off", confidence = 0.9)
+                    .copy(engineerObservation = "off", draftFinalCvState = "off", confidence = 0.9)
             val photos = MutableStateFlow(listOf(original))
-            every { polePhotoRepository.observePhotos(WORK_ORDER_ID) } returns photos
-            coEvery { polePhotoRepository.acknowledgeAiComparison(WORK_ORDER_ID, original.photoId) } coAnswers {
-                photos.value = listOf(original.copy(aiComparisonAcknowledged = true))
+            val polePhotoRepository = mockk<PolePhotoRepository>()
+            coEvery { polePhotoRepository.confirmStatus(WORK_ORDER_ID, original.photoId, "on", "Đèn sáng") } coAnswers {
+                photos.value = listOf(original.copy(draftFinalCvState = "on", aiComparisonAcknowledged = true))
             }
-            every { polePhotoRepository.observeUploadStatuses(listOf("PH-POLE-1")) } returns
-                flowOf(mapOf("PH-POLE-1" to "done"))
-            every { polePhotoRepository.observeUploadStatuses(listOf("PH-2")) } returns flowOf(mapOf("PH-2" to "done"))
-            every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns flowOf(null)
-            val vm =
-                PoleListViewModel(
-                    savedStateHandle(),
-                    poleListRepository,
-                    polePhotoRepository,
-                    completionRepository,
-                    mockk<TokenStore>(relaxed = true),
-                    luxReadings(),
-                )
+            coEvery { polePhotoRepository.clearConfirmation(WORK_ORDER_ID, original.photoId) } coAnswers {
+                photos.value = listOf(original)
+            }
+            val vm = confirmationViewModel(photos, polePhotoRepository)
 
             vm.uiState.test {
-                awaitItem() // Loading
-                val success = awaitItem() as PoleListUiState.Success
-                val row = success.poles.single()
-                assertEquals(Observation.OFF, row.observation)
-                assertEquals(null, row.aiVerdict)
-                assertEquals(true, success.canComplete)
-                assertEquals(false, success.aiMismatches.single().isAcknowledged)
-                vm.onConfirmAiComparison(original.photoId)
-                val confirmed = (awaitItem() as PoleListUiState.Success).aiMismatches.single()
-                assertEquals(true, confirmed.isAcknowledged)
-                assertEquals(Observation.OFF, confirmed.observation)
+                awaitItem()
+                val before = awaitItem() as PoleListUiState.Success
+                assertEquals(SurveyReviewGroup.NEEDS_CONFIRMATION, before.poles.single().reviewGroup())
+                assertEquals(1, before.unconfirmedCount)
+                assertEquals(false, before.canComplete)
 
-                photos.value = listOf(original.copy(photoId = "PH-2", serverPhotoId = "S-2"), original)
-                assertEquals(false, (awaitItem() as PoleListUiState.Success).aiMismatches.single().isAcknowledged)
+                vm.onConfirmStatus(original.photoId, Observation.ON, "Đèn sáng")
+                val confirmed = awaitItem() as PoleListUiState.Success
+                assertEquals(Observation.ON, confirmed.poles.single().confirmedStatus)
+                assertEquals(Observation.OFF, confirmed.poles.single().observation)
+                assertEquals(SurveyReviewGroup.NEEDS_CONFIRMATION, confirmed.poles.single().reviewGroup())
+                assertEquals(true, confirmed.canComplete)
+
+                vm.onChangeStatus(original.photoId)
+                val changed = awaitItem() as PoleListUiState.Success
+                assertEquals(null, changed.poles.single().confirmedStatus)
+                assertEquals(false, changed.canComplete)
             }
+        }
+
+    @Test
+    fun `an unsure pole can only be settled to lit or off`() =
+        runTest {
+            val original = photo("POLE-1", serverPhotoId = "S-1").copy(engineerObservation = "unsure")
+            val photos = MutableStateFlow(listOf(original))
+            val polePhotoRepository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm = confirmationViewModel(photos, polePhotoRepository)
+
+            vm.uiState.test {
+                awaitItem()
+                val state = awaitItem() as PoleListUiState.Success
+                assertEquals(SurveyReviewGroup.NEEDS_CONFIRMATION, state.poles.single().reviewGroup())
+                assertEquals(false, state.canComplete)
+
+                vm.onConfirmStatus(original.photoId, Observation.UNSURE)
+                vm.onConfirmStatus(original.photoId, Observation.OFF)
+                dispatcher.scheduler.advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            coVerify(exactly = 0) { polePhotoRepository.confirmStatus(any(), any(), "unsure", any()) }
+            coVerify { polePhotoRepository.confirmStatus(WORK_ORDER_ID, original.photoId, "off", null) }
+        }
+
+    @Test
+    fun `a pole that agrees with the AI cannot be confirmed again`() =
+        runTest {
+            val original =
+                photo("POLE-1", serverPhotoId = "S-1", aiStatus = "available", cvState = "on")
+                    .copy(engineerObservation = "on", draftFinalCvState = "on")
+            val photos = MutableStateFlow(listOf(original))
+            val polePhotoRepository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm = confirmationViewModel(photos, polePhotoRepository)
+
+            vm.uiState.test {
+                awaitItem()
+                val state = awaitItem() as PoleListUiState.Success
+                assertEquals(SurveyReviewGroup.MATCHES_AI, state.poles.single().reviewGroup())
+                assertEquals(
+                    "/api/v1/work-orders/$WORK_ORDER_ID/pole-photos/S-1/thumbnail",
+                    state.poles.single().remoteFrameUrl?.substringAfter("5141"),
+                )
+                assertEquals(true, state.canComplete)
+
+                vm.onConfirmStatus(original.photoId, Observation.OFF)
+                dispatcher.scheduler.advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            coVerify(exactly = 0) { polePhotoRepository.confirmStatus(any(), any(), any(), any()) }
         }
 }

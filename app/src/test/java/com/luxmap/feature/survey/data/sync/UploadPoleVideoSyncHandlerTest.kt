@@ -6,12 +6,14 @@ import com.luxmap.core.sync.SyncOpResult
 import com.luxmap.feature.survey.data.dao.PolePhotoDao
 import com.luxmap.feature.survey.data.dto.PolePhotoItemDto
 import com.luxmap.feature.survey.data.dto.PolePhotoUploadResponseDto
+import com.luxmap.feature.survey.data.dto.PolePhotoVideoDto
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -83,6 +85,43 @@ class UploadPoleVideoSyncHandlerTest {
             assertTrue(result is SyncOpResult.Done)
             coVerify { dao.updateServerPhotoId("PHOTO-1", "PPH-000002") }
         }
+
+    @Test
+    fun `a successful upload keeps the server video address, since the local clip is deleted next`() =
+        runTest {
+            val tempFile = File.createTempFile("pole-video", ".mp4").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
+            val dao = mockk<PolePhotoDao>(relaxed = true)
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
+            coEvery {
+                api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
+            } returns
+                PolePhotoUploadResponseDto(
+                    photoId = "PPH-000002",
+                    video = PolePhotoVideoDto("/api/v1/work-orders/WO-1/pole-photos/PPH-000002/video"),
+                )
+            val handler = UploadPoleVideoSyncHandler(api, dao)
+
+            handler.handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
+
+            coVerify { dao.updateVideoUrl("PHOTO-1", "/api/v1/work-orders/WO-1/pole-photos/PPH-000002/video") }
+            assertFalse(tempFile.exists())
+        }
+
+    @Test
+    fun `the upload response reads the video address the server sends`() {
+        val body =
+            """
+            {"photo_id":"PPH-000002","ai_status":"available","cv_state":"on",
+             "video":{"duration_ms":4000,"byte_count":10,"video_url":"/api/v1/work-orders/WO-1/pole-photos/PPH-000002/video"}}
+            """.trimIndent()
+
+        val response = Json { ignoreUnknownKeys = true }.decodeFromString<PolePhotoUploadResponseDto>(body)
+
+        assertEquals("/api/v1/work-orders/WO-1/pole-photos/PPH-000002/video", response.video?.videoUrl)
+    }
 
     @Test
     fun `a successful upload deletes the local clip file`() =

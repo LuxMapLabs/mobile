@@ -182,14 +182,30 @@ class PoleListViewModel
                 }
         }
 
-        fun onConfirmAiComparison(localMediaId: String) {
+        fun onConfirmStatus(
+            localMediaId: String,
+            status: Observation,
+            note: String? = null,
+        ) {
+            if (status == Observation.UNSURE) return
+            editConfirmation(localMediaId) {
+                polePhotoRepository.confirmStatus(workOrderId, localMediaId, status.wireValue, note)
+            }
+        }
+
+        fun onChangeStatus(localMediaId: String) {
+            editConfirmation(localMediaId) { polePhotoRepository.clearConfirmation(workOrderId, localMediaId) }
+        }
+
+        private fun editConfirmation(
+            localMediaId: String,
+            write: suspend () -> Unit,
+        ) {
             val state = _uiState.value as? PoleListUiState.Success ?: return
-            if (state.isCompleted) return
-            val comparison = state.aiMismatches.firstOrNull { it.localMediaId == localMediaId } ?: return
-            if (comparison.isAcknowledged) return
+            if (state.isCompleted || state.needsConfirmation.none { it.localMediaId == localMediaId }) return
             viewModelScope.launch {
                 try {
-                    polePhotoRepository.acknowledgeAiComparison(workOrderId, localMediaId)
+                    write()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -237,6 +253,8 @@ class PoleListViewModel
             val locationFromDevice: Boolean,
             val observedAfterAi: Boolean,
             val aiComparisonAcknowledged: Boolean,
+            val chosenStatus: Observation?,
+            val videoUrl: String?,
         )
 
         private fun load() {
@@ -290,6 +308,11 @@ class PoleListViewModel
                                                     locationFromDevice = photo.locationFromDevice,
                                                     observedAfterAi = photo.observedAfterAi,
                                                     aiComparisonAcknowledged = photo.aiComparisonAcknowledged,
+                                                    chosenStatus =
+                                                        Observation.fromWire(
+                                                            photo.draftFinalCvState ?: photo.finalCvState,
+                                                        ),
+                                                    videoUrl = photo.videoUrl,
                                                 )
                                             }
                                         }
@@ -333,6 +356,13 @@ class PoleListViewModel
                                             observedAfterAi = info?.observedAfterAi ?: false,
                                             localMediaId = info?.photoId,
                                             isAiComparisonAcknowledged = info?.aiComparisonAcknowledged == true,
+                                            chosenStatus = info?.chosenStatus,
+                                            videoUrl = info?.videoUrl,
+                                            remoteFrameUrl =
+                                                info?.serverPhotoId?.let {
+                                                    "/api/v1/work-orders/$workOrderId/pole-photos/$it/thumbnail"
+                                                        .toAbsoluteMediaUrl()
+                                                },
                                         )
                                     },
                                 isStale = result.isStale,
