@@ -344,6 +344,7 @@ private fun PoleVideoPreview(
         poleId = poleId,
         isSaving = isSaving,
         footer = footer,
+        fillStage = true,
         onClose = onClose,
         actions = {
             ObservationActions(

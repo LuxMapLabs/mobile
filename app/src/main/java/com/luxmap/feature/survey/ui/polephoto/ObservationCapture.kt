@@ -1,5 +1,6 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxTextButton
@@ -36,7 +39,7 @@ import com.luxmap.core.ui.components.LuxTextButton
 // The Field Engineer's own label for a pole photo, picked right after the shutter.
 enum class Observation(val wireValue: String, val label: String, val icon: ImageVector) {
     ON("on", "Sáng", Icons.Rounded.WbIncandescent),
-    OFF("off", "Tắt", Icons.Rounded.Lightbulb),
+    OFF("off", "Tắt", Icons.Outlined.Lightbulb),
     UNSURE("unsure", "Không rõ", Icons.Rounded.Help),
     ;
 
@@ -97,48 +100,57 @@ fun ObservationActions(
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ObservationButton(
                 observation = Observation.ON,
+                condition = AssetCondition.NORMAL,
                 enabled = !isSaving && observeEnabled,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
             ObservationButton(
                 observation = Observation.OFF,
+                condition = AssetCondition.OUT,
                 enabled = !isSaving && observeEnabled,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
         }
-        LuxSecondaryButton(
-            text = Observation.UNSURE.label,
-            leadingIcon = Observation.UNSURE.icon,
-            onClick = { observe(Observation.UNSURE) },
-            enabled = !isSaving && observeEnabled,
-            modifier = Modifier.fillMaxWidth().testTag("observe_${Observation.UNSURE.wireValue}"),
-        )
-        LuxTextButton(
-            text = retakeLabel,
-            onClick = onRetake,
-            enabled = !isSaving,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            LuxSecondaryButton(
+                text = Observation.UNSURE.label,
+                leadingIcon = Observation.UNSURE.icon,
+                onClick = { observe(Observation.UNSURE) },
+                enabled = !isSaving && observeEnabled,
+                modifier = Modifier.weight(1f).testTag("observe_${Observation.UNSURE.wireValue}"),
+            )
+            LuxTextButton(
+                text = retakeLabel,
+                onClick = onRetake,
+                enabled = !isSaving,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
 @Composable
 private fun ObservationButton(
     observation: Observation,
+    condition: AssetCondition,
     enabled: Boolean,
     onClick: (Observation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = condition.badgeColors()
     Button(
         onClick = { onClick(observation) },
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
+        border = if (enabled) BorderStroke(2.dp, colors.text) else null,
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                containerColor = colors.background,
+                contentColor = colors.text,
+                disabledContainerColor = colors.background.copy(alpha = 0.4f),
+                disabledContentColor = colors.text.copy(alpha = 0.5f),
             ),
         modifier = modifier.heightIn(min = 72.dp).testTag("observe_${observation.wireValue}"),
     ) {

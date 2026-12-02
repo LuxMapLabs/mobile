@@ -340,6 +340,7 @@ private fun PolePhotoPreview(
         poleId = title,
         isSaving = isSaving,
         footer = footer,
+        fillStage = true,
         onClose = onClose,
         actions = { ObservationActions(isSaving, retakeLabel, onObserve, onRetake) },
         media = {
