@@ -36,6 +36,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
+import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -108,8 +109,9 @@ fun PoleGpsMeasureRoute(
                         }.isSuccess
                     }
                 if (copied) {
-                    previewPath = file.absolutePath
                     viewModel.onGalleryPhotoPicked(file, onBack)
+                    shrinkPhotoForUpload(file)
+                    previewPath = file.absolutePath
                 } else {
                     file.delete()
                     galleryError = "Không đọc được ảnh đã chọn. Hãy chọn ảnh khác."
@@ -152,7 +154,10 @@ fun PoleGpsMeasureRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
             val file = pendingFile
             if (success && file != null) {
-                previewPath = file.absolutePath
+                scope.launch {
+                    shrinkPhotoForUpload(file)
+                    previewPath = file.absolutePath
+                }
             } else {
                 onBack()
             }

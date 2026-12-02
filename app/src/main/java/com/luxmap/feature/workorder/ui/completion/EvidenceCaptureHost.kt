@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -26,9 +27,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.feature.workorder.data.EvidenceKind
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -38,6 +41,7 @@ fun EvidenceCaptureHost(
     viewModel: EvidenceCaptureViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
     var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
     var launchError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -48,7 +52,10 @@ fun EvidenceCaptureHost(
             val file = pendingPath?.let(::File)
             pendingPath = null
             if (success && file != null) {
-                viewModel.onPhotoCaptured(file) {}
+                scope.launch {
+                    shrinkPhotoForUpload(file)
+                    viewModel.onPhotoCaptured(file) {}
+                }
             } else {
                 file?.delete()
             }
