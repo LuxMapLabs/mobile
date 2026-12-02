@@ -1,8 +1,6 @@
 package com.luxmap.feature.survey.ui.polephoto
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,9 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.Help
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WbIncandescent
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -174,20 +169,11 @@ private fun ConfirmedStatus(
 @Composable
 private fun MediaThumbnail(row: PoleListRowState) {
     if (row.mediaType == "video") {
-        Box(
-            modifier =
-                Modifier
-                    .size(88.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Videocam,
-                contentDescription = "Video cột ${row.displayCode}",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        VideoFrameThumbnail(
+            path = row.filePath,
+            contentDescription = "Video cột ${row.displayCode}",
+            modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
+        )
     } else {
         AsyncImage(
             model = row.filePath,
