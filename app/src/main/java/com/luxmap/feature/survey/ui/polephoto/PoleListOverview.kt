@@ -20,8 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.luxmap.core.theme.AssetCondition
-import com.luxmap.core.theme.BadgeColors
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxCard
@@ -42,14 +40,9 @@ internal fun PoleListOverview(
                 modifier = Modifier.fillMaxWidth().testTag("route_progress"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                LabelCount(Observation.ON, state.onCount, AssetCondition.NORMAL.badgeColors(), Modifier.weight(1f))
-                LabelCount(Observation.OFF, state.offCount, AssetCondition.OUT.badgeColors(), Modifier.weight(1f))
-                LabelCount(
-                    Observation.UNSURE,
-                    state.unsureCount,
-                    AssetCondition.UNKNOWN.badgeColors(),
-                    Modifier.weight(1f),
-                )
+                Observation.entries.forEach { observation ->
+                    LabelCount(observation, state.countOf(observation), Modifier.weight(1f))
+                }
             }
             if (state.skippedCount > 0) {
                 OverviewNote(text = "Bỏ qua ${state.skippedCount} cột")
@@ -72,9 +65,9 @@ internal fun PoleListOverview(
 private fun LabelCount(
     observation: Observation,
     count: Int,
-    colors: BadgeColors,
     modifier: Modifier = Modifier,
 ) {
+    val colors = observation.condition.badgeColors()
     Column(
         modifier =
             modifier

@@ -37,10 +37,15 @@ import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxTextButton
 
 // The Field Engineer's own label for a pole photo, picked right after the shutter.
-enum class Observation(val wireValue: String, val label: String, val icon: ImageVector) {
-    ON("on", "Sáng", Icons.Rounded.WbIncandescent),
-    OFF("off", "Tắt", Icons.Outlined.Lightbulb),
-    UNSURE("unsure", "Không rõ", Icons.Rounded.Help),
+enum class Observation(
+    val wireValue: String,
+    val label: String,
+    val icon: ImageVector,
+    val condition: AssetCondition,
+) {
+    ON("on", "Sáng", Icons.Rounded.WbIncandescent, AssetCondition.NORMAL),
+    OFF("off", "Tắt", Icons.Outlined.Lightbulb, AssetCondition.OUT),
+    UNSURE("unsure", "Không rõ", Icons.Rounded.Help, AssetCondition.UNKNOWN),
     ;
 
     companion object {
@@ -100,14 +105,12 @@ fun ObservationActions(
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ObservationButton(
                 observation = Observation.ON,
-                condition = AssetCondition.NORMAL,
                 enabled = !isSaving && observeEnabled,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
             ObservationButton(
                 observation = Observation.OFF,
-                condition = AssetCondition.OUT,
                 enabled = !isSaving && observeEnabled,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
@@ -134,12 +137,11 @@ fun ObservationActions(
 @Composable
 private fun ObservationButton(
     observation: Observation,
-    condition: AssetCondition,
     enabled: Boolean,
     onClick: (Observation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = condition.badgeColors()
+    val colors = observation.condition.badgeColors()
     Button(
         onClick = { onClick(observation) },
         enabled = enabled,

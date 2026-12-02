@@ -560,12 +560,7 @@ private fun PoleStatusLine(
     }
 }
 
-private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> =
-    when (this) {
-        Observation.ON -> Triple(AssetCondition.NORMAL, "Sáng", icon)
-        Observation.OFF -> Triple(AssetCondition.OUT, "Tắt", icon)
-        Observation.UNSURE -> Triple(AssetCondition.UNKNOWN, "Không rõ", icon)
-    }
+private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> = Triple(condition, label, icon)
 
 private fun PoleAiVerdict.badge(): Triple<AssetCondition, String, ImageVector> =
     when (this) {
