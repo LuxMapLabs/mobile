@@ -37,6 +37,8 @@ interface WorkOrderCompletionRepository {
 
     suspend fun retryEvidenceSubmission(workOrderId: String): Boolean
 
+    suspend fun syncNow()
+
     suspend fun reopenEvidenceSubmission(workOrderId: String): Boolean
 
     suspend fun reopenFailedSurvey(workOrderId: String): Boolean

@@ -114,6 +114,10 @@ class RealWorkOrderCompletionRepository
             return true
         }
 
+        override suspend fun syncNow() {
+            syncQueueManager.triggerSync()
+        }
+
         override suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
             if (!dao.reopenFailedSurvey(workOrderId)) return false
             syncQueueManager.triggerSync()
