@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.luxmap.core.database.AppDatabase
 import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
+import com.luxmap.feature.survey.data.entity.LocalSurveyPoleSkipEntity
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -94,22 +95,71 @@ class PolePhotoDaoTest {
                 assertEquals(2, rows.size)
                 assertEquals(setOf("POLE-1"), rows.map { it.poleId }.toSet())
             }
+        }
 
-            @Test
-            fun acknowledgingAiComparisonUpdatesOnlyTheCurrentMediaInTheWorkOrder() =
-                runTest {
-                    dao.insert(photo("FIRST").copy(engineerObservation = "off"))
-                    dao.insert(photo("SECOND").copy(engineerObservation = "on"))
+    @Test
+    fun acknowledgingAiComparisonUpdatesOnlyTheCurrentMediaInTheWorkOrder() =
+        runTest {
+            dao.insert(photo("FIRST").copy(engineerObservation = "off"))
+            dao.insert(photo("SECOND").copy(engineerObservation = "on"))
 
-                    dao.acknowledgeAiComparison("WO-2", "SECOND")
-                    assertEquals(false, dao.byId("SECOND")?.aiComparisonAcknowledged)
-                    dao.acknowledgeAiComparison("WO-1", "FIRST")
-                    assertEquals(false, dao.byId("FIRST")?.aiComparisonAcknowledged)
+            dao.acknowledgeAiComparison("WO-2", "SECOND")
+            assertEquals(false, dao.byId("SECOND")?.aiComparisonAcknowledged)
+            dao.acknowledgeAiComparison("WO-1", "FIRST")
+            assertEquals(false, dao.byId("FIRST")?.aiComparisonAcknowledged)
 
-                    dao.acknowledgeAiComparison("WO-1", "SECOND")
-                    assertEquals(true, dao.byId("SECOND")?.aiComparisonAcknowledged)
-                    assertEquals("on", dao.byId("SECOND")?.engineerObservation)
-                }
+            dao.acknowledgeAiComparison("WO-1", "SECOND")
+            assertEquals(true, dao.byId("SECOND")?.aiComparisonAcknowledged)
+            assertEquals("on", dao.byId("SECOND")?.engineerObservation)
+        }
+
+    @Test
+    fun confirmingAStatusKeepsTheCaptureLabelAndOnlyTouchesTheCurrentMedia() =
+        runTest {
+            dao.insert(photo("FIRST").copy(engineerObservation = "off", draftFinalCvState = "off"))
+            dao.insert(photo("SECOND").copy(engineerObservation = "unsure"))
+
+            dao.confirmStatus("WO-1", "FIRST", "on", "note")
+            assertEquals("off", dao.byId("FIRST")?.draftFinalCvState)
+            assertEquals(false, dao.byId("FIRST")?.aiComparisonAcknowledged)
+
+            dao.confirmStatus("WO-1", "SECOND", "off", "Bị cây che")
+            val confirmed = dao.byId("SECOND")
+            assertEquals("off", confirmed?.draftFinalCvState)
+            assertEquals("Bị cây che", confirmed?.draftReviewNote)
+            assertEquals(true, confirmed?.aiComparisonAcknowledged)
+            assertEquals("unsure", confirmed?.engineerObservation)
+        }
+
+    @Test
+    fun aSkippedPoleCannotBeConfirmed() =
+        runTest {
+            dao.insert(photo("ONLY").copy(engineerObservation = "on", draftFinalCvState = "on"))
+            dao.upsertSkip(LocalSurveyPoleSkipEntity("WO-1", "POLE-1", "Không tìm thấy cột", Instant.EPOCH))
+
+            dao.confirmStatus("WO-1", "ONLY", "off", null)
+
+            assertEquals("on", dao.byId("ONLY")?.draftFinalCvState)
+            assertEquals(false, dao.byId("ONLY")?.aiComparisonAcknowledged)
+        }
+
+    @Test
+    fun clearingAConfirmationGoesBackToTheCaptureLabel() =
+        runTest {
+            dao.insert(photo("LABELLED", poleId = "POLE-1").copy(engineerObservation = "on"))
+            dao.insert(photo("UNSURE", poleId = "POLE-2").copy(engineerObservation = "unsure"))
+            dao.confirmStatus("WO-1", "LABELLED", "off", "note")
+            dao.confirmStatus("WO-1", "UNSURE", "on", null)
+
+            dao.clearConfirmation("WO-1", "LABELLED")
+            dao.clearConfirmation("WO-1", "UNSURE")
+
+            val labelled = dao.byId("LABELLED")
+            assertEquals("on", labelled?.draftFinalCvState)
+            assertEquals(null, labelled?.draftReviewNote)
+            assertEquals(false, labelled?.aiComparisonAcknowledged)
+            assertEquals(null, dao.byId("UNSURE")?.draftFinalCvState)
+            assertEquals(false, dao.byId("UNSURE")?.aiComparisonAcknowledged)
         }
 
     @Test

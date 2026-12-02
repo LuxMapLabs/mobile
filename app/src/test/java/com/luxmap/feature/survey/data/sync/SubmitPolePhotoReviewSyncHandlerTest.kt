@@ -9,16 +9,21 @@ import com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 import java.time.Instant
+
+private const val CONFIRMED_NOTE = "Kỹ sư đã xem lại ảnh và chốt trạng thái ở bước kiểm tra trước khi gửi."
 
 private fun httpException(
     code: Int,
@@ -203,6 +208,58 @@ class SubmitPolePhotoReviewSyncHandlerTest {
                     ),
                 )
             }
+        }
+
+    private suspend fun sentNote(photo: LocalPolePhotoEntity): String? {
+        val api = mockk<WorkOrdersApi>()
+        val dao = mockk<PolePhotoDao>(relaxed = true)
+        val sent = slot<PolePhotoReviewRequestDto>()
+        coEvery { dao.byId("PHOTO-1") } returns photo
+        coEvery { api.reviewPolePhoto(any(), any(), capture(sent)) } returns reviewedItemDto()
+
+        SubmitPolePhotoReviewSyncHandler(api, dao).handle(Json.encodeToString(PolePhotoSyncPayload("PHOTO-1")))
+
+        return sent.captured.reviewNote
+    }
+
+    @Test
+    fun `a status confirmed on the check screen that differs from the AI explains itself`() =
+        runTest {
+            val photo =
+                draftPhoto(draftFinalCvState = "off", draftReviewNote = null)
+                    .copy(engineerObservation = "off", aiComparisonAcknowledged = true)
+
+            assertEquals(CONFIRMED_NOTE, sentNote(photo))
+        }
+
+    @Test
+    fun `a confirmed status keeps the generated note in front of what the engineer typed`() =
+        runTest {
+            val photo =
+                draftPhoto(draftFinalCvState = "off", draftReviewNote = "  Cột bị cây che  ")
+                    .copy(engineerObservation = "on", aiComparisonAcknowledged = true)
+
+            assertEquals("$CONFIRMED_NOTE Cột bị cây che", sentNote(photo))
+        }
+
+    @Test
+    fun `a settled unsure pole the AI never read still carries the required note`() =
+        runTest {
+            val photo =
+                draftPhoto(draftFinalCvState = "on", draftReviewNote = null)
+                    .copy(engineerObservation = "unsure", cvState = null, aiComparisonAcknowledged = true)
+
+            assertEquals(CONFIRMED_NOTE, sentNote(photo))
+        }
+
+    @Test
+    fun `a confirmed status that agrees with the AI needs no note`() =
+        runTest {
+            val photo =
+                draftPhoto(draftFinalCvState = "on", draftReviewNote = null)
+                    .copy(engineerObservation = "off", aiComparisonAcknowledged = true)
+
+            assertNull(sentNote(photo))
         }
 
     @Test

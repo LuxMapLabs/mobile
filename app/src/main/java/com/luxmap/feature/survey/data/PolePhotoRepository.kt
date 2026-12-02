@@ -15,6 +15,18 @@ interface PolePhotoRepository {
         localMediaId: String,
     )
 
+    suspend fun confirmStatus(
+        workOrderId: String,
+        localMediaId: String,
+        status: String,
+        note: String?,
+    )
+
+    suspend fun clearConfirmation(
+        workOrderId: String,
+        localMediaId: String,
+    )
+
     // observation is the Field Engineer's own label picked right after the shutter ("on", "off"
     // or "unsure"). An "on"/"off" observation is also staged as the draft review, so it reaches
     // PATCH .../review on "Hoàn tất" without the engineer ever opening the AI result. Saving a

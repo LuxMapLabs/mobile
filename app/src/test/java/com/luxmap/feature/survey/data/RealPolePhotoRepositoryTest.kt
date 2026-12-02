@@ -313,6 +313,31 @@ class RealPolePhotoRepositoryTest {
         }
 
     @Test
+    fun `confirming a status stores it with a trimmed note and drops a blank one`() =
+        runTest {
+            val dao = mockk<PolePhotoDao>(relaxed = true)
+            val repository = RealPolePhotoRepository(mockk(), dao, mockk(), mockk())
+
+            repository.confirmStatus("WO-1", "PHOTO-1", "on", "  Đèn chập chờn  ")
+            repository.confirmStatus("WO-1", "PHOTO-2", "off", "   ")
+
+            coVerify { dao.confirmStatus("WO-1", "PHOTO-1", "on", "Đèn chập chờn") }
+            coVerify { dao.confirmStatus("WO-1", "PHOTO-2", "off", null) }
+        }
+
+    @Test
+    fun `only on or off can be confirmed`() =
+        runTest {
+            val dao = mockk<PolePhotoDao>(relaxed = true)
+            val repository = RealPolePhotoRepository(mockk(), dao, mockk(), mockk())
+
+            val result = runCatching { repository.confirmStatus("WO-1", "PHOTO-1", "unsure", null) }
+
+            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+            coVerify(exactly = 0) { dao.confirmStatus(any(), any(), any(), any()) }
+        }
+
+    @Test
     fun `saveDraftReview does nothing when no local row matches that serverPhotoId`() =
         runTest {
             val api = mockk<WorkOrdersApi>()

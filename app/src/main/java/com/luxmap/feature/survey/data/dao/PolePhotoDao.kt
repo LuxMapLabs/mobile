@@ -67,6 +67,49 @@ interface PolePhotoDao {
         localMediaId: String,
     )
 
+    @Query(
+        """
+        UPDATE local_pole_photo
+        SET draftFinalCvState = :status, draftReviewNote = :note, aiComparisonAcknowledged = 1
+        WHERE workOrderId = :workOrderId AND photoId = :localMediaId
+            AND NOT EXISTS (
+                SELECT 1 FROM local_survey_pole_skip AS skip
+                WHERE skip.workOrderId = local_pole_photo.workOrderId AND skip.poleId = local_pole_photo.poleId
+            )
+            AND rowid = (
+                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
+                WHERE latest.workOrderId = local_pole_photo.workOrderId AND latest.poleId = local_pole_photo.poleId
+            )
+        """,
+    )
+    suspend fun confirmStatus(
+        workOrderId: String,
+        localMediaId: String,
+        status: String,
+        note: String?,
+    )
+
+    @Query(
+        """
+        UPDATE local_pole_photo
+        SET aiComparisonAcknowledged = 0, draftReviewNote = NULL,
+            draftFinalCvState = CASE WHEN engineerObservation IN ('on', 'off') THEN engineerObservation END
+        WHERE workOrderId = :workOrderId AND photoId = :localMediaId
+            AND NOT EXISTS (
+                SELECT 1 FROM local_survey_pole_skip AS skip
+                WHERE skip.workOrderId = local_pole_photo.workOrderId AND skip.poleId = local_pole_photo.poleId
+            )
+            AND rowid = (
+                SELECT MAX(latest.rowid) FROM local_pole_photo AS latest
+                WHERE latest.workOrderId = local_pole_photo.workOrderId AND latest.poleId = local_pole_photo.poleId
+            )
+        """,
+    )
+    suspend fun clearConfirmation(
+        workOrderId: String,
+        localMediaId: String,
+    )
+
     @Query("SELECT * FROM local_pole_photo WHERE photoId = :photoId LIMIT 1")
     suspend fun byId(photoId: String): LocalPolePhotoEntity?
 

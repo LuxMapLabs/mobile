@@ -39,6 +39,21 @@ class RealPolePhotoRepository
             localMediaId: String,
         ) = dao.acknowledgeAiComparison(workOrderId, localMediaId)
 
+        override suspend fun confirmStatus(
+            workOrderId: String,
+            localMediaId: String,
+            status: String,
+            note: String?,
+        ) {
+            require(status == "on" || status == "off") { "A pole can only be confirmed as on or off" }
+            dao.confirmStatus(workOrderId, localMediaId, status, note?.trim()?.takeIf { it.isNotEmpty() })
+        }
+
+        override suspend fun clearConfirmation(
+            workOrderId: String,
+            localMediaId: String,
+        ) = dao.clearConfirmation(workOrderId, localMediaId)
+
         override fun observeUploadStatuses(photoIds: List<String>): Flow<Map<String, String>> =
             if (photoIds.isEmpty()) {
                 flowOf(emptyMap())
