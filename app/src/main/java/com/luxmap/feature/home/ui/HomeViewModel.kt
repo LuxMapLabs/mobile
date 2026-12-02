@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,6 +56,9 @@ class HomeViewModel
 
         private val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+        private val _isRefreshing = MutableStateFlow(false)
+        val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
         private var loadJob: Job? = null
         private var hasResumed = false
 
@@ -80,6 +84,14 @@ class HomeViewModel
 
         fun retry() {
             load()
+        }
+
+        fun onPullRefresh() {
+            viewModelScope.launch { completionRepository.syncNow() }
+            if (_uiState.value !is HomeUiState.Success) return load()
+            if (_isRefreshing.value) return
+            _isRefreshing.value = true
+            refresh.tryEmit(Unit)
         }
 
         fun onResume() {
@@ -122,7 +134,11 @@ class HomeViewModel
         private fun homeData(): Flow<HomeData> =
             refresh.map { true }.onStart { emit(false) }.flatMapLatest { isRefresh ->
                 val data = repository.observeHomeData()
-                if (isRefresh) data.catch { if (it !is Exception) throw it } else data
+                if (isRefresh) {
+                    data.catch { if (it !is Exception) throw it }.onCompletion { _isRefreshing.value = false }
+                } else {
+                    data
+                }
             }
 
         private companion object {

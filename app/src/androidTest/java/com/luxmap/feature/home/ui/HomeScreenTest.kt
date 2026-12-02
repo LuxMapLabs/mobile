@@ -13,9 +13,12 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.feature.home.data.HomeData
@@ -264,5 +267,27 @@ class HomeScreenTest {
         setContent(uiState = successWith(item("R1")))
         composeTestRule.onNodeWithText("Kiểm tra (0)").performClick()
         composeTestRule.onNodeWithText("Không có nhiệm vụ kiểm tra").assertExists()
+    }
+
+    @Test
+    fun swiping_down_on_the_list_asks_to_refresh() {
+        var pulls = 0
+        composeTestRule.setContent {
+            LuxMapTheme {
+                HomeScreen(
+                    uiState = successWith(item("WO-1")),
+                    username = "kysu1",
+                    onOpenWorkOrder = {},
+                    onRetry = {},
+                    unreadNotificationCount = 0,
+                    onOpenNotifications = {},
+                    onPullRefresh = { pulls++ },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(HOME_PULL_REFRESH_TAG).performTouchInput { swipeDown() }
+
+        composeTestRule.runOnIdle { assertEquals(1, pulls) }
     }
 }
