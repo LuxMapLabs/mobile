@@ -124,6 +124,12 @@ interface PolePhotoDao {
         serverPhotoId: String,
     )
 
+    @Query("UPDATE local_pole_photo SET videoUrl = :videoUrl WHERE photoId = :photoId")
+    suspend fun updateVideoUrl(
+        photoId: String,
+        videoUrl: String,
+    )
+
     @Query(
         """
         UPDATE local_pole_photo SET
