@@ -78,31 +78,6 @@ fun PoleListRowState.reviewGroup(): SurveyReviewGroup? {
     }
 }
 
-// A pole on the end-of-route check: the AI either read the photo differently from the engineer
-// or could not decide. Never changes the engineer's label by itself.
-data class AiMismatch(
-    val poleId: String,
-    val position: Int?,
-    val filePath: String,
-    val observation: Observation,
-    val cvState: String?,
-    val confidence: Double?,
-    val mediaType: String = "photo",
-    val displayCode: String = poleId,
-    val localMediaId: String? = null,
-    val isAcknowledged: Boolean = false,
-)
-
-fun PoleListRowState.aiMismatch(): AiMismatch? {
-    if (reviewGroup() != SurveyReviewGroup.NEEDS_CONFIRMATION) return null
-    val seen = observation ?: return null
-    val path = filePath ?: return null
-    return AiMismatch(
-        poleId, position, path, seen, cvState, confidence, mediaType, displayCode, localMediaId,
-        isAiComparisonAcknowledged,
-    )
-}
-
 enum class SurveySubmissionStatus {
     EDITING,
     PENDING,
@@ -142,7 +117,6 @@ sealed interface PoleListUiState {
         val unconfirmedCount: Int get() = needsConfirmation.count { it.confirmedStatus == null }
         val canComplete: Boolean
             get() = !isCompleted && poles.isNotEmpty() && remainingCount == 0 && unconfirmedCount == 0
-        val aiMismatches: List<AiMismatch> get() = poles.mapNotNull { it.aiMismatch() }
         val aiAgreementCount: Int get() = poles.count { it.reviewGroup() == SurveyReviewGroup.MATCHES_AI }
         val awaitingAiCount: Int get() = poles.count { it.reviewGroup() == SurveyReviewGroup.AWAITING_AI }
 

@@ -48,10 +48,11 @@ class PoleDisplayCodeTest {
     }
 
     @Test
-    fun `an ai mismatch carries the code to show`() {
-        val mismatch = row(item("TB-047"), Observation.OFF).aiMismatch()
+    fun `a pole to confirm on the check screen carries the code to show`() {
+        val disputed = row(item("TB-047"), Observation.OFF)
 
-        assertEquals("TB-047", mismatch?.displayCode)
-        assertEquals("POLE-0047", mismatch?.poleId)
+        assertEquals(SurveyReviewGroup.NEEDS_CONFIRMATION, disputed.reviewGroup())
+        assertEquals("TB-047", disputed.displayCode)
+        assertEquals("POLE-0047", disputed.poleId)
     }
 }
