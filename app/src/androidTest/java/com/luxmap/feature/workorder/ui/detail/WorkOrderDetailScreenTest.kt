@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.WorkOrderDetail
@@ -120,6 +122,7 @@ class WorkOrderDetailScreenTest {
         onRetry: () -> Unit = {},
         onBack: () -> Unit = {},
         onOpenSurvey: (String) -> Unit = {},
+        onPullRefresh: () -> Unit = {},
     ) {
         composeRule.setContent {
             LuxMapTheme {
@@ -142,6 +145,7 @@ class WorkOrderDetailScreenTest {
                     onOpenPdf = onOpenPdf,
                     onMeasurePole = onMeasurePole,
                     onRetryAttachment = onRetryAttachment,
+                    onPullRefresh = onPullRefresh,
                 )
             }
         }
@@ -856,5 +860,18 @@ class WorkOrderDetailScreenTest {
         composeRule.onNodeWithText("Nộp báo cáo?").assertExists()
         composeRule.onNodeWithText("Ngoài hành lang 25 m").assertExists()
         composeRule.onNodeWithText("1 cột").assertExists()
+    }
+
+    @Test
+    fun swiping_down_on_the_order_asks_to_refresh() {
+        var pulls = 0
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = repairDetail()),
+            onPullRefresh = { pulls++ },
+        )
+
+        composeRule.onNodeWithTag(WORK_ORDER_DETAIL_PULL_REFRESH_TAG).performTouchInput { swipeDown() }
+
+        composeRule.runOnIdle { assertEquals(1, pulls) }
     }
 }

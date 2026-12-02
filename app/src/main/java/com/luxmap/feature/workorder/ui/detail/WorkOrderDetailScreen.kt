@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -136,6 +138,7 @@ fun WorkOrderDetailRoute(
     feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val feederRepairState by feederRepairViewModel.uiState.collectAsState()
     val feederAvailability =
         (uiState as? WorkOrderDetailUiState.Success)?.feederRepairAvailability() ?: FeederRepairAvailability.HIDDEN
@@ -227,9 +230,14 @@ fun WorkOrderDetailRoute(
             )
         },
         modifier = modifier,
+        isRefreshing = isRefreshing,
+        onPullRefresh = viewModel::onPullRefresh,
     )
 }
 
+internal const val WORK_ORDER_DETAIL_PULL_REFRESH_TAG = "work_order_detail_pull_refresh"
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkOrderDetailScreen(
     uiState: WorkOrderDetailUiState,
@@ -253,6 +261,8 @@ fun WorkOrderDetailScreen(
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    onPullRefresh: () -> Unit = {},
 ) {
     var showSubmitConfirm by rememberSaveable { mutableStateOf(false) }
     var showCancelSheet by rememberSaveable { mutableStateOf(false) }
@@ -319,25 +329,31 @@ fun WorkOrderDetailScreen(
             when (uiState) {
                 is WorkOrderDetailUiState.Loading -> WorkOrderDetailLoading()
                 is WorkOrderDetailUiState.Success ->
-                    WorkOrderDetailContent(
-                        state = uiState,
-                        onOpenSurvey = onOpenSurvey,
-                        onNavigateFault = onNavigateFault,
-                        onReportNoteChanged = onReportNoteChanged,
-                        onMaterialsUsedChanged = onMaterialsUsedChanged,
-                        onFaultOutcomeSelected = onFaultOutcomeSelected,
-                        onCaptureEvidence = onCaptureEvidence,
-                        onRemoveEvidence = onRemoveEvidence,
-                        onRecoverEvidence = onRecoverEvidence,
-                        onOpenPdf = onOpenPdf,
-                        onMeasurePole = onMeasurePole,
-                        onRetryAttachment = onRetryAttachment,
-                        onAttachmentFeedback = { message ->
-                            scope.launch { snackbarHostState.showSnackbar(message) }
-                        },
-                        onOpenMap = onOpenMap,
-                        feederRepair = feederRepair,
-                    )
+                    PullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = onPullRefresh,
+                        modifier = Modifier.fillMaxSize().testTag(WORK_ORDER_DETAIL_PULL_REFRESH_TAG),
+                    ) {
+                        WorkOrderDetailContent(
+                            state = uiState,
+                            onOpenSurvey = onOpenSurvey,
+                            onNavigateFault = onNavigateFault,
+                            onReportNoteChanged = onReportNoteChanged,
+                            onMaterialsUsedChanged = onMaterialsUsedChanged,
+                            onFaultOutcomeSelected = onFaultOutcomeSelected,
+                            onCaptureEvidence = onCaptureEvidence,
+                            onRemoveEvidence = onRemoveEvidence,
+                            onRecoverEvidence = onRecoverEvidence,
+                            onOpenPdf = onOpenPdf,
+                            onMeasurePole = onMeasurePole,
+                            onRetryAttachment = onRetryAttachment,
+                            onAttachmentFeedback = { message ->
+                                scope.launch { snackbarHostState.showSnackbar(message) }
+                            },
+                            onOpenMap = onOpenMap,
+                            feederRepair = feederRepair,
+                        )
+                    }
                 is WorkOrderDetailUiState.Empty ->
                     LuxEmptyState(
                         title = "Không tìm thấy lệnh này",

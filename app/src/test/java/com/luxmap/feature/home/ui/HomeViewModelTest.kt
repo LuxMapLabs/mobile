@@ -10,6 +10,8 @@ import com.luxmap.feature.home.data.WorkOrderCluster
 import com.luxmap.feature.home.data.WorkOrderSummaryItem
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
+import io.mockk.coJustRun
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
@@ -331,5 +335,78 @@ class HomeViewModelTest {
             dispatcher.scheduler.advanceUntilIdle()
 
             assertEquals(true, viewModel.uiState.value is HomeUiState.Success)
+        }
+
+    @Test
+    fun `pulling to refresh sends waiting work and reloads the list without the loading skeleton`() =
+        runTest {
+            val first = homeData(summaryItem("R1", "repair"))
+            val second = homeData(summaryItem("R1", "repair"), summaryItem("R2", "repair"))
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany listOf(flowOf(first), flowOf(second))
+            val completionRepository = fakeCompletionRepository()
+            coJustRun { completionRepository.syncNow() }
+            val viewModel = HomeViewModel(repository, completionRepository, fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertEquals(first, (awaitItem() as HomeUiState.Success).data)
+
+                viewModel.onPullRefresh()
+                assertTrue(viewModel.isRefreshing.value)
+
+                assertEquals(second, (awaitItem() as HomeUiState.Success).data)
+                dispatcher.scheduler.advanceUntilIdle()
+                assertFalse(viewModel.isRefreshing.value)
+                coVerify(exactly = 1) { completionRepository.syncNow() }
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a failed pull keeps the list on screen and stops the spinner`() =
+        runTest {
+            val data = homeData(summaryItem("R1", "repair"))
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany
+                listOf(flowOf(data), flow { throw IllegalStateException("boom") })
+            val completionRepository = fakeCompletionRepository()
+            coJustRun { completionRepository.syncNow() }
+            val viewModel = HomeViewModel(repository, completionRepository, fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                awaitItem()
+                viewModel.onPullRefresh()
+                dispatcher.scheduler.advanceUntilIdle()
+
+                expectNoEvents()
+                assertEquals(data, (viewModel.uiState.value as HomeUiState.Success).data)
+                assertFalse(viewModel.isRefreshing.value)
+            }
+        }
+
+    @Test
+    fun `pulling on an error screen sends waiting work and loads again`() =
+        runTest {
+            val data = homeData(summaryItem("R1", "repair"))
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany
+                listOf(flow { throw IOException("offline") }, flowOf(data))
+            val completionRepository = fakeCompletionRepository()
+            coJustRun { completionRepository.syncNow() }
+            val viewModel = HomeViewModel(repository, completionRepository, fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertTrue(awaitItem() is HomeUiState.Error)
+
+                viewModel.onPullRefresh()
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertEquals(data, (awaitItem() as HomeUiState.Success).data)
+                dispatcher.scheduler.advanceUntilIdle()
+                assertFalse(viewModel.isRefreshing.value)
+                coVerify(exactly = 1) { completionRepository.syncNow() }
+            }
         }
 }

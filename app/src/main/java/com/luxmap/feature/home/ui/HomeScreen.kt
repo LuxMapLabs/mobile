@@ -17,9 +17,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventAvailable
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -73,6 +76,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsState()
     val username by viewModel.username.collectAsState()
     val fullName by viewModel.fullName.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Home's own ViewModel survives navigating into another screen (work order detail, survey...)
@@ -102,8 +106,12 @@ fun HomeRoute(
         onOpenNotifications = onOpenNotifications,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
+        isRefreshing = isRefreshing,
+        onPullRefresh = viewModel::onPullRefresh,
     )
 }
+
+internal const val HOME_PULL_REFRESH_TAG = "home_pull_refresh"
 
 private val VI = Locale.forLanguageTag("vi")
 
@@ -117,6 +125,7 @@ internal fun homeGreeting(
     return if (name != null) "Xin chào, $name\n$date" else "Xin chào\n$date"
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
@@ -128,6 +137,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     fullName: String? = null,
+    isRefreshing: Boolean = false,
+    onPullRefresh: () -> Unit = {},
 ) {
     val today = remember { LocalDate.now() }
     var selectedTab by rememberSaveable { mutableStateOf<HomeTaskTab?>(null) }
@@ -159,15 +170,21 @@ fun HomeScreen(
             when (uiState) {
                 is HomeUiState.Loading -> HomeLoading()
                 is HomeUiState.Success ->
-                    HomeContent(
-                        data = uiState.data,
-                        selectedTab = resolvedTab ?: HomeTaskTab.REPAIR,
-                        onSelectTab = { selectedTab = it },
-                        isStale = uiState.isStale,
-                        lastSyncedAt = uiState.lastSyncedAt,
-                        completionSyncStates = uiState.completionSyncStates,
-                        onOpenWorkOrder = onOpenWorkOrder,
-                    )
+                    PullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = onPullRefresh,
+                        modifier = Modifier.fillMaxSize().testTag(HOME_PULL_REFRESH_TAG),
+                    ) {
+                        HomeContent(
+                            data = uiState.data,
+                            selectedTab = resolvedTab ?: HomeTaskTab.REPAIR,
+                            onSelectTab = { selectedTab = it },
+                            isStale = uiState.isStale,
+                            lastSyncedAt = uiState.lastSyncedAt,
+                            completionSyncStates = uiState.completionSyncStates,
+                            onOpenWorkOrder = onOpenWorkOrder,
+                        )
+                    }
                 is HomeUiState.Empty -> HomeEmpty(onRetry = onRetry)
                 is HomeUiState.Error -> HomeError(isNetworkError = uiState.isNetworkError, onRetry = onRetry)
             }

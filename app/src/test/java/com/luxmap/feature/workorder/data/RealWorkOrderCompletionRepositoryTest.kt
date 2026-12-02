@@ -52,6 +52,24 @@ private fun syncOp(
 
 class RealWorkOrderCompletionRepositoryTest {
     @Test
+    fun `syncNow starts a sync pass right away`() =
+        runTest {
+            val syncQueueManager = mockk<SyncQueueManager>(relaxed = true)
+            val repository =
+                RealWorkOrderCompletionRepository(
+                    mockk(relaxed = true),
+                    syncQueueManager,
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+
+            repository.syncNow()
+
+            coVerify(exactly = 1) { syncQueueManager.triggerSync() }
+        }
+
+    @Test
     fun `sync states map queued, failed, conflict and a missing op, and leave out synced rows`() =
         runTest {
             val dao = mockk<WorkOrderCompletionDao>()
