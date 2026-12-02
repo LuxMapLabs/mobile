@@ -227,7 +227,7 @@ private fun PoleGpsItem(
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         LuxListItem(
-            headline = reference.poleId,
+            headline = reference.displayCode,
             leadingIcon = Icons.Rounded.LocationOn,
             onClick = onOpenMap,
             showChevron = false,
@@ -255,7 +255,7 @@ private fun PoleGpsItem(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Replay,
-                                    contentDescription = "Đo lại GPS cột ${reference.poleId}",
+                                    contentDescription = "Đo lại GPS cột ${reference.displayCode}",
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
@@ -294,8 +294,10 @@ private fun PoleGpsItem(
         reference.identification?.let { item ->
             PoleIdentificationDetails(
                 poleId = reference.poleId,
+                displayCode = reference.displayCode,
                 position = reference.position,
                 segmentId = item.segmentId,
+                segmentLabel = item.segmentLabel,
                 note = item.note,
                 fixtureType = item.fixtureType,
                 lampWatt = item.lampWatt,

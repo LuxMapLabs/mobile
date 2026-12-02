@@ -472,6 +472,7 @@ private fun PoleRow(
             pole.identification?.let { item ->
                 PoleIdentificationDetails(
                     poleId = item.poleId,
+                    displayCode = item.displayCode,
                     position = item.position,
                     segmentId = item.segmentId,
                     segmentLabel = item.segmentLabel,
