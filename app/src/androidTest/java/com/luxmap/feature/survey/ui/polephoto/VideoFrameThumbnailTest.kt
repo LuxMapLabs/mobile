@@ -5,6 +5,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.luxmap.core.theme.LuxMapTheme
@@ -43,5 +45,37 @@ class VideoFrameThumbnailTest {
         composeRule.onNodeWithTag("video_frame_fallback").assertExists()
         composeRule.onNodeWithTag("video_frame").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Video cột TB-047").assertExists()
+    }
+
+    @Test
+    fun tapping_a_video_card_plays_it_and_closing_returns_to_the_card() {
+        val path = notAVideo().absolutePath
+        composeRule.setContent {
+            LuxMapTheme {
+                SurveyMatchCard(
+                    PoleListRowState(
+                        poleId = "POLE-1",
+                        position = 1,
+                        fixtureStatus = "normal",
+                        serverPhotoId = "PPH-1",
+                        syncStatus = null,
+                        observation = Observation.ON,
+                        filePath = path,
+                        aiStatus = "available",
+                        cvState = "on",
+                        mediaType = "video",
+                        localMediaId = "PH-1",
+                    ),
+                )
+            }
+        }
+        composeRule.onNodeWithTag("video_player_dialog").assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Video cột POLE-1").performClick()
+
+        composeRule.onNodeWithTag("video_player_dialog").assertExists()
+        composeRule.onNodeWithText("POLE-1").assertExists()
+        composeRule.onNodeWithContentDescription("Đóng").performClick()
+        composeRule.onNodeWithTag("video_player_dialog").assertDoesNotExist()
     }
 }

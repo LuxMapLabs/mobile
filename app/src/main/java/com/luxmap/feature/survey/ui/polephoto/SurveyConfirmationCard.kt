@@ -169,11 +169,17 @@ private fun ConfirmedStatus(
 @Composable
 private fun MediaThumbnail(row: PoleListRowState) {
     if (row.mediaType == "video") {
+        var playing by rememberSaveable(row.localMediaId) { mutableStateOf(false) }
         VideoFrameThumbnail(
             path = row.filePath,
             contentDescription = "Video cột ${row.displayCode}",
             modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
+            onClick = row.filePath?.let { { playing = true } },
         )
+        val path = row.filePath
+        if (playing && path != null) {
+            PoleVideoPlayerDialog(path = path, title = row.displayCode, onDismiss = { playing = false })
+        }
     } else {
         AsyncImage(
             model = row.filePath,
