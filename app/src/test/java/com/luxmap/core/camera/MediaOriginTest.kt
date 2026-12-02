@@ -48,4 +48,21 @@ class MediaOriginTest {
         assertEquals(false, MediaOrigin(10.0, null, null).hasLocation)
         assertEquals(false, MediaOrigin(null, null, Instant.EPOCH).hasLocation)
     }
+
+    private val now = Instant.parse("2026-12-02T10:00:00Z")
+
+    @Test
+    fun `a recent recording time is usable for a video`() {
+        assertEquals(true, now.minusSeconds(60).isUsableVideoCaptureTime(now))
+        assertEquals(true, now.minus(java.time.Duration.ofDays(5)).isUsableVideoCaptureTime(now))
+        assertEquals(true, now.isUsableVideoCaptureTime(now))
+    }
+
+    @Test
+    fun `a recording time older than six days or in the future is not usable`() {
+        assertEquals(false, now.minus(java.time.Duration.ofDays(6)).minusSeconds(1).isUsableVideoCaptureTime(now))
+        assertEquals(false, now.minus(java.time.Duration.ofDays(30)).isUsableVideoCaptureTime(now))
+        assertEquals(false, now.plusSeconds(1).isUsableVideoCaptureTime(now))
+        assertEquals(false, now.plus(java.time.Duration.ofHours(7)).isUsableVideoCaptureTime(now))
+    }
 }

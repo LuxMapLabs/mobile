@@ -2,6 +2,7 @@ package com.luxmap.core.camera
 
 import android.media.MediaMetadataRetriever
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -65,3 +66,11 @@ fun readVideoOrigin(file: File): MediaOrigin {
         retriever.release()
     }
 }
+
+// The server refuses a clip taken more than 7 days ago or after its own clock for good, so a
+// recording time outside this window is not sent. The extra day leaves room for a phone that
+// stays offline before the upload, and a phone that stamps local time as UTC reads as the future.
+private val VIDEO_MAX_CAPTURE_AGE: Duration = Duration.ofDays(6)
+
+fun Instant.isUsableVideoCaptureTime(now: Instant): Boolean =
+    !isAfter(now) && !isBefore(now.minus(VIDEO_MAX_CAPTURE_AGE))

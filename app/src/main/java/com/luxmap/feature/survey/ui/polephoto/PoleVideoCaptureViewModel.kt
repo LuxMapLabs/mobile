@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.camera.MediaOrigin
+import com.luxmap.core.camera.isUsableVideoCaptureTime
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
@@ -103,7 +105,7 @@ class PoleVideoCaptureViewModel
                             lat = lat,
                             lng = lng,
                             observation = observation,
-                            capturedAt = origin?.capturedAt,
+                            capturedAt = origin?.capturedAt?.takeIf { it.isUsableVideoCaptureTime(Instant.now()) },
                         )
                     }.getOrNull()
                 if (saved == null) {
