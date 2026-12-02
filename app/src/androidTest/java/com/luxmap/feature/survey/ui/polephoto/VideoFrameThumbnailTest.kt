@@ -2,6 +2,8 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -89,35 +91,52 @@ class VideoFrameThumbnailTest {
         composeRule.onNodeWithTag("video_player_error").assertExists()
     }
 
+    private fun videoRow(
+        path: String,
+        cvState: String,
+    ) = PoleListRowState(
+        poleId = "POLE-1",
+        position = 1,
+        fixtureStatus = "normal",
+        serverPhotoId = "PPH-1",
+        syncStatus = null,
+        observation = Observation.ON,
+        filePath = path,
+        aiStatus = "available",
+        cvState = cvState,
+        mediaType = "video",
+        localMediaId = "PH-1",
+    )
+
     @Test
-    fun tapping_a_video_card_plays_it_and_closing_returns_to_the_card() {
-        val path = notAVideo().absolutePath
+    fun tapping_a_video_on_a_card_to_confirm_plays_it_and_closing_returns_to_the_card() {
+        val row = videoRow(notAVideo().absolutePath, cvState = "off")
         composeRule.setContent {
             LuxMapTheme {
-                SurveyMatchCard(
-                    PoleListRowState(
-                        poleId = "POLE-1",
-                        position = 1,
-                        fixtureStatus = "normal",
-                        serverPhotoId = "PPH-1",
-                        syncStatus = null,
-                        observation = Observation.ON,
-                        filePath = path,
-                        aiStatus = "available",
-                        cvState = "on",
-                        mediaType = "video",
-                        localMediaId = "PH-1",
-                    ),
-                )
+                SurveyConfirmationCard(row = row, canEdit = true, onConfirm = { _, _ -> }, onChange = {}, onRetake = {})
             }
         }
         composeRule.onNodeWithTag("video_player_dialog").assertDoesNotExist()
 
-        composeRule.onNodeWithContentDescription("Video cột POLE-1").performClick()
+        composeRule.onNodeWithContentDescription("Video cột POLE-1").assertHasClickAction().performClick()
 
         composeRule.onNodeWithTag("video_player_dialog").assertExists()
         composeRule.onNodeWithText("POLE-1").assertExists()
         composeRule.onNodeWithContentDescription("Đóng").performClick()
         composeRule.onNodeWithTag("video_player_dialog").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_video_on_a_card_that_agrees_with_the_ai_cannot_be_played() {
+        val row = videoRow(notAVideo().absolutePath, cvState = "on")
+        composeRule.setContent {
+            LuxMapTheme { SurveyMatchCard(row) }
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("video_frame_fallback").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithContentDescription("Video cột POLE-1").assertHasNoClickAction()
+        composeRule.onNodeWithTag("video_play_badge").assertDoesNotExist()
     }
 }

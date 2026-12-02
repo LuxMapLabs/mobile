@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.luxmap.core.theme.LuxTheme
+import com.luxmap.core.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -153,7 +155,8 @@ internal fun VideoFrameThumbnail(
                     modifier = Modifier.matchParentSize().testTag("video_frame_remote"),
                 )
         }
-        if (source == VideoFrameSource.LOCAL || source == VideoFrameSource.REMOTE) {
+        val showsFrame = source == VideoFrameSource.LOCAL || source == VideoFrameSource.REMOTE
+        if (showsFrame && onClick != null) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = null,
@@ -162,7 +165,21 @@ internal fun VideoFrameThumbnail(
                     Modifier
                         .size(32.dp)
                         .background(LuxTheme.colors.overlayOnMedia, CircleShape)
-                        .padding(4.dp),
+                        .padding(4.dp)
+                        .testTag("video_play_badge"),
+            )
+        } else if (showsFrame) {
+            Text(
+                text = "Video",
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(Spacing.xs)
+                        .background(LuxTheme.colors.overlayOnMedia, MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = Spacing.xs)
+                        .testTag("video_label"),
             )
         }
     }

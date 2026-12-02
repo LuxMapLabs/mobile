@@ -55,7 +55,7 @@ internal fun SurveyConfirmationCard(
     val confirmed = row.confirmedStatus
     LuxCard(modifier = Modifier.testTag("confirm_card_${row.poleId}")) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SurveyPoleHeader(row, seen, onRequestAuthorizationHeader)
+            SurveyPoleHeader(row, seen, canPlayVideo = true, onRequestAuthorizationHeader)
             when {
                 confirmed != null ->
                     ConfirmedStatus(
@@ -82,7 +82,7 @@ internal fun SurveyConfirmationCard(
 internal fun SurveyMatchCard(row: PoleListRowState) {
     val seen = row.observation ?: return
     LuxCard(modifier = Modifier.testTag("match_card_${row.poleId}")) {
-        SurveyPoleHeader(row, seen)
+        SurveyPoleHeader(row, seen, canPlayVideo = false)
     }
 }
 
@@ -91,10 +91,11 @@ internal fun SurveyMatchCard(row: PoleListRowState) {
 private fun SurveyPoleHeader(
     row: PoleListRowState,
     seen: Observation,
+    canPlayVideo: Boolean,
     onRequestAuthorizationHeader: suspend () -> String? = { null },
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        MediaThumbnail(row, onRequestAuthorizationHeader)
+        MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 text = row.position?.let { "Cột $it, ${row.displayCode}" } ?: row.displayCode,
@@ -171,6 +172,7 @@ private fun ConfirmedStatus(
 @Composable
 private fun MediaThumbnail(
     row: PoleListRowState,
+    canPlayVideo: Boolean,
     onRequestAuthorizationHeader: suspend () -> String?,
 ) {
     if (row.mediaType == "video") {
@@ -180,7 +182,7 @@ private fun MediaThumbnail(
             contentDescription = "Video cột ${row.displayCode}",
             modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
             remoteFrameUrl = row.remoteFrameUrl,
-            onClick = row.filePath?.let { { playing = true } },
+            onClick = row.filePath?.takeIf { canPlayVideo }?.let { { playing = true } },
         )
         val path = row.filePath
         if (playing && path != null) {
