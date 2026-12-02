@@ -9,7 +9,6 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -127,7 +126,7 @@ fun PoleVideoCaptureRoute(
         }
 
     val pickMediaLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) {
                 onDone()
             } else {
@@ -159,7 +158,7 @@ fun PoleVideoCaptureRoute(
     }
 
     fun launchGalleryPicker() {
-        pickMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+        pickMediaLauncher.launch(arrayOf("video/*"))
     }
 
     val permissionsLauncher =
@@ -172,7 +171,7 @@ fun PoleVideoCaptureRoute(
         }
 
     val locationPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             launchGalleryPicker()
         }
 
@@ -219,7 +218,7 @@ fun PoleVideoCaptureRoute(
                     launchGalleryPicker()
                 } else {
                     hasRequestedPermissions = true
-                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    locationPermissionLauncher.launch(galleryPermissions())
                 }
             }
         }

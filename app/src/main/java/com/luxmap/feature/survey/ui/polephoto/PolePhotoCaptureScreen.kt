@@ -3,7 +3,6 @@ package com.luxmap.feature.survey.ui.polephoto
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -108,7 +107,7 @@ fun PolePhotoCaptureRoute(
         }
 
     val pickMediaLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) {
                 onDone()
             } else {
@@ -142,7 +141,7 @@ fun PolePhotoCaptureRoute(
     }
 
     fun launchGalleryPicker() {
-        pickMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        pickMediaLauncher.launch(arrayOf("image/*"))
     }
 
     // CAMERA is a hard requirement here - some OEM camera apps (confirmed on a real Samsung
@@ -159,7 +158,7 @@ fun PolePhotoCaptureRoute(
         }
 
     val locationPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             launchGalleryPicker()
         }
 
@@ -210,7 +209,7 @@ fun PolePhotoCaptureRoute(
                     launchGalleryPicker()
                 } else {
                     hasRequestedPermissions = true
-                    locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                    locationPermissionLauncher.launch(galleryPermissions())
                 }
             }
         }

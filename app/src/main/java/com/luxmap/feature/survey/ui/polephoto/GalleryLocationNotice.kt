@@ -1,5 +1,7 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.runtime.Composable
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -13,3 +15,12 @@ internal fun GalleryLocationNotice(mediaLabel: String) {
         tone = LuxBannerTone.WARNING,
     )
 }
+
+// Reading where a gallery photo or clip was taken needs ACCESS_MEDIA_LOCATION on Android 10+,
+// otherwise the system hands the file over with its location removed.
+internal fun galleryPermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_MEDIA_LOCATION)
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    }

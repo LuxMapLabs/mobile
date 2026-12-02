@@ -1,7 +1,6 @@
 package com.luxmap.core.camera
 
 import android.media.MediaMetadataRetriever
-import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
@@ -49,11 +48,9 @@ internal fun parseVideoDate(value: String?): Instant? {
 }
 
 fun readPhotoOrigin(file: File): MediaOrigin =
-    runCatching {
-        val exif = ExifInterface(file.absolutePath)
-        val location = exif.latLong?.let { validLocationOrNull(it[0], it[1]) }
-        MediaOrigin(location?.first, location?.second, exif.dateTimeOriginal?.let(Instant::ofEpochMilli))
-    }.getOrDefault(MediaOrigin(null, null, null))
+    runCatching { ExifPhotoLocationReader().read(file) }.getOrNull()
+        ?.let { MediaOrigin(it.lat, it.lng, it.capturedAt) }
+        ?: MediaOrigin(null, null, null)
 
 fun readVideoOrigin(file: File): MediaOrigin {
     val retriever = MediaMetadataRetriever()
