@@ -4,6 +4,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.feature.survey.data.dao.PoleListCacheDao
 import com.luxmap.feature.survey.data.dto.PoleListItemDto
 import com.luxmap.feature.survey.data.entity.LocalPoleListItemEntity
+import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,6 +38,8 @@ class RealPoleListRepository
 
         override suspend fun cachedPoles(workOrderId: String): List<PoleListItem> =
             dao.byWorkOrder(workOrderId).map { it.toDomain() }
+
+        override fun observeCachedPoleIds(workOrderId: String): Flow<List<String>> = dao.observePoleIds(workOrderId)
     }
 
 internal fun PoleListItemDto.toDomain() =
