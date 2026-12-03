@@ -431,6 +431,7 @@ private fun String.toFaultStatusLabel(): String =
     when (this) {
         "detected" -> "Đã phát hiện"
         "confirmed" -> "Đã xác nhận"
+        "in_progress" -> "Đang xử lý"
         "resolved" -> "Đã xử lý"
         else -> this
     }
