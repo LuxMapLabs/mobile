@@ -26,10 +26,7 @@ import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.HorizontalDivider
@@ -67,7 +64,6 @@ import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
-import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
@@ -279,8 +275,11 @@ fun PoleListScreen(
     val missingLocationPoleIds =
         (state as? PoleListUiState.Success)?.poles.orEmpty().filter { it.isMissingLocation }.map { it.poleId }
     if (methodSheetPoleId != null) {
+        val poles = (state as? PoleListUiState.Success)?.poles.orEmpty()
         ReportMethodSheet(
             poleLabel = poleLabelOf(methodSheetPoleId),
+            positionLabel =
+                poles.firstOrNull { it.poleId == methodSheetPoleId }?.position?.let { "Cột $it/${poles.size}" },
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
@@ -316,70 +315,6 @@ fun PoleListScreen(
                 skipReasonPoleId = null
                 onSkipPole(skipPoleId, reason)
             },
-        )
-    }
-}
-
-@Composable
-private fun ReportMethodSheet(
-    poleLabel: String,
-    isMissingLocation: Boolean,
-    onDismiss: () -> Unit,
-    onChoosePhoto: () -> Unit,
-    onChooseGallery: () -> Unit,
-    onChooseVideo: () -> Unit,
-    onChooseVideoGallery: () -> Unit,
-    onChooseSkip: () -> Unit,
-) {
-    LuxBottomSheet(title = "Khảo sát cột", onDismiss = onDismiss) {
-        Text(
-            text = poleLabel,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (isMissingLocation) {
-                LuxBanner(message = MISSING_LOCATION_MESSAGE, tone = LuxBannerTone.WARNING)
-            } else {
-                ReportMethodOption(icon = Icons.Rounded.PhotoCamera, label = "Chụp ảnh", onClick = onChoosePhoto)
-                ReportMethodOption(
-                    icon = Icons.Rounded.PhotoLibrary,
-                    label = "Ảnh từ thư viện",
-                    onClick = onChooseGallery,
-                )
-                ReportMethodOption(icon = Icons.Rounded.Videocam, label = "Quay video", onClick = onChooseVideo)
-                ReportMethodOption(
-                    icon = Icons.Rounded.VideoLibrary,
-                    label = "Video từ thư viện",
-                    onClick = onChooseVideoGallery,
-                )
-            }
-            ReportMethodOption(icon = Icons.Rounded.SkipNext, label = "Bỏ qua cột này", onClick = onChooseSkip)
-        }
-    }
-}
-
-@Composable
-private fun ReportMethodOption(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

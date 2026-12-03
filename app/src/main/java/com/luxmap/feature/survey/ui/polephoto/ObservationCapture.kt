@@ -1,7 +1,6 @@
 package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,12 +26,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxTextButton
 
@@ -160,31 +157,5 @@ private fun ObservationButton(
             maxLines = 1,
             modifier = Modifier.padding(start = Spacing.sm),
         )
-    }
-}
-
-@Composable
-fun SkipReasonSheet(
-    poleLabel: String,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-    isMissingLocation: Boolean = false,
-) {
-    val reasons = if (isMissingLocation) listOf(MISSING_LOCATION_REASON) + SKIP_REASONS else SKIP_REASONS
-    LuxBottomSheet(title = "Vì sao bỏ qua $poleLabel?", onDismiss = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            reasons.forEach { reason ->
-                Text(
-                    text = reason,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .clickable(role = Role.Button) { onPick(reason) }
-                            .padding(vertical = Spacing.md),
-                )
-            }
-        }
     }
 }
