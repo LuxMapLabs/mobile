@@ -169,7 +169,7 @@ private fun PhotoTile(
                 }
             }
         }
-        if (state.sync != null) {
+        if (state.sync != null || photo.uploadStatus == "superseded") {
             Text(
                 text = state.label,
                 style = MaterialTheme.typography.bodySmall,
@@ -235,6 +235,7 @@ private fun TileState.colors(): BadgeColors =
 @Composable
 private fun String.toTileState(): TileState =
     when (this) {
+        "superseded" -> TileState("Ảnh cũ, cần thay", Icons.Rounded.EditNote, null)
         "synced" -> TileState("Đã đồng bộ", SyncStatus.DONE.icon(), SyncStatus.DONE)
         "pending" -> TileState("Chờ đồng bộ", SyncStatus.QUEUED_ONLINE.icon(), SyncStatus.QUEUED_ONLINE)
         "syncing" -> TileState("Đang tải lên", SyncStatus.SYNCING.icon(), SyncStatus.SYNCING)

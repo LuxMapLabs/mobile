@@ -24,6 +24,7 @@ import com.luxmap.core.theme.label
 import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.core.ui.components.Requirement
+import com.luxmap.feature.workorder.data.WorkOrderDetail
 import java.time.LocalDate
 
 internal data class WorkOrderCtaState(
@@ -43,6 +44,19 @@ internal fun isReturnedForRework(state: WorkOrderDetailUiState.Success): Boolean
         (state.localCompletion == null || state.localCompletion.submitStatus == "synced") &&
         workOrderStatusFromWire(state.detail.woStatus) == WorkOrderStatus.IN_PROGRESS &&
         !state.detail.reviewNote.isNullOrBlank()
+
+// A cached in-progress snapshot can belong to the round that was just submitted.
+// Only a fresh return after that snapshot can unlock the next round in this screen.
+internal fun WorkOrderDetailUiState.Success.confirmsNewReturn(latest: WorkOrderDetail): Boolean {
+    if (!justSubmitted || localCompletion?.submitStatus != "synced" || latest.isStale ||
+        latest.workOrderId != detail.workOrderId || latest.woStatus != "in_progress" ||
+        "complete" !in latest.allowedActions || latest.reviewNote.isNullOrBlank()
+    ) {
+        return false
+    }
+    return detail.woStatus == "done" || detail.reviewNote.isNullOrBlank() ||
+        (latest.updatedAt != null && detail.updatedAt != null && latest.updatedAt != detail.updatedAt)
+}
 
 // Single bottom-pinned CTA slot for every state this screen can be in - matches the F09
 // redesign mockup, which always pins exactly one button (start/complete/locked/done) instead of
@@ -91,17 +105,7 @@ internal fun workOrderCtaState(
             )
         "complete" in detail.allowedActions && state.hasActiveLocalCompletion() ->
             WorkOrderCtaState(
-                text =
-                    if (kind == WorkOrderTaskKind.SURVEY) {
-                        when (state.syncStatus()) {
-                            SyncStatus.CONFLICT -> "Báo cáo có xung đột"
-                            SyncStatus.FAILED -> "Báo cáo chưa gửi được"
-                            SyncStatus.DONE -> "Đã nộp báo cáo"
-                            else -> "Báo cáo đang chờ gửi"
-                        }
-                    } else {
-                        "Đã nộp báo cáo"
-                    },
+                text = submissionStatusText(state.syncStatus()),
                 icon = Icons.Rounded.HourglassTop,
                 enabled = false,
                 onClick = {},
@@ -128,7 +132,7 @@ internal fun workOrderCtaState(
                 onClick = onSubmit,
                 hint =
                     submitLock?.first ?: when {
-                        !state.hasInspectionPhoto() -> "Cần có ít nhất 1 ảnh hiện trường"
+                        state.reportNote.trim().length < 10 -> "Cần ghi chú kiểm tra tối thiểu 10 ký tự"
                         missingCount > 0 -> "Còn $missingCount sự cố chưa có kết quả"
                         else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
                     },
@@ -159,7 +163,7 @@ internal fun workOrderCtaState(
         }
         workOrderStatusFromWire(detail.woStatus) == WorkOrderStatus.DONE && "start" !in detail.allowedActions ->
             WorkOrderCtaState(
-                text = "Đã nộp báo cáo",
+                text = submissionStatusText(SyncStatus.DONE),
                 icon = Icons.Rounded.HourglassTop,
                 enabled = false,
                 onClick = {},
@@ -194,7 +198,7 @@ private fun scheduleSubmitLock(window: WorkOrderScheduleWindow): Pair<String, Co
 // "Cần ..." lock hint instead of duplicating the wording in 2 places.
 internal fun repairRequirements(state: WorkOrderDetailUiState.Success): List<Requirement> =
     listOf(
-        Requirement("Có ít nhất 1 ảnh sau sửa chữa", met = state.localEvidence.any { it.kind == "after" }),
+        Requirement("Có ít nhất 1 ảnh sau sửa chữa", met = state.hasAfterEvidence()),
         Requirement("Đã ghi chú kết quả (≥ 10 ký tự)", met = state.reportNote.trim().length >= 10),
     )
 

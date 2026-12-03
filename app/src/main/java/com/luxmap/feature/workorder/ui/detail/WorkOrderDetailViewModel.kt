@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.feature.survey.data.PoleListRepository
+import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
+import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
 
@@ -49,6 +52,7 @@ class WorkOrderDetailViewModel
         private val poleListRepository: PoleListRepository,
         private val connectivityObserver: ConnectivityObserver,
         private val draftRepository: WorkOrderDraftRepository,
+        private val evidenceRepository: WorkOrderEvidenceRepository,
     ) : ViewModel() {
         private val workOrderId: String = checkNotNull(savedStateHandle[WORK_ORDER_ID_ARG])
 
@@ -58,7 +62,9 @@ class WorkOrderDetailViewModel
         private val _isRefreshing = MutableStateFlow(false)
         val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
+        private val serverAfterEvidenceCount = MutableStateFlow(0)
         private val detailState = MutableStateFlow<WorkOrderDetail?>(null)
+        private var submittedDetail: WorkOrderDetail? = null
         private val poleReferencesState =
             MutableStateFlow<List<com.luxmap.feature.workorder.polegps.data.PoleReference>>(emptyList())
         private val poleLabelsState = MutableStateFlow(OrderPoleLabels())
@@ -100,7 +106,10 @@ class WorkOrderDetailViewModel
             _isRefreshing.value = true
             viewModelScope.launch {
                 try {
-                    detailRepository.observeWorkOrderDetail(workOrderId).first()?.let { detailState.value = it }
+                    detailRepository.observeWorkOrderDetail(workOrderId).first()?.let { detail ->
+                        detailState.value = detail
+                        refreshServerEvidence(detail)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -116,6 +125,20 @@ class WorkOrderDetailViewModel
                 viewModelScope.launch {
                     collectDetail()
                 }
+        }
+
+        private suspend fun refreshServerEvidence(detail: WorkOrderDetail) {
+            if (detail.taskKind != "repair") return
+            try {
+                serverAfterEvidenceCount.value = evidenceRepository.cached(workOrderId).count { it.kind == "after" }
+                serverAfterEvidenceCount.value = evidenceRepository.refresh(workOrderId).count { it.kind == "after" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                if (e.code() == 403 || e.code() == 404) serverAfterEvidenceCount.value = 0
+            } catch (_: Exception) {
+                // Keep the last complete snapshot while the network is unavailable.
+            }
         }
 
         private suspend fun refreshPoleLabels(detail: WorkOrderDetail) {
@@ -160,6 +183,7 @@ class WorkOrderDetailViewModel
                             poleReferencesState.value = poleGpsRepository.poleReferences(workOrderId)
                         }
                         detailState.value = detail
+                        launch { refreshServerEvidence(detail) }
                         // Started without signal: reload once the start reaches the server, so the
                         // "Đã bắt đầu khi không có mạng" notice goes away on its own.
                         if (detail.startPendingSync) {
@@ -197,14 +221,22 @@ class WorkOrderDetailViewModel
                             PoleGpsData(measurements, attachments, references, labels),
                         )
                     }
-                    .collect { data ->
+                    .combine(serverAfterEvidenceCount) { data, count -> data to count }
+                    .collect { (data, serverCount) ->
                         val (latestDetail, evidence, completion, isOnline, poleGpsData) = data
                         if (latestDetail != null) {
                             val current = _uiState.value as? WorkOrderDetailUiState.Success
+                            val confirmsReturn =
+                                current?.copy(
+                                    detail = submittedDetail ?: current.detail,
+                                    localCompletion = completion,
+                                )?.confirmsNewReturn(latestDetail) == true
                             val next =
                                 current?.copy(
                                     detail = latestDetail,
+                                    justSubmitted = current.justSubmitted && !confirmsReturn,
                                     localEvidence = evidence,
+                                    serverAfterEvidenceCount = serverCount,
                                     localCompletion = completion,
                                     isOnline = isOnline,
                                     poleMeasurements = poleGpsData.measurements,
@@ -214,6 +246,7 @@ class WorkOrderDetailViewModel
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
+                                    serverAfterEvidenceCount = serverCount,
                                     localCompletion = completion,
                                     isOnline = isOnline,
                                     poleMeasurements = poleGpsData.measurements,
@@ -332,6 +365,7 @@ class WorkOrderDetailViewModel
                         materialsUsed = current.materialsUsed.ifBlank { null },
                         faultOutcomes = faultOutcomes,
                     )
+                    submittedDetail = current.detail
                     updateSuccess { it.copy(justSubmitted = true) }
                     // Submission already succeeded locally. A cleanup failure must not turn it into
                     // a failed submit or invite a duplicate submission.
@@ -400,6 +434,16 @@ class WorkOrderDetailViewModel
 
         fun recoverEvidenceSubmission(replace: Boolean) {
             val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
+            val requiresReconciliation =
+                current.detail.taskKind in setOf("inspection", "repair") &&
+                    (
+                        current.localCompletion?.submitStatus == "conflict" ||
+                            current.localEvidence.any { it.uploadStatus == "conflict" }
+                    )
+            if (requiresReconciliation) {
+                reconcileEvidenceSubmission(current, replace)
+                return
+            }
             if (current.isSubmitting || current.localCompletion?.submitStatus != "failed") return
             updateSuccess { it.copy(isSubmitting = true, submitError = null) }
             viewModelScope.launch {
@@ -415,11 +459,56 @@ class WorkOrderDetailViewModel
                     } catch (_: Exception) {
                         false
                     }
+                if (changed) refreshServerEvidence(current.detail)
                 updateSuccess {
                     it.copy(
                         isSubmitting = false,
                         submitError = if (changed) null else "Không cập nhật được bản nộp. Vui lòng thử lại.",
                     )
+                }
+            }
+        }
+
+        private fun reconcileEvidenceSubmission(
+            current: WorkOrderDetailUiState.Success,
+            reopen: Boolean,
+        ) {
+            if (current.isSubmitting) return
+            updateSuccess { it.copy(isSubmitting = true, submitError = null) }
+            viewModelScope.launch {
+                try {
+                    if (reopen) {
+                        val checkedId =
+                            when (val checked = current.evidenceReconciliation) {
+                                is EvidenceReconciliation.CanReopen -> checked.clientOpId
+                                is EvidenceReconciliation.NeedsPhotoReplacement -> checked.clientOpId
+                                else -> null
+                            }
+                        val changed =
+                            checkedId != null &&
+                                completionRepository.reopenConflictedEvidenceSubmission(workOrderId, checkedId)
+                        updateSuccess {
+                            it.copy(
+                                justSubmitted = if (changed) false else it.justSubmitted,
+                                evidenceReconciliation = null,
+                                submitError = if (changed) null else "Phiếu đã thay đổi. Hãy tải lại và đối chiếu.",
+                            )
+                        }
+                        if (changed) {
+                            refreshServerEvidence(current.detail)
+                            onPullRefresh()
+                        }
+                    } else {
+                        val result = completionRepository.reconcileEvidenceSubmission(workOrderId)
+                        updateSuccess { it.copy(evidenceReconciliation = result) }
+                        if (result == EvidenceReconciliation.Accepted) onPullRefresh()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    updateSuccess { it.copy(evidenceReconciliation = EvidenceReconciliation.Unavailable) }
+                } finally {
+                    updateSuccess { it.copy(isSubmitting = false) }
                 }
             }
         }

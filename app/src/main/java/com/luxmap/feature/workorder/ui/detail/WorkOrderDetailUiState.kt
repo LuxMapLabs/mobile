@@ -2,6 +2,7 @@ package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
@@ -34,6 +35,8 @@ sealed interface WorkOrderDetailUiState {
         val poleMeasurements: List<PoleMeasurement> = emptyList(),
         val poleAttachments: List<PoleGpsAttachment> = emptyList(),
         val poleLabels: OrderPoleLabels = OrderPoleLabels(),
+        val serverAfterEvidenceCount: Int = 0,
+        val evidenceReconciliation: EvidenceReconciliation? = null,
     ) : WorkOrderDetailUiState
 
     data object Empty : WorkOrderDetailUiState
@@ -44,9 +47,9 @@ sealed interface WorkOrderDetailUiState {
 fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
     val noteValid = reportNote.trim().length >= 10
     return when (detail.taskKind) {
-        "repair" -> noteValid && localEvidence.any { it.kind == "after" }
+        "repair" -> noteValid && hasAfterEvidence()
         "inspection" ->
-            noteValid && hasInspectionPhoto() && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
+            noteValid && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
         "pole_gps_update" ->
             noteValid &&
                 poleMeasurements.any {
@@ -56,6 +59,9 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
         else -> false
     }
 }
+
+internal fun WorkOrderDetailUiState.Success.hasAfterEvidence(): Boolean =
+    serverAfterEvidenceCount > 0 || localEvidence.any { it.kind == "after" && it.uploadStatus != "superseded" }
 
 private val unusablePolePhotoStatuses = setOf("replaceable_error", "failed", "conflict")
 
@@ -73,9 +79,6 @@ private fun WorkOrderDetailUiState.Success.hasPolePhoto(measurement: PoleMeasure
             it.uploadStatus !in unusablePolePhotoStatuses
     }
 }
-
-internal fun WorkOrderDetailUiState.Success.hasInspectionPhoto(): Boolean =
-    localEvidence.any { it.kind == "observation" }
 
 internal fun WorkOrderDetail.isClosed(): Boolean = woStatus == "verified" || woStatus == "cancelled"
 

@@ -108,8 +108,10 @@ import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.workorder.data.EvidenceKind
+import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
@@ -124,6 +126,7 @@ import com.luxmap.feature.workorder.ui.detail.sections.SurveySection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 
 @Composable
@@ -281,7 +284,11 @@ fun WorkOrderDetailScreen(
     }
 
     if (showSubmitted) {
-        LuxSubmittedDialog(onDismiss = { showSubmitted = false })
+        LuxSubmittedDialog(
+            onDismiss = { showSubmitted = false },
+            title = "Đã lưu báo cáo",
+            message = "Báo cáo đã được lưu trên thiết bị và sẽ tự gửi khi có kết nối.",
+        )
     }
 
     Scaffold(
@@ -608,8 +615,7 @@ private fun WorkOrderDetailContent(
                 detail = detail,
                 segmentLabels = state.poleLabels.segmentLabels,
                 showSubmittedBadge =
-                    hasActiveLocalCompletion &&
-                        (kind != WorkOrderTaskKind.SURVEY || state.syncStatus() == SyncStatus.DONE),
+                    hasActiveLocalCompletion && state.syncStatus() == SyncStatus.DONE,
                 syncStatus = state.syncStatus(),
             )
             if (state.hasDraft && !hasActiveLocalCompletion && !state.justSubmitted) {
@@ -633,8 +639,11 @@ private fun WorkOrderDetailContent(
                 )
             }
             if (
-                ("complete" in detail.allowedActions || detail.startFailed) &&
-                state.localCompletion?.submitStatus == "failed"
+                state.localCompletion?.submitStatus in setOf("failed", "conflict") &&
+                (
+                    detail.taskKind in setOf("inspection", "repair") ||
+                        "complete" in detail.allowedActions || detail.startFailed
+                )
             ) {
                 EvidenceRecoveryActions(
                     state = state,
@@ -671,7 +680,14 @@ private fun WorkOrderDetailContent(
                 InspectionSection(
                     faults = detail.faults,
                     selectedOutcomes = state.faultOutcomes,
-                    reportNote = state.reportNote,
+                    reportNote =
+                        if (canComplete) {
+                            state.reportNote
+                        } else if (hasActiveLocalCompletion) {
+                            state.localCompletion?.reportNote ?: state.reportNote
+                        } else {
+                            detail.reportNote.orEmpty()
+                        },
                     editable = canComplete,
                     locked = state.isSubmitting,
                     onNavigateFault = onNavigateFault,
@@ -687,7 +703,7 @@ private fun WorkOrderDetailContent(
                     LuxCard {
                         CompletionEvidenceSection(
                             title = "Ảnh hiện trường",
-                            required = true,
+                            required = false,
                             photos = photos,
                             editable = canComplete && !state.isSubmitting,
                             onAdd = onCaptureEvidence,
@@ -718,6 +734,12 @@ private fun WorkOrderDetailContent(
                     PreStartRequirementsPreview(kind = kind)
                 }
                 feederRepair()
+                if (state.serverAfterEvidenceCount > 0) {
+                    Text(
+                        text = "Máy chủ đã có ${state.serverAfterEvidenceCount} ảnh sau sửa chữa",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 val photos = state.localEvidence.filter { it.kind == "after" }
                 if (canComplete || photos.isNotEmpty()) {
                     RepairCompletionSection(
@@ -746,7 +768,12 @@ private fun EvidenceRecoveryActions(
             taskKind = state.detail.taskKind,
             photoStatuses = state.localEvidence.map { it.uploadStatus },
             photoMissingOnServer = state.poleMeasurements.any { it.photoMissingOnServer },
+            submissionStatus = state.localCompletion?.submitStatus,
         )
+    if (CompletionRecovery.RECONCILE in actions) {
+        EvidenceReconciliationActions(state, onRecover)
+        return
+    }
     val edit = actions.firstOrNull { it != CompletionRecovery.RESEND }
     var confirmEdit by rememberSaveable { mutableStateOf(false) }
     if (CompletionRecovery.RESEND in actions) {
@@ -771,6 +798,65 @@ private fun EvidenceRecoveryActions(
     }
 }
 
+@Composable
+private fun EvidenceReconciliationActions(
+    state: WorkOrderDetailUiState.Success,
+    onRecover: (Boolean) -> Unit,
+) {
+    var confirmReopen by rememberSaveable { mutableStateOf(false) }
+    LuxSecondaryButton(text = "Tải lại và đối chiếu", enabled = !state.isSubmitting, onClick = { onRecover(false) })
+    val result = state.evidenceReconciliation
+    when (result) {
+        EvidenceReconciliation.Unavailable -> Text("Cần có kết nối để đối chiếu. Bản báo cáo vẫn được lưu trên máy.")
+        is EvidenceReconciliation.Blocked -> {
+            Text(result.message)
+            state.localCompletion?.let { report ->
+                Text("Bản lưu trên máy")
+                Text(report.reportNote)
+                report.materialsUsed?.let { Text(it) }
+                val outcomes =
+                    remember(report.faultOutcomesJson) {
+                        runCatching {
+                            report.faultOutcomesJson?.let { Json.decodeFromString<List<FaultOutcome>>(it) }.orEmpty()
+                        }.getOrDefault(emptyList())
+                    }
+                outcomes.forEach { Text("${it.faultId} · ${inspectionOutcomeLabel(it.outcome)}") }
+            }
+            result.remote?.let { remote ->
+                Text("Báo cáo trên máy chủ")
+                Text(remote.reportNote.orEmpty())
+                remote.materialsUsed?.let { Text(it) }
+                remote.faults.forEach { fault ->
+                    fault.inspectionOutcome?.let { Text("${fault.faultId} · ${inspectionOutcomeLabel(it)}") }
+                }
+            }
+        }
+        else -> Unit
+    }
+    if (result is EvidenceReconciliation.CanReopen || result is EvidenceReconciliation.NeedsPhotoReplacement) {
+        LuxSecondaryButton(text = "Mở lại báo cáo", enabled = !state.isSubmitting, onClick = { confirmReopen = true })
+        if (confirmReopen) {
+            LuxConfirmDialog(
+                title = "Mở lại bản nộp?",
+                message =
+                    if (result is EvidenceReconciliation.NeedsPhotoReplacement) {
+                        "Giữ lại nội dung và ảnh cũ để đối chiếu. Ảnh xung đột sẽ được loại khỏi lần nộp mới, " +
+                            "hãy thêm ảnh thay thế trước khi nộp."
+                    } else {
+                        "Giữ lại nội dung và ảnh để bạn sửa rồi nộp lại."
+                    },
+                confirmLabel = "Mở lại báo cáo",
+                dismissLabel = "Quay lại",
+                onConfirm = {
+                    confirmReopen = false
+                    onRecover(true)
+                },
+                onDismiss = { confirmReopen = false },
+            )
+        }
+    }
+}
+
 private fun CompletionRecovery.texts(): Triple<String, String, String> =
     when (this) {
         CompletionRecovery.REOPEN_GPS ->
@@ -786,7 +872,7 @@ private fun CompletionRecovery.texts(): Triple<String, String, String> =
                 "App sẽ bỏ các ảnh hỏng hoặc bị từ chối và giữ lại nội dung báo cáo cùng các ảnh còn lại.",
                 "Mở lại để thay ảnh",
             )
-        CompletionRecovery.RESEND, CompletionRecovery.EDIT_REPORT ->
+        CompletionRecovery.RESEND, CompletionRecovery.EDIT_REPORT, CompletionRecovery.RECONCILE ->
             Triple("Sửa báo cáo", "App giữ lại nội dung và ảnh để bạn sửa rồi nộp lại.", "Mở lại báo cáo")
     }
 
@@ -842,7 +928,7 @@ private fun WorkOrderSummaryCard(
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (showSubmittedBadge) {
                 StatusBadge(
-                    text = "Đã nộp",
+                    text = "Đã gửi",
                     colors = WorkOrderStatus.DONE.badgeColors(),
                     icon = WorkOrderStatus.DONE.icon(),
                 )
@@ -1003,7 +1089,7 @@ private val PRE_START_ITEMS =
                     "Có sự cố / Không có / Chưa rõ cho từng sự cố",
                     true,
                 ),
-                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ít nhất 1 ảnh", true),
+                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
                 PreStartItem(Icons.Rounded.EditNote, "Ghi chú kiểm tra", "Tối thiểu 10 ký tự", true),
             ),
     )

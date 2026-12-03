@@ -42,7 +42,7 @@ class RealWorkOrderDetailRepository
                     } catch (e: IOException) {
                         // Offline-first: the last copy seen on this device, so a weak signal does not
                         // stop the engineer from opening an order they already looked at.
-                        cached(workOrderId)?.let { withPendingStart(it) } ?: throw e
+                        cached(workOrderId)?.let { withPendingStart(it).copy(isStale = true) } ?: throw e
                     }
                 emit(detail)
             }

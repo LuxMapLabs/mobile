@@ -2,6 +2,8 @@ package com.luxmap.feature.workorder.ui.detail.sections
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +72,15 @@ internal fun InspectionSection(
                 placeholder = "VD: Cảm biến mất tín hiệu từ 08/10",
                 locked = locked,
             )
+        } else if (reportNote.isNotBlank()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                CompletionFieldHeader(title = "Ghi chú kiểm tra", required = false)
+                Text(
+                    text = reportNote,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
