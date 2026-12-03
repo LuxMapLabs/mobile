@@ -7,6 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -195,7 +198,9 @@ fun PolePhotoCaptureRoute(
             PolePhotoPreview(
                 file = fileToPreview,
                 title = poleLabel,
-                overline = routeOverline(progress),
+                overline = captureOverline(progress, pole?.segmentLabel),
+                progress = progress.fraction(),
+                fromGallery = source == PolePhotoCaptureSource.GALLERY,
                 footer =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
@@ -276,6 +281,8 @@ private fun PolePhotoPreview(
     file: File,
     title: String,
     overline: String?,
+    progress: Float?,
+    fromGallery: Boolean,
     footer: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
@@ -283,14 +290,22 @@ private fun PolePhotoPreview(
     onRetake: () -> Unit,
     onClose: () -> Unit,
 ) {
-    PoleMediaPreviewScaffold(
-        poleId = title,
+    var viewing by remember { mutableStateOf(false) }
+    CaptureReviewScaffold(
+        poleLabel = title,
         overline = overline,
+        progress = progress,
+        chip =
+            if (fromGallery) {
+                CaptureMediaChip(Icons.Rounded.PhotoLibrary, "Ảnh từ thư viện")
+            } else {
+                CaptureMediaChip(Icons.Rounded.PhotoCamera, "Ảnh · ${formatClockTime(file.lastModified())}")
+            },
         isSaving = isSaving,
-        footer = footer,
-        fillStage = true,
+        retakeLabel = retakeLabel,
+        onRetake = onRetake,
         onClose = onClose,
-        actions = { ObservationActions(isSaving, retakeLabel, onObserve, onRetake) },
+        onExpand = { viewing = true },
         media = {
             AsyncImage(
                 model = file,
@@ -299,5 +314,9 @@ private fun PolePhotoPreview(
                 modifier = Modifier.fillMaxSize(),
             )
         },
+        panel = { CaptureReviewPanel(footer = footer) { ObservationActions(isSaving, onObserve) } },
     )
+    if (viewing) {
+        PhotoViewerDialog(filePath = file.path, onDismiss = { viewing = false })
+    }
 }

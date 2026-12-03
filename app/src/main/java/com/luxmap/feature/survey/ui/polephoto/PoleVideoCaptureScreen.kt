@@ -14,6 +14,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -227,7 +230,9 @@ fun PoleVideoCaptureRoute(
             PoleVideoPreview(
                 file = fileToPreview,
                 poleId = pole?.displayCode ?: poleId,
-                overline = routeOverline(progress),
+                overline = captureOverline(progress, pole?.segmentLabel),
+                progress = progress.fraction(),
+                fromGallery = source == PoleVideoCaptureSource.GALLERY,
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
@@ -308,6 +313,8 @@ private fun PoleVideoPreview(
     file: File,
     poleId: String,
     overline: String?,
+    progress: Float?,
+    fromGallery: Boolean,
     footer: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
@@ -338,29 +345,37 @@ private fun PoleVideoPreview(
         onDispose { player.release() }
     }
 
-    PoleMediaPreviewScaffold(
-        poleId = poleId,
+    val clipLength = durationMs?.let { " · ${formatClipDuration(it)}" }.orEmpty()
+    CaptureReviewScaffold(
+        poleLabel = poleId,
         overline = overline,
+        progress = progress,
+        chip =
+            if (fromGallery) {
+                CaptureMediaChip(Icons.Rounded.VideoLibrary, "Video từ thư viện$clipLength")
+            } else {
+                CaptureMediaChip(Icons.Rounded.Videocam, "Video$clipLength")
+            },
         isSaving = isSaving,
-        footer = footer,
-        fillStage = true,
+        retakeLabel = retakeLabel,
+        onRetake = onRetake,
         onClose = onClose,
-        actions = {
-            ObservationActions(
-                isSaving = isSaving,
-                retakeLabel = retakeLabel,
-                onObserve = onObserve,
-                onRetake = onRetake,
-                observeEnabled = isValidForUpload,
-                savedHint = "Chọn xong, video được lưu ngay.",
-            )
+        panel = {
+            CaptureReviewPanel(footer = footer) {
+                ObservationActions(
+                    isSaving = isSaving,
+                    onObserve = onObserve,
+                    observeEnabled = isValidForUpload,
+                    savedHint = "Chọn xong, video được lưu ngay.",
+                )
+            }
         },
-        warning =
+        stageWarning =
             if (isReady && !isValidForUpload) {
                 if (!isValidDuration) {
-                    "Clip quá ngắn hoặc quá dài (cần 3-30 giây), vui lòng quay lại"
+                    "Clip quá ngắn hoặc quá dài (cần 3–30 giây). Bấm Quay lại video."
                 } else {
-                    "Clip quá nặng (tối đa 100MB), vui lòng quay lại với video ngắn hơn"
+                    "Clip quá nặng (tối đa 100MB). Quay lại video ngắn hơn."
                 }
             } else {
                 null

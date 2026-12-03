@@ -713,7 +713,7 @@ private fun PolePhotoPreview(
 }
 
 @Composable
-private fun PhotoViewerDialog(
+internal fun PhotoViewerDialog(
     filePath: String,
     onDismiss: () -> Unit,
 ) {

@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -31,7 +30,6 @@ import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxSecondaryButton
-import com.luxmap.core.ui.components.LuxTextButton
 
 // The Field Engineer's own label for a pole photo, picked right after the shutter.
 enum class Observation(
@@ -62,17 +60,13 @@ val SKIP_REASONS =
         "Cột đã bị dỡ bỏ",
     )
 
-fun routeOverline(progress: RouteProgress?): String? = progress?.let { "Cột ${it.index}/${it.total}" }
-
 // Bottom of the photo preview: saving the photo IS picking what the engineer saw, so there is
 // no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt are the two big,
 // filled answers (gloves, one hand, at night); "Không rõ" is the deliberate third option below.
 @Composable
 fun ObservationActions(
     isSaving: Boolean,
-    retakeLabel: String,
     onObserve: (Observation) -> Unit,
-    onRetake: () -> Unit,
     observeEnabled: Boolean = true,
     savedHint: String = "Chọn xong, ảnh được lưu ngay.",
 ) {
@@ -110,21 +104,13 @@ fun ObservationActions(
                 modifier = Modifier.weight(1f),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            LuxSecondaryButton(
-                text = Observation.UNSURE.label,
-                leadingIcon = Observation.UNSURE.icon,
-                onClick = { observe(Observation.UNSURE) },
-                enabled = !isSaving && observeEnabled,
-                modifier = Modifier.weight(1f).testTag("observe_${Observation.UNSURE.wireValue}"),
-            )
-            LuxTextButton(
-                text = retakeLabel,
-                onClick = onRetake,
-                enabled = !isSaving,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        LuxSecondaryButton(
+            text = Observation.UNSURE.label,
+            leadingIcon = Observation.UNSURE.icon,
+            onClick = { observe(Observation.UNSURE) },
+            enabled = !isSaving && observeEnabled,
+            modifier = Modifier.fillMaxWidth().testTag("observe_${Observation.UNSURE.wireValue}"),
+        )
     }
 }
 
