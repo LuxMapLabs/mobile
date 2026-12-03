@@ -11,8 +11,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
@@ -58,10 +60,14 @@ class PolePhotoLargeFontTest {
             )
         }
         composeRule
-            .onNode(hasClickAction() and hasText("POLE-XA-PHUOC-HIEP-0047", substring = true))
+            .onNode(
+                hasClickAction() and
+                    hasText("POLE-XA-PHUOC-HIEP-0047", substring = true) and
+                    !hasTestTag("capture_next_pole"),
+            )
             .assertTouchTargetIsAtLeast(48.dp)
         composeRule.onNodeWithText("Đồng bộ lỗi").assertIsDisplayed()
-        composeRule.onNode(hasText("Kiểm tra & gửi") and hasClickAction()).assertTouchTargetIsAtLeast(48.dp)
+        composeRule.onNodeWithTag("capture_next_pole").assertTouchTargetIsAtLeast(48.dp)
     }
 
     @Test

@@ -11,9 +11,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -261,7 +264,7 @@ class PoleListScreenTest {
             }
         }
         composeRule
-            .onNode(hasText("POLE-1", substring = true) and hasClickAction())
+            .onNode(hasText("POLE-1", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         assertEquals("PH-9", viewed)
@@ -308,8 +311,12 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNode(hasText("POLE-1", substring = true) and hasClickAction()).assertExists()
-        composeRule.onNode(hasText("POLE-2", substring = true) and hasClickAction()).assertDoesNotExist()
+        composeRule.onNode(
+            hasText("POLE-1", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"),
+        ).assertExists()
+        composeRule.onNode(
+            hasText("POLE-2", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"),
+        ).assertDoesNotExist()
     }
 
     @Test
@@ -329,7 +336,7 @@ class PoleListScreenTest {
     }
 
     @Test
-    fun hoan_tat_stays_disabled_while_poles_are_left_and_says_how_many() {
+    fun the_next_pole_button_replaces_the_check_button_while_poles_are_left() {
         var opened = false
         composeRule.setContent {
             LuxMapTheme {
@@ -351,11 +358,14 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
-        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát, tiếp theo: POLE-2").assertExists()
-        composeRule.onNodeWithTag("open_survey_summary").assertIsNotEnabled()
-        composeRule.onNodeWithText("Chụp tiếp").assertDoesNotExist()
-        composeRule.onNodeWithText("Bắt đầu chụp").assertDoesNotExist()
+        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát").assertExists()
+        composeRule.onNodeWithTag("capture_next_pole").assertTextEquals("Chụp cột tiếp theo · POLE-2")
+        composeRule.onNodeWithTag("open_survey_summary").assertDoesNotExist()
         assertEquals(false, opened)
+
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        composeRule.onNodeWithText("Khảo sát cột").assertIsDisplayed()
+        composeRule.onNodeWithText("Chụp ảnh").assertIsDisplayed()
     }
 
     @Test
@@ -594,11 +604,11 @@ class PoleListScreenTest {
         fun clickLabel(label: String) =
             SemanticsMatcher("click label $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
         composeRule
-            .onNode(hasText("POLE-1", substring = true) and hasClickAction())
+            .onNode(hasText("POLE-1", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assert(clickLabel("Chụp ảnh cột"))
         composeRule
-            .onNode(hasText("POLE-2", substring = true) and hasClickAction())
+            .onNode(hasText("POLE-2", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assert(clickLabel("Chụp lại cột"))
     }

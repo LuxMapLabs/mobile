@@ -156,9 +156,10 @@ fun PoleListScreen(
             if (state is PoleListUiState.Success) {
                 PoleListBottomBar(
                     remaining = state.remainingCount,
-                    nextRemainingCode = state.nextRemainingCode,
+                    nextPole = state.nextRemainingPole,
                     status = state.submissionStatus,
                     onReopen = onReopen,
+                    onCaptureNext = { reportMethodSheetPoleId = it.poleId },
                     onTapComplete = onOpenSummary,
                 )
             }
@@ -382,9 +383,10 @@ private fun ReportMethodOption(
 @Composable
 private fun PoleListBottomBar(
     remaining: Int,
-    nextRemainingCode: String?,
+    nextPole: PoleListRowState?,
     status: SurveySubmissionStatus,
     onReopen: () -> Unit,
+    onCaptureNext: (PoleListRowState) -> Unit,
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -412,25 +414,29 @@ private fun PoleListBottomBar(
                         branded = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                SurveySubmissionStatus.EDITING -> {
-                    if (remaining > 0) {
+                SurveySubmissionStatus.EDITING ->
+                    if (nextPole != null) {
                         Text(
-                            text =
-                                "Còn $remaining cột chưa khảo sát" +
-                                    (nextRemainingCode?.let { ", tiếp theo: $it" } ?: ""),
+                            text = "Còn $remaining cột chưa khảo sát",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("remaining_poles_hint"),
                         )
+                        PrimaryButton(
+                            text = "Chụp cột tiếp theo · ${nextPole.displayCode}",
+                            onClick = { onCaptureNext(nextPole) },
+                            trailingIcon = Icons.Rounded.PhotoCamera,
+                            branded = true,
+                            modifier = Modifier.fillMaxWidth().testTag("capture_next_pole"),
+                        )
+                    } else {
+                        PrimaryButton(
+                            text = "Kiểm tra & gửi",
+                            onClick = onTapComplete,
+                            branded = true,
+                            modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
+                        )
                     }
-                    PrimaryButton(
-                        text = "Kiểm tra & gửi",
-                        onClick = onTapComplete,
-                        enabled = remaining == 0,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
-                    )
-                }
             }
         }
     }
