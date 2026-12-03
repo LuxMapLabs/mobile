@@ -91,8 +91,8 @@ class PolePhotoResultScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Kết quả AI").assertExists()
-        composeRule.onNodeWithText("Cột 3 (P-0103)").assertExists()
+        composeRule.onNodeWithText("Chi tiết cột").assertExists()
+        composeRule.onNodeWithText("Cột 3 · P-0103").assertExists()
     }
 
     @Test
@@ -594,5 +594,55 @@ class PolePhotoResultScreenTest {
         showResult(null)
 
         composeRule.onNodeWithTag("ai_result_lux", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun showLabelled(
+        onRetake: () -> Unit = {},
+        onWithdraw: (suspend () -> Unit)? = null,
+    ) {
+        composeRule.setContent {
+            LuxMapTheme {
+                PolePhotoResultScreen(
+                    poleId = "P-0103",
+                    position = 3,
+                    state = successState(cvState = "off"),
+                    onBack = {},
+                    onRetry = {},
+                    onRetake = onRetake,
+                    onWithdrawResult = onWithdraw,
+                    canReview = false,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun a_labelled_pole_is_only_viewed_not_confirmed_here() {
+        showLabelled()
+
+        composeRule.onNodeWithText("Xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Kỹ sư xác nhận nhãn").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_retake").assertExists()
+    }
+
+    @Test
+    fun retaking_a_labelled_pole_asks_first() {
+        var retaken = false
+        showLabelled(onRetake = { retaken = true })
+
+        composeRule.onNodeWithTag("detail_retake").performClick()
+        assertEquals(false, retaken)
+        composeRule.onNodeWithText("Tiếp tục").performClick()
+        assertEquals(true, retaken)
+    }
+
+    @Test
+    fun withdrawing_a_labelled_pole_asks_first() {
+        var withdrawn = false
+        showLabelled(onWithdraw = { withdrawn = true })
+
+        composeRule.onNodeWithTag("detail_withdraw").performClick()
+        composeRule.onNodeWithText("Hủy kết quả").performClick()
+        composeRule.runOnIdle { assertEquals(true, withdrawn) }
     }
 }

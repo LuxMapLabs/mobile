@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -131,6 +133,7 @@ fun PolePhotoResultScreen(
     onRequestAuthorizationHeader: suspend () -> String? = { null },
     isCompleted: Boolean = false,
     onWithdrawResult: (suspend () -> Unit)? = null,
+    canReview: Boolean = true,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -139,14 +142,16 @@ fun PolePhotoResultScreen(
     BackHandler(enabled = withdrawing) {}
     val reviewable = state as? PolePhotoResultUiState.Success
     val showFooter = reviewable != null && reviewable.decision == null && !isCompleted
-    val draft = if (reviewable != null && showFooter) rememberReviewDraft(poleId, reviewable) else null
+    val draft = if (reviewable != null && showFooter && canReview) rememberReviewDraft(poleId, reviewable) else null
+    val showActions = reviewable != null && showFooter && !canReview
+    var confirmRetake by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(modifier = Modifier.fillMaxSize()) {
             LuxChildTopBar(
-                title = "Kết quả AI",
+                title = "Chi tiết cột",
                 onBack = { if (!withdrawing) onBack() },
-                subtitle = if (position > 0) "Cột $position ($poleLabel)" else poleLabel,
+                subtitle = if (position > 0) "Cột $position · $poleLabel" else poleLabel,
             )
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -170,7 +175,7 @@ fun PolePhotoResultScreen(
                             PolePhotoResultBody(
                                 poleId,
                                 state,
-                                if (isCompleted || withdrawing) null else onRetake,
+                                if (isCompleted || withdrawing || !canReview) null else onRetake,
                                 onRequestAuthorizationHeader,
                             ) {
                                 if (draft != null) ReviewCard(draft, hasSavedDraft = state.draftFinalCvState != null)
@@ -208,6 +213,14 @@ fun PolePhotoResultScreen(
                 )
             }
 
+            if (showActions && reviewable != null) {
+                DetailActionBar(
+                    retakeLabel = mediaReplacementLabel(reviewable.mediaType, mediaCaptureSource(reviewable.filePath)),
+                    withdrawing = withdrawing,
+                    onRetake = { confirmRetake = true },
+                    onWithdraw = onWithdrawResult?.let { { confirmWithdrawal = true } },
+                )
+            }
             if (draft != null) {
                 ReviewSubmitBar(
                     draft = draft,
@@ -220,6 +233,20 @@ fun PolePhotoResultScreen(
                 )
             }
         }
+    }
+    if (confirmRetake && reviewable != null) {
+        val label = mediaReplacementLabel(reviewable.mediaType, mediaCaptureSource(reviewable.filePath))
+        LuxConfirmDialog(
+            title = "$label?",
+            message = "${if (reviewable.mediaType == "video") "Video" else "Ảnh"} mới sẽ thay cho tệp hiện tại.",
+            confirmLabel = "Tiếp tục",
+            dismissLabel = "Hủy",
+            onDismiss = { confirmRetake = false },
+            onConfirm = {
+                confirmRetake = false
+                onRetake()
+            },
+        )
     }
     if (confirmWithdrawal && onWithdrawResult != null) {
         LuxConfirmDialog(
@@ -288,6 +315,7 @@ fun PolePhotoResultRoute(
         onRequestAuthorizationHeader = viewModel::currentAuthorizationHeader,
         isCompleted = isCompleted,
         onWithdrawResult = { viewModel.withdrawResult(photoId) },
+        canReview = pole?.observation == null,
     )
 }
 
@@ -899,3 +927,43 @@ private fun verdictIcon(state: String?): ImageVector =
         "off" -> Icons.Rounded.Lightbulb
         else -> Icons.Rounded.Help
     }
+
+@Composable
+private fun DetailActionBar(
+    retakeLabel: String,
+    withdrawing: Boolean,
+    onRetake: () -> Unit,
+    onWithdraw: (() -> Unit)?,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                PrimaryButton(
+                    text = retakeLabel,
+                    onClick = onRetake,
+                    enabled = !withdrawing,
+                    branded = true,
+                    modifier = Modifier.fillMaxWidth().testTag("detail_retake"),
+                )
+                if (onWithdraw != null) {
+                    TextButton(
+                        onClick = onWithdraw,
+                        enabled = !withdrawing,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier =
+                            Modifier.fillMaxWidth().heightIn(min = Dimens.minTouchTarget).testTag("detail_withdraw"),
+                    ) {
+                        Text(
+                            text = if (withdrawing) "Đang hủy…" else "Hủy kết quả cột này",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
