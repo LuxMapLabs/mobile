@@ -42,6 +42,16 @@ class CompletionRecoveryActionsTest {
 
     @Test
     fun `a conflicting photo is never sent again`() {
-        assertEquals(listOf(CompletionRecovery.EDIT_REPORT), actions("repair", listOf("conflict")))
+        assertEquals(listOf(CompletionRecovery.RECONCILE), actions("repair", listOf("conflict")))
+    }
+
+    @Test
+    fun `a conflicting report requires reconciliation even when its photos are synced`() {
+        for (kind in listOf("repair", "inspection")) {
+            assertEquals(
+                listOf(CompletionRecovery.RECONCILE),
+                completionRecoveryActions(kind, listOf("synced"), false, "conflict"),
+            )
+        }
     }
 }

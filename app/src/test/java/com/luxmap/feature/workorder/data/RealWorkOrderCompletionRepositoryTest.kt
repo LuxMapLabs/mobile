@@ -52,13 +52,56 @@ private fun syncOp(
 
 class RealWorkOrderCompletionRepositoryTest {
     @Test
+    fun `repair stages server after evidence without requiring another local photo`() =
+        runTest {
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val queue = mockk<SyncQueueManager>(relaxed = true)
+            val evidence = mockk<WorkOrderEvidenceRepository>()
+            val photo =
+                com.luxmap.feature.workorder.data.dto.EvidenceItemDto(
+                    "E-1",
+                    "after",
+                    "2026-12-03T01:00:00Z",
+                    10.0,
+                    106.0,
+                    "/t",
+                    "/o",
+                )
+            coEvery { evidence.cached("WO-1") } returns listOf(photo)
+            coEvery { dao.stageEvidenceCompletion(any(), "after", true) } returns true
+            val repository =
+                RealWorkOrderCompletionRepository(
+                    dao,
+                    queue,
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    mockk(),
+                    evidence,
+                    tokenStore = mockk(relaxed = true),
+                )
+
+            repository.submitCompletion("WO-1", "repair", "Đã thay bóng đèn mới", null, null)
+
+            coVerify { dao.stageEvidenceCompletion(match { it.workOrderId == "WO-1" }, "after", true) }
+            coVerify { queue.triggerSync() }
+        }
+
+    @Test
     fun `a conflicted survey reopens only when the server still permits completion`() =
         runTest {
             val dao = mockk<WorkOrderCompletionDao>()
             val api = mockk<WorkOrdersApi>()
             val syncQueueManager = mockk<SyncQueueManager>(relaxed = true)
             val repository =
-                RealWorkOrderCompletionRepository(dao, syncQueueManager, mockk(), mockk(), api)
+                RealWorkOrderCompletionRepository(
+                    dao,
+                    syncQueueManager,
+                    mockk(),
+                    mockk(),
+                    api,
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
+                )
             coEvery { dao.completionByWorkOrderId("WO-1") } returns syncCompletion("WO-1", "OP-1", "conflict")
             val remote =
                 mockk<WorkOrderDetailDto> {
@@ -88,6 +131,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.syncNow()
@@ -119,6 +164,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     syncQueueDao,
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             assertEquals(
@@ -147,6 +194,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     syncQueueDao,
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.observeCompletionSyncStates().test {
@@ -168,6 +217,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
             val capturedAt = Instant.parse("2026-11-16T08:00:00Z")
 
@@ -208,6 +259,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.captureAfterEvidence(
@@ -246,6 +299,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.submitCompletion(
@@ -276,6 +331,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.submitCompletion(
@@ -328,6 +385,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             assertEquals("OP-1", repository.observeEvidence("WO-1").first()?.clientOpId)
@@ -361,6 +420,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.retakeEvidence("WO-1")
@@ -395,6 +456,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.retakeEvidence("WO-1")
@@ -429,6 +492,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     api,
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.releaseReturnedCompletions(listOf("WO-1"))
@@ -452,6 +517,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     api,
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.releaseReturnedCompletions(listOf("WO-1", "WO-2"))
@@ -473,6 +540,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     api,
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.releaseReturnedCompletions(listOf("WO-1", "WO-2"))
@@ -495,6 +564,8 @@ class RealWorkOrderCompletionRepositoryTest {
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                     api,
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
                 )
 
             repository.releaseReturnedCompletions(listOf("WO-1"))
