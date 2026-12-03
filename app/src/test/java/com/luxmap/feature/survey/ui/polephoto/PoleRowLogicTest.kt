@@ -119,4 +119,26 @@ class PoleRowLogicTest {
             PoleProgress.entries.filter { it.needsAttention },
         )
     }
+
+    private fun labelled(
+        seen: Observation,
+        cvState: String?,
+        aiStatus: String? = "available",
+    ) = row(SyncStatus.DONE, photoId = "PH-1").copy(observation = seen, cvState = cvState, aiStatus = aiStatus)
+
+    @Test
+    fun `the ai verdict is flagged only when it reads the lamp differently`() {
+        assertEquals(PoleAiVerdict.OFF, labelled(Observation.ON, "off").disagreeingAiVerdict())
+        assertEquals(PoleAiVerdict.ON, labelled(Observation.OFF, "on").disagreeingAiVerdict())
+        assertNull(labelled(Observation.ON, "on").disagreeingAiVerdict())
+    }
+
+    @Test
+    fun `no disagreement without a conclusive ai reading or a firm label`() {
+        assertNull(labelled(Observation.ON, "inconclusive").disagreeingAiVerdict())
+        assertNull(labelled(Observation.ON, null).disagreeingAiVerdict())
+        assertNull(labelled(Observation.ON, "off", aiStatus = null).disagreeingAiVerdict())
+        assertNull(labelled(Observation.UNSURE, "off").disagreeingAiVerdict())
+        assertNull(labelled(Observation.ON, "off").copy(skipReason = "Bị che").disagreeingAiVerdict())
+    }
 }

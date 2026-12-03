@@ -70,3 +70,15 @@ fun poleAiVerdict(
 
 val PoleProgress.needsAttention: Boolean
     get() = this == PoleProgress.SYNC_FAILED || this == PoleProgress.SYNC_CONFLICT
+
+fun PoleListRowState.disagreeingAiVerdict(): PoleAiVerdict? {
+    val seen = observation ?: return null
+    if (skipReason != null || aiStatus == null || seen == Observation.UNSURE) return null
+    val ai =
+        when (cvState) {
+            "on" -> PoleAiVerdict.ON
+            "off" -> PoleAiVerdict.OFF
+            else -> return null
+        }
+    return ai.takeIf { cvState != seen.wireValue }
+}

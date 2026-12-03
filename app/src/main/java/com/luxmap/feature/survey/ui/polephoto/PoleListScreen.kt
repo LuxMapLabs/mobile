@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -485,14 +486,7 @@ private fun PoleRow(
                 overflow = TextOverflow.Ellipsis,
             )
             PoleStatusLine(pole = pole, isNext = isNext)
-        }
-        if (action is PoleRowAction.OpenAiResult) {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
-            )
+            PoleRowMeta(pole = pole)
         }
         pole.identification?.let { item ->
             PoleIdentificationDetails(
@@ -511,6 +505,14 @@ private fun PoleRow(
                 lng = item.lng,
                 onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
                 showSummary = false,
+            )
+        }
+        if (action != PoleRowAction.None) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
             )
         }
     }
@@ -562,19 +564,63 @@ private fun PoleStatusLine(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
         }
-        poleProgressBadge(pole)?.takeIf { it.needsAttention }?.let { progress ->
-            val (colors, label, icon) = progress.badge()
-            StatusBadge(text = label, colors = colors, icon = icon)
-        }
-        pole.lux?.let { lux ->
-            val value = "${formatLux(lux.luxValue)} lux"
+        pole.disagreeingAiVerdict()?.let { verdict ->
+            val (condition, label, icon) = verdict.badge()
             StatusBadge(
-                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
-                colors = if (lux.isSyncFailed) SyncStatus.FAILED.badgeColors() else LuxTheme.status.kind,
+                text = "AI: $label",
+                colors = condition.badgeColors(),
+                icon = icon,
+                modifier = Modifier.testTag("pole_ai_disagrees_${pole.poleId}"),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PoleRowMeta(pole: PoleListRowState) {
+    val progress = poleProgressBadge(pole)?.takeIf { it.needsAttention }
+    val lux = pole.lux
+    if (progress == null && lux == null) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        if (progress != null) {
+            val (colors, label, icon) = progress.badge()
+            RowMetaItem(icon = icon, text = label, color = colors.text)
+        }
+        if (lux != null) {
+            val value = "${formatLux(lux.luxValue)} lux"
+            RowMetaItem(
                 icon = Icons.Rounded.WbSunny,
+                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
+                color =
+                    if (lux.isSyncFailed) {
+                        SyncStatus.FAILED.badgeColors().text
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 modifier = Modifier.testTag("pole_lux_${pole.poleId}"),
             )
         }
+    }
+}
+
+@Composable
+private fun RowMetaItem(
+    icon: ImageVector,
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text(text = text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
 

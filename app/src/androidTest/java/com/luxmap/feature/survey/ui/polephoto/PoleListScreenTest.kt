@@ -649,6 +649,44 @@ class PoleListScreenTest {
     }
 
     @Test
+    fun a_row_flags_an_ai_reading_that_differs_from_the_capture_label() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    pole(serverPhotoId = "PH-1", syncStatus = SyncStatus.DONE)
+                                        .copy(observation = Observation.ON, aiStatus = "available", cvState = "off"),
+                                    pole(
+                                        poleId = "POLE-2",
+                                        position = 2,
+                                        serverPhotoId = "PH-2",
+                                        syncStatus = SyncStatus.DONE,
+                                    )
+                                        .copy(observation = Observation.ON, aiStatus = "available", cvState = "on"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("pole_ai_disagrees_POLE-1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("AI: Đèn tắt", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("pole_ai_disagrees_POLE-2", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_row_still_to_capture_shows_a_chevron_too() {
+        showRow(null)
+
+        composeRule.onNodeWithTag("pole_chevron_POLE-1", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun a_pole_without_a_position_can_only_be_skipped() {
         val item = com.luxmap.feature.survey.data.PoleListItem("POLE-1", null, null, null, "unknown")
         var skipped: String? = null
