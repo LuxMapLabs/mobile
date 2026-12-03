@@ -2,6 +2,7 @@ package com.luxmap.feature.survey.data
 
 import com.luxmap.core.common.poleDisplayCode
 import com.luxmap.core.common.segmentDisplayLabel
+import kotlinx.coroutines.flow.Flow
 
 data class PoleListItem(
     val poleId: String,
@@ -35,4 +36,6 @@ interface PoleListRepository {
 
     // The list last saved on this device, no network: empty when it was never fetched.
     suspend fun cachedPoles(workOrderId: String): List<PoleListItem>
+
+    fun observeCachedPoleIds(workOrderId: String): Flow<List<String>>
 }

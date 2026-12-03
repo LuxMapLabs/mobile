@@ -113,7 +113,7 @@ sealed interface PoleListUiState {
     ) : PoleListUiState {
         val isCompleted: Boolean get() = submissionStatus != SurveySubmissionStatus.EDITING
         val remainingCount: Int get() = poles.count { !it.isCovered }
-        val nextRemainingCode: String? get() = poles.firstOrNull { !it.isCovered }?.displayCode
+        val nextRemainingPole: PoleListRowState? get() = poles.firstOrNull { !it.isCovered }
         val needsConfirmation: List<PoleListRowState>
             get() = poles.filter { it.reviewGroup() == SurveyReviewGroup.NEEDS_CONFIRMATION }
         val unconfirmedCount: Int get() = needsConfirmation.count { it.confirmedStatus == null }

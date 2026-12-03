@@ -11,8 +11,8 @@ class PolePhotoReviewLogicTest {
         val camera = mediaCaptureSource("/data/legacy-sample.jpg")
         assertEquals("Chọn ảnh khác", mediaReplacementLabel("photo", gallery))
         assertEquals("Chọn video khác", mediaReplacementLabel("video", gallery))
-        assertEquals("Chụp lại", mediaReplacementLabel("photo", camera))
-        assertEquals("Quay lại", mediaReplacementLabel("video", camera))
+        assertEquals("Chụp lại ảnh", mediaReplacementLabel("photo", camera))
+        assertEquals("Quay lại video", mediaReplacementLabel("video", camera))
     }
 
     @Test

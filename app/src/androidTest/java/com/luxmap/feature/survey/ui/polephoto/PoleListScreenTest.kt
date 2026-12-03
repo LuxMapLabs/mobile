@@ -11,9 +11,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -95,7 +98,7 @@ class PoleListScreenTest {
             }
         }
         val feedback = composeRule.onNodeWithText(message).fetchSemanticsNode()
-        val action = composeRule.onNode(hasText("Hoàn tất") and hasClickAction()).fetchSemanticsNode()
+        val action = composeRule.onNode(hasText("Kiểm tra & gửi") and hasClickAction()).fetchSemanticsNode()
         assertTrue(feedback.boundsInRoot.bottom <= action.boundsInRoot.top)
     }
 
@@ -159,8 +162,10 @@ class PoleListScreenTest {
         }
         composeRule.onNodeWithText("POLE-1").performClick()
         composeRule.onNodeWithText("Chụp ảnh").assertExists()
-        composeRule.onNodeWithText("Ảnh từ thư viện").assertExists()
         composeRule.onNodeWithText("Quay video").assertExists()
+        composeRule.onNodeWithText("Ảnh từ thư viện").assertDoesNotExist()
+        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
+        composeRule.onNodeWithText("Ảnh từ thư viện").assertExists()
         composeRule.onNodeWithText("Video từ thư viện").assertExists()
     }
 
@@ -221,6 +226,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
+        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
         composeRule.onNodeWithText("Video từ thư viện").performClick()
         assertEquals(PoleVideoCaptureSource.GALLERY, capturedSource)
     }
@@ -261,12 +267,12 @@ class PoleListScreenTest {
             }
         }
         composeRule
-            .onNode(hasText("POLE-1", substring = true) and hasClickAction())
+            .onNode(hasText("POLE-1", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         assertEquals("PH-9", viewed)
         composeRule.onNodeWithTag("pole_chevron_POLE-1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Khảo sát cột").assertDoesNotExist()
+        composeRule.onNodeWithTag("report_method_sheet").assertDoesNotExist()
     }
 
     @Test
@@ -285,7 +291,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Đồng bộ lỗi").assertExists()
-        composeRule.onNodeWithText("Đã xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã chốt").assertDoesNotExist()
     }
 
     @Test
@@ -308,8 +314,12 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNode(hasText("POLE-1", substring = true) and hasClickAction()).assertExists()
-        composeRule.onNode(hasText("POLE-2", substring = true) and hasClickAction()).assertDoesNotExist()
+        composeRule.onNode(
+            hasText("POLE-1", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"),
+        ).assertExists()
+        composeRule.onNode(
+            hasText("POLE-2", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"),
+        ).assertDoesNotExist()
     }
 
     @Test
@@ -329,7 +339,7 @@ class PoleListScreenTest {
     }
 
     @Test
-    fun hoan_tat_stays_disabled_while_poles_are_left_and_says_how_many() {
+    fun the_next_pole_button_replaces_the_check_button_while_poles_are_left() {
         var opened = false
         composeRule.setContent {
             LuxMapTheme {
@@ -351,11 +361,15 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
-        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát, tiếp theo: POLE-2").assertExists()
-        composeRule.onNodeWithTag("open_survey_summary").assertIsNotEnabled()
-        composeRule.onNodeWithText("Chụp tiếp").assertDoesNotExist()
-        composeRule.onNodeWithText("Bắt đầu chụp").assertDoesNotExist()
+        composeRule.onNodeWithText("Còn 1 cột chưa khảo sát").assertExists()
+        composeRule.onNodeWithTag("capture_next_pole").assertTextEquals("Chụp cột tiếp theo · POLE-2")
+        composeRule.onNodeWithTag("open_survey_summary").assertDoesNotExist()
         assertEquals(false, opened)
+
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
+        composeRule.onNodeWithText("Cột 2/2").assertIsDisplayed()
+        composeRule.onNodeWithText("Chụp ảnh").assertIsDisplayed()
     }
 
     @Test
@@ -407,7 +421,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Bỏ qua: Bị cây che").assertExists()
-        assertEquals(2, composeRule.onAllNodesWithText("Sáng").fetchSemanticsNodes().size)
+        assertEquals(1, composeRule.onAllNodesWithText("Sáng").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("open_survey_summary").performClick()
         assertEquals(true, summaryOpened)
     }
@@ -527,7 +541,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Đã xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã chốt").assertDoesNotExist()
     }
 
     @Test
@@ -567,6 +581,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
+        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
         composeRule.onNodeWithText("Ảnh từ thư viện").performClick()
         assertEquals(PolePhotoCaptureSource.GALLERY, capturedSource)
     }
@@ -594,11 +609,11 @@ class PoleListScreenTest {
         fun clickLabel(label: String) =
             SemanticsMatcher("click label $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
         composeRule
-            .onNode(hasText("POLE-1", substring = true) and hasClickAction())
+            .onNode(hasText("POLE-1", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assert(clickLabel("Chụp ảnh cột"))
         composeRule
-            .onNode(hasText("POLE-2", substring = true) and hasClickAction())
+            .onNode(hasText("POLE-2", substring = true) and hasClickAction() and !hasTestTag("capture_next_pole"))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assert(clickLabel("Chụp lại cột"))
     }
@@ -636,6 +651,44 @@ class PoleListScreenTest {
         showRow(null)
 
         composeRule.onNodeWithTag("pole_lux_POLE-1", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_row_flags_an_ai_reading_that_differs_from_the_capture_label() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    pole(serverPhotoId = "PH-1", syncStatus = SyncStatus.DONE)
+                                        .copy(observation = Observation.ON, aiStatus = "available", cvState = "off"),
+                                    pole(
+                                        poleId = "POLE-2",
+                                        position = 2,
+                                        serverPhotoId = "PH-2",
+                                        syncStatus = SyncStatus.DONE,
+                                    )
+                                        .copy(observation = Observation.ON, aiStatus = "available", cvState = "on"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("pole_ai_disagrees_POLE-1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("AI: Đèn tắt", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("pole_ai_disagrees_POLE-2", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_row_still_to_capture_shows_a_chevron_too() {
+        showRow(null)
+
+        composeRule.onNodeWithTag("pole_chevron_POLE-1", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -680,7 +733,7 @@ class PoleListScreenTest {
     }
 
     @Test
-    fun the_overview_counts_each_label_and_flags_uploads_that_need_attention() {
+    fun the_progress_strip_counts_done_poles_and_flags_uploads_that_need_attention() {
         composeRule.setContent {
             LuxMapTheme {
                 PoleListScreen(
@@ -704,10 +757,11 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Xong 3/4 cột").assertExists()
-        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Bỏ qua 1 cột").assertExists()
-        composeRule.onNodeWithText("1 cột gửi lỗi, cần xử lý").assertExists()
-        composeRule.onNodeWithText("1 cột đang chờ gửi").assertExists()
+        composeRule.onNodeWithTag("route_progress").assertExists()
+        composeRule.onNodeWithText("1 bỏ qua").assertExists()
+        composeRule.onNodeWithText("1 gửi lỗi").assertExists()
+        composeRule.onNodeWithText("1 chờ gửi").assertExists()
+        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -732,5 +786,34 @@ class PoleListScreenTest {
         }
         composeRule.onNodeWithText("Tiếp theo").assertExists()
         assertEquals(1, composeRule.onAllNodesWithText("Chưa chụp").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun a_just_saved_pole_is_announced_with_a_shortcut_to_the_next_one() {
+        var shown = false
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    pole(poleId = "POLE-1").copy(observation = Observation.ON),
+                                    pole(poleId = "POLE-2", position = 2),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    justSavedPoleId = "POLE-1",
+                    onJustSavedShown = { shown = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đã lưu POLE-1").assertIsDisplayed()
+        assertTrue(shown)
+
+        composeRule.onNodeWithText("Chụp POLE-2").performClick()
+        composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
     }
 }

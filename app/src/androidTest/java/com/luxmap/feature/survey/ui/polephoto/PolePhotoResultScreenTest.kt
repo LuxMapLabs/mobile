@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.SyncStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -91,8 +92,8 @@ class PolePhotoResultScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Kết quả AI").assertExists()
-        composeRule.onNodeWithText("Cột 3 (P-0103)").assertExists()
+        composeRule.onNodeWithText("Chi tiết cột").assertExists()
+        composeRule.onNodeWithText("Cột 3 · P-0103").assertExists()
     }
 
     @Test
@@ -174,7 +175,7 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithTag("details_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chụp lại").performScrollTo().performClick()
+        composeRule.onNodeWithText("Chụp lại ảnh").performScrollTo().performClick()
         assertEquals(false, retaken)
         composeRule.onNodeWithText("Tiếp tục").performClick()
         assertEquals(true, retaken)
@@ -215,7 +216,7 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithTag("details_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chụp lại").assertDoesNotExist()
+        composeRule.onNodeWithText("Chụp lại ảnh").assertDoesNotExist()
     }
 
     @Test
@@ -429,7 +430,7 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithText("Xác nhận").assertIsNotEnabled()
-        composeRule.onNodeWithText("Đã lưu, sẽ gửi khi Hoàn tất").assertExists()
+        composeRule.onNodeWithText("Đã lưu, sẽ gửi cùng khảo sát").assertExists()
     }
 
     @Test
@@ -445,7 +446,7 @@ class PolePhotoResultScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Đã lưu, sẽ gửi khi Hoàn tất").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã lưu, sẽ gửi cùng khảo sát").assertDoesNotExist()
     }
 
     @Test
@@ -525,7 +526,7 @@ class PolePhotoResultScreenTest {
         composeRule.onNodeWithText("Kỹ sư xác nhận nhãn").assertDoesNotExist()
         composeRule.onNodeWithText("Xác nhận").assertDoesNotExist()
         composeRule.onNodeWithTag("details_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chụp lại").assertDoesNotExist()
+        composeRule.onNodeWithText("Chụp lại ảnh").assertDoesNotExist()
     }
 
     @Test
@@ -594,5 +595,72 @@ class PolePhotoResultScreenTest {
         showResult(null)
 
         composeRule.onNodeWithTag("ai_result_lux", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun showLabelled(
+        onRetake: () -> Unit = {},
+        onWithdraw: (suspend () -> Unit)? = null,
+    ) {
+        composeRule.setContent {
+            LuxMapTheme {
+                PolePhotoResultScreen(
+                    poleId = "P-0103",
+                    position = 3,
+                    state = successState(cvState = "off"),
+                    onBack = {},
+                    onRetry = {},
+                    onRetake = onRetake,
+                    onWithdrawResult = onWithdraw,
+                    canReview = false,
+                    captureLabel = Observation.ON,
+                    settledStatus = Observation.OFF,
+                    syncStatus = SyncStatus.DONE,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun a_labelled_pole_is_only_viewed_not_confirmed_here() {
+        showLabelled()
+
+        composeRule.onNodeWithText("Xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Kỹ sư xác nhận nhãn").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_retake").assertExists()
+    }
+
+    @Test
+    fun retaking_a_labelled_pole_asks_first() {
+        var retaken = false
+        showLabelled(onRetake = { retaken = true })
+
+        composeRule.onNodeWithTag("detail_retake").performClick()
+        assertEquals(false, retaken)
+        composeRule.onNodeWithText("Tiếp tục").performClick()
+        assertEquals(true, retaken)
+    }
+
+    @Test
+    fun withdrawing_a_labelled_pole_asks_first() {
+        var withdrawn = false
+        showLabelled(onWithdraw = { withdrawn = true })
+
+        composeRule.onNodeWithTag("detail_withdraw").performClick()
+        composeRule.onNodeWithText("Hủy kết quả").performClick()
+        composeRule.runOnIdle { assertEquals(true, withdrawn) }
+    }
+
+    @Test
+    fun a_labelled_pole_compares_its_capture_label_with_the_ai() {
+        showLabelled()
+
+        composeRule.onNodeWithTag("comparison_card").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Lúc chụp").assertExists()
+        composeRule.onNodeWithText("Sáng").assertExists()
+        composeRule.onNodeWithText("Tắt").assertExists()
+        composeRule.onNodeWithText("Tin cậy cao (92%)").assertExists()
+        composeRule.onNodeWithText("Đã chốt: Tắt").assertExists()
+        composeRule.onNodeWithText("Đã đồng bộ").assertExists()
+        composeRule.onNodeWithTag("ai_verdict_label").assertDoesNotExist()
     }
 }

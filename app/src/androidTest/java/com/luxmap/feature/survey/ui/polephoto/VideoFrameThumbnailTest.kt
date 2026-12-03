@@ -127,10 +127,10 @@ class VideoFrameThumbnailTest {
     }
 
     @Test
-    fun a_video_on_a_card_that_agrees_with_the_ai_cannot_be_played() {
+    fun a_video_on_a_row_that_agrees_with_the_ai_cannot_be_played() {
         val row = videoRow(notAVideo().absolutePath, cvState = "on")
         composeRule.setContent {
-            LuxMapTheme { SurveyMatchCard(row) }
+            LuxMapTheme { SurveyMatchRow(row) }
         }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("video_frame_fallback").fetchSemanticsNodes().isNotEmpty()

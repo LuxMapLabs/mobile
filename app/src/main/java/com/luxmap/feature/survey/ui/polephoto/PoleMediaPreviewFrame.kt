@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,8 +42,6 @@ import com.luxmap.core.ui.components.PrimaryButton
 private const val MEDIA_ASPECT_RATIO = 3f / 4f
 private const val MAX_STAGE_SHARE = 0.40f
 private const val MAX_STAGE_SHARE_WITH_FOOTER = 0.20f
-private val MIN_FILLED_STAGE = 160.dp
-private val MAX_FILLED_STAGE_EXTRAS = 280.dp
 
 @Composable
 fun PoleMediaPreviewFrame(
@@ -99,7 +96,6 @@ fun PoleMediaPreviewScaffold(
     onClose: () -> Unit,
     warning: String? = null,
     footer: (@Composable () -> Unit)? = null,
-    fillStage: Boolean = false,
     media: @Composable BoxScope.() -> Unit,
     actions: @Composable () -> Unit,
 ) {
@@ -128,60 +124,32 @@ fun PoleMediaPreviewScaffold(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        if (fillStage) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth().heightIn(min = MIN_FILLED_STAGE).background(Color.Black),
-                contentAlignment = Alignment.Center,
-                content = media,
-            )
-            if (warning != null || footer != null) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = MAX_FILLED_STAGE_EXTRAS)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
-                ) {
-                    if (warning != null) {
-                        Text(
-                            text = warning,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    footer?.invoke()
-                }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            // The media stage is capped to a share of the screen so the optional footer (the lux
+            // card) is not pushed out of view by the tall action area below.
+            val stageShare = if (footer != null) MAX_STAGE_SHARE_WITH_FOOTER else MAX_STAGE_SHARE
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().background(Color.Black)) {
+                val stageHeight =
+                    minOf(maxWidth / MEDIA_ASPECT_RATIO, LocalConfiguration.current.screenHeightDp.dp * stageShare)
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(stageHeight),
+                    contentAlignment = Alignment.Center,
+                    content = media,
+                )
             }
-        } else {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md),
-            ) {
-                // The media stage is capped to a share of the screen so the optional footer (the lux
-                // card) is not pushed out of view by the tall action area below.
-                val stageShare = if (footer != null) MAX_STAGE_SHARE_WITH_FOOTER else MAX_STAGE_SHARE
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth().background(Color.Black)) {
-                    val stageHeight =
-                        minOf(maxWidth / MEDIA_ASPECT_RATIO, LocalConfiguration.current.screenHeightDp.dp * stageShare)
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(stageHeight),
-                        contentAlignment = Alignment.Center,
-                        content = media,
-                    )
-                }
-                if (warning != null) {
-                    Text(
-                        text = warning,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = Spacing.lg),
-                    )
-                }
-                if (footer != null) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) { footer() }
-                }
+            if (warning != null) {
+                Text(
+                    text = warning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
+                )
+            }
+            if (footer != null) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg)) { footer() }
             }
         }
         actions()

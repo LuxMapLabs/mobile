@@ -26,17 +26,16 @@ import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -66,7 +66,6 @@ import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
-import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
@@ -89,6 +88,8 @@ fun PoleListRoute(
     onViewAiResult: (serverPhotoId: String) -> Unit,
     onDone: () -> Unit,
     onOpenSummary: () -> Unit = {},
+    justSavedPoleId: String? = null,
+    onJustSavedShown: () -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
     viewModel: PoleListViewModel = hiltViewModel(),
 ) {
@@ -117,6 +118,8 @@ fun PoleListRoute(
         onRetry = viewModel::onRetry,
         onOpenMap = onOpenMap,
         onViewAiResult = onViewAiResult,
+        justSavedPoleId = justSavedPoleId,
+        onJustSavedShown = onJustSavedShown,
     )
 }
 
@@ -134,6 +137,8 @@ fun PoleListScreen(
     onViewAiResult: (serverPhotoId: String) -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    justSavedPoleId: String? = null,
+    onJustSavedShown: () -> Unit = {},
 ) {
     // Which pole's "Bao loi" method chooser (Chup anh / Quay video) is open, if any - matches
     // the design mock's sheet trigger, but only offers the choice itself here.
@@ -142,6 +147,28 @@ fun PoleListScreen(
     // afterward that it worked (see CLAUDE.md).
     var reportMethodSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var skipReasonPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedPoleToAnnounce by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(justSavedPoleId) {
+        if (justSavedPoleId != null) {
+            savedPoleToAnnounce = justSavedPoleId
+            onJustSavedShown()
+        }
+    }
+    val listState = state as? PoleListUiState.Success
+    LaunchedEffect(savedPoleToAnnounce, listState != null) {
+        val savedId = savedPoleToAnnounce ?: return@LaunchedEffect
+        val poles = listState?.poles ?: return@LaunchedEffect
+        val savedLabel = poles.firstOrNull { it.poleId == savedId }?.displayCode ?: savedId
+        val next = poles.firstOrNull { !it.isCovered && it.poleId != savedId }
+        val result =
+            snackbarHostState.showSnackbar(
+                message = "Đã lưu $savedLabel",
+                actionLabel = next?.let { "Chụp ${it.displayCode}" },
+                duration = SnackbarDuration.Long,
+            )
+        savedPoleToAnnounce = null
+        if (result == SnackbarResult.ActionPerformed && next != null) reportMethodSheetPoleId = next.poleId
+    }
     val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
@@ -156,9 +183,10 @@ fun PoleListScreen(
             if (state is PoleListUiState.Success) {
                 PoleListBottomBar(
                     remaining = state.remainingCount,
-                    nextRemainingCode = state.nextRemainingCode,
+                    nextPole = state.nextRemainingPole,
                     status = state.submissionStatus,
                     onReopen = onReopen,
+                    onCaptureNext = { reportMethodSheetPoleId = it.poleId },
                     onTapComplete = onOpenSummary,
                 )
             }
@@ -181,62 +209,65 @@ fun PoleListScreen(
 
                     is PoleListUiState.Success -> {
                         val nextIndex = state.poles.indexOfFirst { !it.isCovered }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-                        ) {
-                            if (state.isStale) {
-                                item {
-                                    LuxBanner(
-                                        message =
-                                            "Đang xem danh sách cột đã lưu trên máy, " +
-                                                "có thể chưa phải bản mới nhất",
-                                        tone = LuxBannerTone.INFO,
-                                    )
+                        Column(Modifier.fillMaxSize()) {
+                            RouteProgressStrip(state)
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                            ) {
+                                if (state.isStale) {
+                                    item {
+                                        LuxBanner(
+                                            message =
+                                                "Đang xem danh sách cột đã lưu trên máy, " +
+                                                    "có thể chưa phải bản mới nhất",
+                                            tone = LuxBannerTone.INFO,
+                                        )
+                                    }
                                 }
-                            }
-                            if (state.submissionStatus.canRequestReopen) {
-                                item {
-                                    LuxBanner(
-                                        message =
-                                            if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
-                                                "Khảo sát xung đột với trạng thái trên máy chủ. " +
-                                                    "Bấm Kiểm tra để xem có thể mở lại tuyến không."
-                                            } else {
-                                                "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại."
-                                            },
-                                        tone = LuxBannerTone.WARNING,
-                                    )
-                                }
-                            }
-                            item { PoleListOverview(state) }
-                            item { LuxSectionHeader(title = "Danh sách cột") }
-                            item {
-                                LuxCard(contentPadding = PaddingValues(0.dp)) {
-                                    Column {
-                                        state.poles.forEachIndexed { index, pole ->
-                                            if (index > 0) {
-                                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                            }
-                                            val action = poleRowAction(pole, state.isCompleted)
-                                            PoleRow(
-                                                pole = pole,
-                                                isNext = index == nextIndex,
-                                                action = action,
-                                                onOpenMap = onOpenMap,
-                                                onClick = {
-                                                    when (action) {
-                                                        is PoleRowAction.OpenAiResult ->
-                                                            onViewAiResult(
-                                                                action.serverPhotoId,
-                                                            )
-                                                        PoleRowAction.OpenReportSheet ->
-                                                            reportMethodSheetPoleId = pole.poleId
-                                                        PoleRowAction.None -> Unit
-                                                    }
+                                if (state.submissionStatus.canRequestReopen) {
+                                    item {
+                                        LuxBanner(
+                                            message =
+                                                if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
+                                                    "Khảo sát xung đột với trạng thái trên máy chủ. " +
+                                                        "Bấm Kiểm tra để xem có thể mở lại tuyến không."
+                                                } else {
+                                                    "Chưa gửi được khảo sát. " +
+                                                        "Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại."
                                                 },
-                                            )
+                                            tone = LuxBannerTone.WARNING,
+                                        )
+                                    }
+                                }
+                                item { LuxSectionHeader(title = "Danh sách cột") }
+                                item {
+                                    LuxCard(contentPadding = PaddingValues(0.dp)) {
+                                        Column {
+                                            state.poles.forEachIndexed { index, pole ->
+                                                if (index > 0) {
+                                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                }
+                                                val action = poleRowAction(pole, state.isCompleted)
+                                                PoleRow(
+                                                    pole = pole,
+                                                    isNext = index == nextIndex,
+                                                    action = action,
+                                                    onOpenMap = onOpenMap,
+                                                    onClick = {
+                                                        when (action) {
+                                                            is PoleRowAction.OpenAiResult ->
+                                                                onViewAiResult(
+                                                                    action.serverPhotoId,
+                                                                )
+                                                            PoleRowAction.OpenReportSheet ->
+                                                                reportMethodSheetPoleId = pole.poleId
+                                                            PoleRowAction.None -> Unit
+                                                        }
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -274,8 +305,11 @@ fun PoleListScreen(
     val missingLocationPoleIds =
         (state as? PoleListUiState.Success)?.poles.orEmpty().filter { it.isMissingLocation }.map { it.poleId }
     if (methodSheetPoleId != null) {
+        val poles = (state as? PoleListUiState.Success)?.poles.orEmpty()
         ReportMethodSheet(
             poleLabel = poleLabelOf(methodSheetPoleId),
+            positionLabel =
+                poles.firstOrNull { it.poleId == methodSheetPoleId }?.position?.let { "Cột $it/${poles.size}" },
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
@@ -316,75 +350,12 @@ fun PoleListScreen(
 }
 
 @Composable
-private fun ReportMethodSheet(
-    poleLabel: String,
-    isMissingLocation: Boolean,
-    onDismiss: () -> Unit,
-    onChoosePhoto: () -> Unit,
-    onChooseGallery: () -> Unit,
-    onChooseVideo: () -> Unit,
-    onChooseVideoGallery: () -> Unit,
-    onChooseSkip: () -> Unit,
-) {
-    LuxBottomSheet(title = "Khảo sát cột", onDismiss = onDismiss) {
-        Text(
-            text = poleLabel,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (isMissingLocation) {
-                LuxBanner(message = MISSING_LOCATION_MESSAGE, tone = LuxBannerTone.WARNING)
-            } else {
-                ReportMethodOption(icon = Icons.Rounded.PhotoCamera, label = "Chụp ảnh", onClick = onChoosePhoto)
-                ReportMethodOption(
-                    icon = Icons.Rounded.PhotoLibrary,
-                    label = "Ảnh từ thư viện",
-                    onClick = onChooseGallery,
-                )
-                ReportMethodOption(icon = Icons.Rounded.Videocam, label = "Quay video", onClick = onChooseVideo)
-                ReportMethodOption(
-                    icon = Icons.Rounded.VideoLibrary,
-                    label = "Video từ thư viện",
-                    onClick = onChooseVideoGallery,
-                )
-            }
-            ReportMethodOption(icon = Icons.Rounded.SkipNext, label = "Bỏ qua cột này", onClick = onChooseSkip)
-        }
-    }
-}
-
-@Composable
-private fun ReportMethodOption(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clickable(role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(text = label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun PoleListBottomBar(
     remaining: Int,
-    nextRemainingCode: String?,
+    nextPole: PoleListRowState?,
     status: SurveySubmissionStatus,
     onReopen: () -> Unit,
+    onCaptureNext: (PoleListRowState) -> Unit,
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -412,25 +383,29 @@ private fun PoleListBottomBar(
                         branded = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                SurveySubmissionStatus.EDITING -> {
-                    if (remaining > 0) {
+                SurveySubmissionStatus.EDITING ->
+                    if (nextPole != null) {
                         Text(
-                            text =
-                                "Còn $remaining cột chưa khảo sát" +
-                                    (nextRemainingCode?.let { ", tiếp theo: $it" } ?: ""),
+                            text = "Còn $remaining cột chưa khảo sát",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("remaining_poles_hint"),
                         )
+                        PrimaryButton(
+                            text = "Chụp cột tiếp theo · ${nextPole.displayCode}",
+                            onClick = { onCaptureNext(nextPole) },
+                            trailingIcon = Icons.Rounded.PhotoCamera,
+                            branded = true,
+                            modifier = Modifier.fillMaxWidth().testTag("capture_next_pole"),
+                        )
+                    } else {
+                        PrimaryButton(
+                            text = "Kiểm tra & gửi",
+                            onClick = onTapComplete,
+                            branded = true,
+                            modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
+                        )
                     }
-                    PrimaryButton(
-                        text = "Hoàn tất",
-                        onClick = onTapComplete,
-                        enabled = remaining == 0,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
-                    )
-                }
             }
         }
     }
@@ -476,14 +451,7 @@ private fun PoleRow(
                 overflow = TextOverflow.Ellipsis,
             )
             PoleStatusLine(pole = pole, isNext = isNext)
-        }
-        if (action is PoleRowAction.OpenAiResult) {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
-            )
+            PoleRowMeta(pole = pole)
         }
         pole.identification?.let { item ->
             PoleIdentificationDetails(
@@ -502,6 +470,14 @@ private fun PoleRow(
                 lng = item.lng,
                 onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
                 showSummary = false,
+            )
+        }
+        if (action != PoleRowAction.None) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
             )
         }
     }
@@ -553,19 +529,63 @@ private fun PoleStatusLine(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
         }
-        poleProgressBadge(pole)?.takeIf { it.needsAttention }?.let { progress ->
-            val (colors, label, icon) = progress.badge()
-            StatusBadge(text = label, colors = colors, icon = icon)
-        }
-        pole.lux?.let { lux ->
-            val value = "${formatLux(lux.luxValue)} lux"
+        pole.disagreeingAiVerdict()?.let { verdict ->
+            val (condition, label, icon) = verdict.badge()
             StatusBadge(
-                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
-                colors = if (lux.isSyncFailed) SyncStatus.FAILED.badgeColors() else LuxTheme.status.kind,
+                text = "AI: $label",
+                colors = condition.badgeColors(),
+                icon = icon,
+                modifier = Modifier.testTag("pole_ai_disagrees_${pole.poleId}"),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PoleRowMeta(pole: PoleListRowState) {
+    val progress = poleProgressBadge(pole)?.takeIf { it.needsAttention }
+    val lux = pole.lux
+    if (progress == null && lux == null) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        if (progress != null) {
+            val (colors, label, icon) = progress.badge()
+            RowMetaItem(icon = icon, text = label, color = colors.text)
+        }
+        if (lux != null) {
+            val value = "${formatLux(lux.luxValue)} lux"
+            RowMetaItem(
                 icon = Icons.Rounded.WbSunny,
+                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
+                color =
+                    if (lux.isSyncFailed) {
+                        SyncStatus.FAILED.badgeColors().text
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 modifier = Modifier.testTag("pole_lux_${pole.poleId}"),
             )
         }
+    }
+}
+
+@Composable
+private fun RowMetaItem(
+    icon: ImageVector,
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text(text = text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
 
@@ -591,7 +611,7 @@ private fun PoleProgress.badge(): Triple<BadgeColors, String, ImageVector> {
         PoleProgress.SYNCING -> sync(SyncStatus.SYNCING)
         PoleProgress.QUEUED_OFFLINE -> sync(SyncStatus.QUEUED_OFFLINE)
         PoleProgress.QUEUED_ONLINE -> sync(SyncStatus.QUEUED_ONLINE)
-        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã xác nhận", Icons.Rounded.EditNote)
+        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã chốt", Icons.Rounded.EditNote)
         PoleProgress.AWAITING_DECISION -> Triple(LuxTheme.status.kind, "Chờ duyệt", Icons.Rounded.HourglassEmpty)
         PoleProgress.UPLOADED -> sync(SyncStatus.DONE, "Đã tải lên")
     }
