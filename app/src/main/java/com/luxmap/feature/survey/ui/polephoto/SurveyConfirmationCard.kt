@@ -1,11 +1,13 @@
 package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -24,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.luxmap.core.theme.AssetCondition
@@ -79,10 +82,10 @@ internal fun SurveyConfirmationCard(
 }
 
 @Composable
-internal fun SurveyMatchCard(row: PoleListRowState) {
+internal fun SurveyMatchRow(row: PoleListRowState) {
     val seen = row.observation ?: return
-    LuxCard(modifier = Modifier.testTag("match_card_${row.poleId}")) {
-        SurveyPoleHeader(row, seen, canPlayVideo = false)
+    Box(modifier = Modifier.padding(Spacing.md).testTag("match_card_${row.poleId}")) {
+        SurveyPoleHeader(row, seen, canPlayVideo = false, thumbSize = 56.dp)
     }
 }
 
@@ -93,9 +96,10 @@ private fun SurveyPoleHeader(
     seen: Observation,
     canPlayVideo: Boolean,
     onRequestAuthorizationHeader: suspend () -> String? = { null },
+    thumbSize: Dp = 88.dp,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader)
+        MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader, thumbSize)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 text = row.position?.let { "Cột $it, ${row.displayCode}" } ?: row.displayCode,
@@ -174,13 +178,14 @@ private fun MediaThumbnail(
     row: PoleListRowState,
     canPlayVideo: Boolean,
     onRequestAuthorizationHeader: suspend () -> String?,
+    size: Dp,
 ) {
     if (row.mediaType == "video") {
         var playing by rememberSaveable(row.localMediaId) { mutableStateOf(false) }
         VideoFrameThumbnail(
             path = row.filePath,
             contentDescription = "Video cột ${row.displayCode}",
-            modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
+            modifier = Modifier.size(size).clip(MaterialTheme.shapes.small),
             remoteFrameUrl = row.remoteFrameUrl,
             onClick = row.filePath?.takeIf { canPlayVideo }?.let { { playing = true } },
         )
@@ -199,7 +204,7 @@ private fun MediaThumbnail(
             model = row.filePath,
             contentDescription = "Ảnh cột ${row.displayCode}",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(88.dp).clip(MaterialTheme.shapes.small),
+            modifier = Modifier.size(size).clip(MaterialTheme.shapes.small),
         )
     }
 }

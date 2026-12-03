@@ -1,15 +1,22 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -23,11 +30,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
+import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxSectionHeader
@@ -101,6 +113,7 @@ fun PoleSurveySummaryScreen(
         )
     }
     var showConfirm by rememberSaveable { mutableStateOf(false) }
+    var showMatching by rememberSaveable { mutableStateOf(false) }
     val disputed = state.needsConfirmation
     val matching = state.poles.filter { it.reviewGroup() == SurveyReviewGroup.MATCHES_AI }
     val canReopen = state.submissionStatus.canRequestReopen
@@ -142,29 +155,30 @@ fun PoleSurveySummaryScreen(
                 PoleListOverview(state)
             }
             val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
-            if (rejected.isNotEmpty()) {
+            val notes =
+                listOfNotNull(
+                    rejected.takeIf { it.isNotEmpty() }?.let { poles ->
+                        "Máy chủ chưa nhận ảnh hoặc video của ${poles.joinToString(", ") { it.displayCode }}. " +
+                            "Quay lại danh sách để chụp lại hoặc bỏ qua cột."
+                    },
+                    state.awaitingAiCount.takeIf { it > 0 }?.let {
+                        "Chờ AI · $it cột. Bạn vẫn gửi khảo sát được trong khi chờ."
+                    },
+                )
+            if (notes.isNotEmpty()) {
                 item {
                     LuxBanner(
-                        message =
-                            "Máy chủ chưa nhận ảnh hoặc video của ${rejected.joinToString(", ") { it.displayCode }}. " +
-                                "Quay lại danh sách để chụp hoặc quay lại, hoặc bỏ qua cột.",
-                        tone = LuxBannerTone.WARNING,
-                    )
-                }
-            }
-            if (state.awaitingAiCount > 0) {
-                item {
-                    LuxBanner(
-                        message =
-                            "Chờ AI · ${state.awaitingAiCount} cột. " +
-                                "Bạn có thể gửi khảo sát trong khi chờ kết quả.",
-                        tone = LuxBannerTone.INFO,
+                        title = "Lưu ý",
+                        message = notes.joinToString("\n") { if (notes.size > 1) "• $it" else it },
+                        tone = if (rejected.isNotEmpty()) LuxBannerTone.WARNING else LuxBannerTone.INFO,
+                        modifier = Modifier.testTag("summary_notes"),
                     )
                 }
             }
             if (disputed.isNotEmpty()) {
                 item {
-                    LuxSectionHeader(title = "Cần đối chiếu · ${disputed.size} cột")
+                    val settled = disputed.size - state.unconfirmedCount
+                    LuxSectionHeader(title = "Cần chốt · đã chốt $settled/${disputed.size}")
                     Text(
                         text = "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Chốt.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -183,8 +197,25 @@ fun PoleSurveySummaryScreen(
                 }
             }
             if (matching.isNotEmpty()) {
-                item { LuxSectionHeader(title = "Khớp AI · ${matching.size} cột") }
-                items(matching, key = { it.poleId }) { row -> SurveyMatchCard(row) }
+                item {
+                    MatchGroupHeader(
+                        count = matching.size,
+                        expanded = showMatching,
+                        onToggle = { showMatching = !showMatching },
+                    )
+                }
+                if (showMatching) {
+                    item {
+                        LuxCard(contentPadding = PaddingValues(0.dp)) {
+                            Column {
+                                matching.forEachIndexed { index, row ->
+                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    SurveyMatchRow(row)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -231,5 +262,36 @@ private fun SummaryBottomBar(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
             )
         }
+    }
+}
+
+@Composable
+private fun MatchGroupHeader(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = Dimens.minTouchTarget)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Thu gọn" else "Xem danh sách",
+                    onClick = onToggle,
+                ).testTag("match_group_header"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Khớp AI · $count cột",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
