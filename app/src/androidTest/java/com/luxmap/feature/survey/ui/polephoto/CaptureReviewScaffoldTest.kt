@@ -107,4 +107,35 @@ class CaptureReviewScaffoldTest {
 
         composeRule.onNodeWithTag("capture_stage_warning").assertExists()
     }
+
+    private fun showPanel(withLux: Boolean) {
+        composeRule.setContent {
+            LuxMapTheme(forceDark = true) {
+                CaptureReviewPanel(
+                    luxStep = if (withLux) ({ Text("Đo lux (tuỳ chọn)") }) else null,
+                    notices = if (withLux) null else ({ Text("Ảnh từ thư viện không đo lux được") }),
+                    choices = { step -> ObservationActions(isSaving = false, onObserve = {}, stepNumber = step) },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun a_live_capture_numbers_the_lux_and_label_steps() {
+        showPanel(withLux = true)
+
+        composeRule.onNodeWithTag("capture_step_1", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("capture_step_2", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Đèn đang thế nào?").assertExists()
+    }
+
+    @Test
+    fun a_gallery_pick_shows_its_notices_without_step_numbers() {
+        showPanel(withLux = false)
+
+        composeRule.onNodeWithText("Ảnh từ thư viện không đo lux được").assertExists()
+        composeRule.onNodeWithTag("capture_step_1", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("capture_step_2", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("observe_on").assertExists()
+    }
 }

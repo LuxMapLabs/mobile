@@ -2,6 +2,7 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,15 +13,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -239,20 +245,96 @@ fun RouteProgress?.fraction(): Float? = this?.let { if (it.total == 0) null else
 
 @Composable
 fun CaptureReviewPanel(
-    footer: (@Composable () -> Unit)?,
-    actions: @Composable () -> Unit,
+    luxStep: (@Composable () -> Unit)?,
+    notices: (@Composable () -> Unit)?,
+    choices: @Composable (stepNumber: Int?) -> Unit,
+    luxDone: Boolean = false,
 ) {
-    if (footer != null) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
+        modifier = Modifier.fillMaxWidth().testTag("capture_panel"),
+    ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = MAX_FOOTER_HEIGHT)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-        ) { footer() }
+            modifier = Modifier.navigationBarsPadding().padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (luxStep != null) {
+                Column(Modifier.heightIn(max = MAX_FOOTER_HEIGHT).verticalScroll(rememberScrollState())) {
+                    CaptureStep(number = 1, title = null, done = luxDone) { luxStep() }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            } else if (notices != null) {
+                Column(Modifier.heightIn(max = MAX_FOOTER_HEIGHT).verticalScroll(rememberScrollState())) { notices() }
+            }
+            choices(if (luxStep != null) 2 else null)
+        }
     }
-    actions()
+}
+
+@Composable
+fun CaptureStep(
+    number: Int?,
+    title: String?,
+    done: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (title == null && number != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            StepMarker(number, done, Modifier.padding(top = Spacing.md))
+            Column(modifier = Modifier.weight(1f), content = content)
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (title != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                if (number != null) StepMarker(number, done)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun StepMarker(
+    number: Int,
+    done: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        modifier =
+            modifier
+                .size(24.dp)
+                .then(
+                    if (done) {
+                        Modifier.background(primary, CircleShape)
+                    } else {
+                        Modifier.border(1.5.dp, primary, CircleShape)
+                    },
+                ).testTag(if (done) "capture_step_${number}_done" else "capture_step_$number"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Bước $number đã xong",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp),
+            )
+        } else {
+            Text(text = "$number", style = MaterialTheme.typography.labelMedium, color = primary)
+        }
+    }
 }
 
 private val MAX_FOOTER_HEIGHT = 280.dp

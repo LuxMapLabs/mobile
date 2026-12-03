@@ -201,10 +201,16 @@ fun PolePhotoCaptureRoute(
                 overline = captureOverline(progress, pole?.segmentLabel),
                 progress = progress.fraction(),
                 fromGallery = source == PolePhotoCaptureSource.GALLERY,
-                footer =
+                luxStep =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
-                    } else if (galleryLocationMissing || galleryTimeNotice != null) {
+                    } else {
+                        null
+                    },
+                notices =
+                    if (source != PolePhotoCaptureSource.CAMERA &&
+                        (galleryLocationMissing || galleryTimeNotice != null)
+                    ) {
                         { GalleryOriginNotices("ảnh", galleryLocationMissing, galleryTimeNotice) }
                     } else {
                         null
@@ -283,7 +289,8 @@ private fun PolePhotoPreview(
     overline: String?,
     progress: Float?,
     fromGallery: Boolean,
-    footer: (@Composable () -> Unit)?,
+    luxStep: (@Composable () -> Unit)?,
+    notices: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
     onObserve: (Observation) -> Unit,
@@ -314,7 +321,13 @@ private fun PolePhotoPreview(
                 modifier = Modifier.fillMaxSize(),
             )
         },
-        panel = { CaptureReviewPanel(footer = footer) { ObservationActions(isSaving, onObserve) } },
+        panel = {
+            CaptureReviewPanel(
+                luxStep = luxStep,
+                notices = notices,
+                choices = { step -> ObservationActions(isSaving, onObserve, stepNumber = step) },
+            )
+        },
     )
     if (viewing) {
         PhotoViewerDialog(filePath = file.path, onDismiss = { viewing = false })

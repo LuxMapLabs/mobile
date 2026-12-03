@@ -233,10 +233,16 @@ fun PoleVideoCaptureRoute(
                 overline = captureOverline(progress, pole?.segmentLabel),
                 progress = progress.fraction(),
                 fromGallery = source == PoleVideoCaptureSource.GALLERY,
-                footer =
+                luxStep =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
-                    } else if (galleryLocationMissing || galleryTimeNotice != null) {
+                    } else {
+                        null
+                    },
+                notices =
+                    if (source != PoleVideoCaptureSource.CAMERA &&
+                        (galleryLocationMissing || galleryTimeNotice != null)
+                    ) {
                         { GalleryOriginNotices("video", galleryLocationMissing, galleryTimeNotice) }
                     } else {
                         null
@@ -315,7 +321,8 @@ private fun PoleVideoPreview(
     overline: String?,
     progress: Float?,
     fromGallery: Boolean,
-    footer: (@Composable () -> Unit)?,
+    luxStep: (@Composable () -> Unit)?,
+    notices: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
     onObserve: (Observation) -> Unit,
@@ -361,14 +368,18 @@ private fun PoleVideoPreview(
         onRetake = onRetake,
         onClose = onClose,
         panel = {
-            CaptureReviewPanel(footer = footer) {
-                ObservationActions(
-                    isSaving = isSaving,
-                    onObserve = onObserve,
-                    observeEnabled = isValidForUpload,
-                    savedHint = "Chọn xong, video được lưu ngay.",
-                )
-            }
+            CaptureReviewPanel(
+                luxStep = luxStep,
+                notices = notices,
+                choices = { step ->
+                    ObservationActions(
+                        isSaving = isSaving,
+                        onObserve = onObserve,
+                        observeEnabled = isValidForUpload,
+                        stepNumber = step,
+                    )
+                },
+            )
         },
         stageWarning =
             if (isReady && !isValidForUpload) {

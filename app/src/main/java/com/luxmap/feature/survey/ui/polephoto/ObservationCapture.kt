@@ -3,10 +3,10 @@ package com.luxmap.feature.survey.ui.polephoto
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -16,20 +16,28 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
+import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.ui.components.LuxSecondaryButton
 
 // The Field Engineer's own label for a pole photo, picked right after the shutter.
 enum class Observation(
@@ -68,56 +76,75 @@ fun ObservationActions(
     isSaving: Boolean,
     onObserve: (Observation) -> Unit,
     observeEnabled: Boolean = true,
-    savedHint: String = "Chọn xong, ảnh được lưu ngay.",
+    stepNumber: Int? = null,
 ) {
     val haptics = LocalHapticFeedback.current
+    var chosen by remember { mutableStateOf<Observation?>(null) }
 
     fun observe(observation: Observation) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        chosen = observation
         onObserve(observation)
     }
-    Column(
-        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Text(
-            text = if (isSaving) "Đang lưu…" else "Đèn đang thế nào?",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = savedHint,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val enabled = !isSaving && observeEnabled
+    CaptureStep(number = stepNumber, title = if (isSaving) "Đang lưu…" else "Đèn đang thế nào?") {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ObservationButton(
+            ObservationTile(
                 observation = Observation.ON,
-                enabled = !isSaving && observeEnabled,
+                enabled = enabled,
+                isSavingThis = isSaving && chosen == Observation.ON,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
-            ObservationButton(
+            ObservationTile(
                 observation = Observation.OFF,
-                enabled = !isSaving && observeEnabled,
+                enabled = enabled,
+                isSavingThis = isSaving && chosen == Observation.OFF,
                 onClick = ::observe,
                 modifier = Modifier.weight(1f),
             )
         }
-        LuxSecondaryButton(
-            text = Observation.UNSURE.label,
-            leadingIcon = Observation.UNSURE.icon,
+        OutlinedButton(
             onClick = { observe(Observation.UNSURE) },
-            enabled = !isSaving && observeEnabled,
-            modifier = Modifier.fillMaxWidth().testTag("observe_${Observation.UNSURE.wireValue}"),
+            enabled = enabled,
+            shape = MaterialTheme.shapes.medium,
+            border =
+                BorderStroke(
+                    1.dp,
+                    if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
+                ),
+            colors =
+                ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    disabledContentColor = LuxTheme.colors.disabledContent,
+                ),
+            modifier =
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("observe_${Observation.UNSURE.wireValue}"),
+        ) {
+            if (isSaving && chosen == Observation.UNSURE) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(imageVector = Observation.UNSURE.icon, contentDescription = null)
+            }
+            Text(
+                text = Observation.UNSURE.label,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = Spacing.sm),
+            )
+        }
+        Text(
+            text = "Chạm để lưu ngay · tự gửi khi có mạng",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun ObservationButton(
+private fun ObservationTile(
     observation: Observation,
     enabled: Boolean,
+    isSavingThis: Boolean,
     onClick: (Observation) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -126,22 +153,31 @@ private fun ObservationButton(
         onClick = { onClick(observation) },
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        border = if (enabled) BorderStroke(2.dp, colors.text) else null,
+        border = BorderStroke(2.dp, if (enabled || isSavingThis) colors.text else colors.text.copy(alpha = 0.38f)),
+        contentPadding = PaddingValues(Spacing.md),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = colors.background,
                 contentColor = colors.text,
-                disabledContainerColor = colors.background.copy(alpha = 0.4f),
-                disabledContentColor = colors.text.copy(alpha = 0.5f),
+                disabledContainerColor = colors.background.copy(alpha = if (isSavingThis) 1f else 0.38f),
+                disabledContentColor = colors.text.copy(alpha = if (isSavingThis) 1f else 0.38f),
             ),
-        modifier = modifier.heightIn(min = 72.dp).testTag("observe_${observation.wireValue}"),
+        modifier = modifier.heightIn(min = 96.dp).testTag("observe_${observation.wireValue}"),
     ) {
-        Icon(imageVector = observation.icon, contentDescription = null, modifier = Modifier.size(28.dp))
-        Text(
-            text = observation.label,
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 1,
-            modifier = Modifier.padding(start = Spacing.sm),
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            if (isSavingThis) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(32.dp),
+                    color = colors.text,
+                    strokeWidth = 3.dp,
+                )
+            } else {
+                Icon(imageVector = observation.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+            }
+            Text(text = observation.label, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        }
     }
 }
