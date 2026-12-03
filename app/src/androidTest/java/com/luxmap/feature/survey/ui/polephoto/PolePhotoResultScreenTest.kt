@@ -174,7 +174,7 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithTag("details_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chụp lại").performScrollTo().performClick()
+        composeRule.onNodeWithText("Chụp lại ảnh").performScrollTo().performClick()
         assertEquals(false, retaken)
         composeRule.onNodeWithText("Tiếp tục").performClick()
         assertEquals(true, retaken)
@@ -215,7 +215,7 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithTag("details_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chụp lại").assertDoesNotExist()
+        composeRule.onNodeWithText("Chụp lại ảnh").assertDoesNotExist()
     }
 
     @Test
@@ -429,7 +429,7 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithText("Xác nhận").assertIsNotEnabled()
-        composeRule.onNodeWithText("Đã lưu, sẽ gửi khi Hoàn tất").assertExists()
+        composeRule.onNodeWithText("Đã lưu, sẽ gửi cùng khảo sát").assertExists()
     }
 
     @Test
@@ -445,7 +445,7 @@ class PolePhotoResultScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Đã lưu, sẽ gửi khi Hoàn tất").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã lưu, sẽ gửi cùng khảo sát").assertDoesNotExist()
     }
 
     @Test
@@ -525,7 +525,7 @@ class PolePhotoResultScreenTest {
         composeRule.onNodeWithText("Kỹ sư xác nhận nhãn").assertDoesNotExist()
         composeRule.onNodeWithText("Xác nhận").assertDoesNotExist()
         composeRule.onNodeWithTag("details_toggle").performScrollTo().performClick()
-        composeRule.onNodeWithText("Chụp lại").assertDoesNotExist()
+        composeRule.onNodeWithText("Chụp lại ảnh").assertDoesNotExist()
     }
 
     @Test

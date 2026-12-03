@@ -139,7 +139,7 @@ private fun StatusChoice(
         secondary = { LuxSecondaryButton(text = retakeLabel, onClick = onRetake, modifier = it) },
         primary = {
             PrimaryButton(
-                text = "Xác nhận",
+                text = "Chốt",
                 onClick = { selected?.let { onConfirm(it, note.takeIf(String::isNotBlank)) } },
                 enabled = selected != null,
                 modifier = it,
@@ -157,7 +157,7 @@ private fun ConfirmedStatus(
     onRetake: () -> Unit,
 ) {
     StatusBadge(
-        text = "Đã xác nhận: ${status.label}",
+        text = "Đã chốt: ${status.label}",
         colors = SyncStatus.DONE.badgeColors(),
         icon = SyncStatus.DONE.icon(),
     )
@@ -204,7 +204,7 @@ private fun MediaThumbnail(
     }
 }
 
-private fun retakeLabel(row: PoleListRowState) = if (row.mediaType == "video") "Quay lại" else "Chụp lại"
+private fun retakeLabel(row: PoleListRowState) = if (row.mediaType == "video") "Quay lại video" else "Chụp lại ảnh"
 
 internal fun aiLabel(row: PoleListRowState): String {
     val media = if (row.mediaType == "video") "video" else "ảnh"

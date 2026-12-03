@@ -97,6 +97,7 @@ fun PoleMediaPreviewScaffold(
     poleId: String,
     isSaving: Boolean,
     onClose: () -> Unit,
+    overline: String? = null,
     warning: String? = null,
     footer: (@Composable () -> Unit)? = null,
     fillStage: Boolean = false,
@@ -122,11 +123,20 @@ fun PoleMediaPreviewScaffold(
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Text(
-                text = poleId,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Column {
+                if (overline != null) {
+                    Text(
+                        text = overline,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = poleId,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         if (fillStage) {
             Box(

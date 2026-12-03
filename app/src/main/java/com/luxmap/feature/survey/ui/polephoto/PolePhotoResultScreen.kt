@@ -214,7 +214,7 @@ fun PolePhotoResultScreen(
                     withdrawing = withdrawing,
                     onCancel = onWithdrawResult?.let { { confirmWithdrawal = true } },
                     onSubmit = { finalCvState, reviewNote ->
-                        scope.launch { snackbarHostState.showSnackbar("Đã lưu, sẽ gửi khi Hoàn tất") }
+                        scope.launch { snackbarHostState.showSnackbar("Đã lưu, sẽ gửi cùng khảo sát") }
                         onSubmitReview(finalCvState, reviewNote)
                     },
                 )
@@ -601,7 +601,7 @@ private fun ReviewCard(
                 }
                 if (hasSavedDraft && !draft.hasChange) {
                     Text(
-                        text = "Đã lưu, sẽ gửi khi Hoàn tất",
+                        text = "Đã lưu, sẽ gửi cùng khảo sát",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

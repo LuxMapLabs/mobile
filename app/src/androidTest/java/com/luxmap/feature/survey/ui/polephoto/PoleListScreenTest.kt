@@ -95,7 +95,7 @@ class PoleListScreenTest {
             }
         }
         val feedback = composeRule.onNodeWithText(message).fetchSemanticsNode()
-        val action = composeRule.onNode(hasText("Hoàn tất") and hasClickAction()).fetchSemanticsNode()
+        val action = composeRule.onNode(hasText("Kiểm tra & gửi") and hasClickAction()).fetchSemanticsNode()
         assertTrue(feedback.boundsInRoot.bottom <= action.boundsInRoot.top)
     }
 
@@ -285,7 +285,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Đồng bộ lỗi").assertExists()
-        composeRule.onNodeWithText("Đã xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã chốt").assertDoesNotExist()
     }
 
     @Test
@@ -527,7 +527,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Đã xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã chốt").assertDoesNotExist()
     }
 
     @Test

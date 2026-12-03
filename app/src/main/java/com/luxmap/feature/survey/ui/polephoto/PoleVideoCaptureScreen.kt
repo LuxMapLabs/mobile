@@ -226,7 +226,8 @@ fun PoleVideoCaptureRoute(
         if (fileToPreview != null) {
             PoleVideoPreview(
                 file = fileToPreview,
-                poleId = routeTitle(pole?.displayCode ?: poleId, progress),
+                poleId = pole?.displayCode ?: poleId,
+                overline = routeOverline(progress),
                 footer =
                     if (source == PoleVideoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
@@ -236,7 +237,7 @@ fun PoleVideoCaptureRoute(
                         null
                     },
                 isSaving = isSaving && !locationMissing && !saveFailed,
-                retakeLabel = if (source == PoleVideoCaptureSource.GALLERY) "Chọn video khác" else "Quay lại",
+                retakeLabel = if (source == PoleVideoCaptureSource.GALLERY) "Chọn video khác" else "Quay lại video",
                 onObserve = { picked ->
                     observation = picked
                     isSaving = true
@@ -306,6 +307,7 @@ fun PoleVideoCaptureRoute(
 private fun PoleVideoPreview(
     file: File,
     poleId: String,
+    overline: String?,
     footer: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
@@ -338,6 +340,7 @@ private fun PoleVideoPreview(
 
     PoleMediaPreviewScaffold(
         poleId = poleId,
+        overline = overline,
         isSaving = isSaving,
         footer = footer,
         fillStage = true,

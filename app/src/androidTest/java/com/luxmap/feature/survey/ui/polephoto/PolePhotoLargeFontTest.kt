@@ -61,7 +61,7 @@ class PolePhotoLargeFontTest {
             .onNode(hasClickAction() and hasText("POLE-XA-PHUOC-HIEP-0047", substring = true))
             .assertTouchTargetIsAtLeast(48.dp)
         composeRule.onNodeWithText("Đồng bộ lỗi").assertIsDisplayed()
-        composeRule.onNode(hasText("Hoàn tất") and hasClickAction()).assertTouchTargetIsAtLeast(48.dp)
+        composeRule.onNode(hasText("Kiểm tra & gửi") and hasClickAction()).assertTouchTargetIsAtLeast(48.dp)
     }
 
     @Test

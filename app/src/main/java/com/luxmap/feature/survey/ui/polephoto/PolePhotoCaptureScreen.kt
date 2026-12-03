@@ -194,7 +194,8 @@ fun PolePhotoCaptureRoute(
         if (fileToPreview != null) {
             PolePhotoPreview(
                 file = fileToPreview,
-                title = routeTitle(poleLabel, progress),
+                title = poleLabel,
+                overline = routeOverline(progress),
                 footer =
                     if (source == PolePhotoCaptureSource.CAMERA) {
                         { LuxMeasureSection(luxCardViewModel, luxPairingViewModel, isEnabled = !isSaving) }
@@ -204,7 +205,7 @@ fun PolePhotoCaptureRoute(
                         null
                     },
                 isSaving = isSaving && !locationMissing && !saveFailed,
-                retakeLabel = if (source == PolePhotoCaptureSource.GALLERY) "Chọn ảnh khác" else "Chụp lại",
+                retakeLabel = if (source == PolePhotoCaptureSource.GALLERY) "Chọn ảnh khác" else "Chụp lại ảnh",
                 onObserve = { picked ->
                     observation = picked
                     isSaving = true
@@ -274,6 +275,7 @@ fun PolePhotoCaptureRoute(
 private fun PolePhotoPreview(
     file: File,
     title: String,
+    overline: String?,
     footer: (@Composable () -> Unit)?,
     isSaving: Boolean,
     retakeLabel: String,
@@ -283,6 +285,7 @@ private fun PolePhotoPreview(
 ) {
     PoleMediaPreviewScaffold(
         poleId = title,
+        overline = overline,
         isSaving = isSaving,
         footer = footer,
         fillStage = true,

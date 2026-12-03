@@ -65,10 +65,7 @@ val SKIP_REASONS =
         "Cột đã bị dỡ bỏ",
     )
 
-fun routeTitle(
-    poleLabel: String,
-    progress: RouteProgress?,
-): String = progress?.let { "Cột ${it.index}/${it.total}, $poleLabel" } ?: poleLabel
+fun routeOverline(progress: RouteProgress?): String? = progress?.let { "Cột ${it.index}/${it.total}" }
 
 // Bottom of the photo preview: saving the photo IS picking what the engineer saw, so there is
 // no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt are the two big,

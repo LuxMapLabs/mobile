@@ -66,7 +66,7 @@ internal fun mediaReplacementLabel(
 ): String =
     when {
         mediaType == "video" && source == "gallery" -> "Chọn video khác"
-        mediaType == "video" -> "Quay lại"
+        mediaType == "video" -> "Quay lại video"
         source == "gallery" -> "Chọn ảnh khác"
-        else -> "Chụp lại"
+        else -> "Chụp lại ảnh"
     }

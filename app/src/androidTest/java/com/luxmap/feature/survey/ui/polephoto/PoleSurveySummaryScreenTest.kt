@@ -180,7 +180,7 @@ class PoleSurveySummaryScreenTest {
             onRetake = { poleId, _ -> retaken = poleId },
             onSubmit = { submitted = true },
         )
-        composeRule.onNodeWithText("Còn 1 cột cần xác nhận").assertExists()
+        composeRule.onNodeWithText("Còn 1 cột cần chốt").assertExists()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsNotEnabled()
         composeRule.onNodeWithTag("confirm_card_POLE-2").assertDoesNotExist()
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần đối chiếu · 1 cột"))
@@ -188,14 +188,14 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()
 
-        composeRule.onNodeWithText("Chụp lại").performScrollTo().performClick()
+        composeRule.onNodeWithText("Chụp lại ảnh").performScrollTo().performClick()
         assertEquals("POLE-1", retaken)
 
         composeRule.onNode(hasText("Sáng") and hasClickAction()).performScrollTo().performClick()
-        composeRule.onNodeWithText("Xác nhận").performScrollTo().performClick()
-        composeRule.onNodeWithText("Đã xác nhận: Sáng").assertExists()
+        composeRule.onNodeWithText("Chốt").performScrollTo().performClick()
+        composeRule.onNodeWithText("Đã chốt: Sáng").assertExists()
         assertEquals(listOf<String?>(null), notes)
-        composeRule.onNodeWithText("Còn 1 cột cần xác nhận").assertDoesNotExist()
+        composeRule.onNodeWithText("Còn 1 cột cần chốt").assertDoesNotExist()
 
         composeRule.onNodeWithText("Gửi khảo sát").performClick()
         composeRule.onNodeWithTag("confirm_survey_complete").performClick()
@@ -206,13 +206,13 @@ class PoleSurveySummaryScreenTest {
     fun a_confirmed_status_can_be_changed_back() {
         show(listOf(labelled("POLE-1", Observation.OFF, cvState = "on")))
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("confirm_card_POLE-1"))
-        composeRule.onNodeWithText("Xác nhận").performScrollTo().performClick()
-        composeRule.onNodeWithText("Đã xác nhận: Tắt").assertExists()
+        composeRule.onNodeWithText("Chốt").performScrollTo().performClick()
+        composeRule.onNodeWithText("Đã chốt: Tắt").assertExists()
 
         composeRule.onNodeWithText("Đổi lại").performScrollTo().performClick()
 
-        composeRule.onNodeWithText("Đã xác nhận: Tắt").assertDoesNotExist()
-        composeRule.onNodeWithText("Còn 1 cột cần xác nhận").assertExists()
+        composeRule.onNodeWithText("Đã chốt: Tắt").assertDoesNotExist()
+        composeRule.onNodeWithText("Còn 1 cột cần chốt").assertExists()
     }
 
     @Test
@@ -220,14 +220,14 @@ class PoleSurveySummaryScreenTest {
         show(listOf(labelled("POLE-1", Observation.UNSURE, cvState = null, aiStatus = null)))
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("confirm_card_POLE-1"))
         composeRule.onNodeWithText("AI chưa có kết quả").assertExists()
-        composeRule.onNodeWithText("Xác nhận").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Chốt").performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsNotEnabled()
 
         composeRule.onNodeWithTag("confirm_note_POLE-1").performScrollTo().performTextInput("Cây che một phần")
         composeRule.onNode(hasText("Tắt") and hasClickAction()).performScrollTo().performClick()
-        composeRule.onNodeWithText("Xác nhận").performScrollTo().performClick()
+        composeRule.onNodeWithText("Chốt").performScrollTo().performClick()
 
-        composeRule.onNodeWithText("Đã xác nhận: Tắt").assertExists()
+        composeRule.onNodeWithText("Đã chốt: Tắt").assertExists()
         assertEquals(listOf<String?>("Cây che một phần"), notes)
         composeRule.onNodeWithText("Gửi khảo sát").assertIsEnabled()
     }
@@ -245,8 +245,8 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithTag("match_card_POLE-2").assertExists()
         composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
         composeRule.onNodeWithText("AI: Đèn tắt (87%)").assertExists()
-        composeRule.onNodeWithText("Xác nhận").assertDoesNotExist()
-        composeRule.onNodeWithText("Chụp lại").assertDoesNotExist()
+        composeRule.onNodeWithText("Chốt").assertDoesNotExist()
+        composeRule.onNodeWithText("Chụp lại ảnh").assertDoesNotExist()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsEnabled()
     }
 
