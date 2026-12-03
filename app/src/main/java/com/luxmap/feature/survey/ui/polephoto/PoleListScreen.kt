@@ -33,7 +33,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,6 +88,8 @@ fun PoleListRoute(
     onViewAiResult: (serverPhotoId: String) -> Unit,
     onDone: () -> Unit,
     onOpenSummary: () -> Unit = {},
+    justSavedPoleId: String? = null,
+    onJustSavedShown: () -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
     viewModel: PoleListViewModel = hiltViewModel(),
 ) {
@@ -114,6 +118,8 @@ fun PoleListRoute(
         onRetry = viewModel::onRetry,
         onOpenMap = onOpenMap,
         onViewAiResult = onViewAiResult,
+        justSavedPoleId = justSavedPoleId,
+        onJustSavedShown = onJustSavedShown,
     )
 }
 
@@ -131,6 +137,8 @@ fun PoleListScreen(
     onViewAiResult: (serverPhotoId: String) -> Unit = {},
     onOpenMap: (String, Double?, Double?) -> Unit = { _, _, _ -> },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    justSavedPoleId: String? = null,
+    onJustSavedShown: () -> Unit = {},
 ) {
     // Which pole's "Bao loi" method chooser (Chup anh / Quay video) is open, if any - matches
     // the design mock's sheet trigger, but only offers the choice itself here.
@@ -139,6 +147,28 @@ fun PoleListScreen(
     // afterward that it worked (see CLAUDE.md).
     var reportMethodSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var skipReasonPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedPoleToAnnounce by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(justSavedPoleId) {
+        if (justSavedPoleId != null) {
+            savedPoleToAnnounce = justSavedPoleId
+            onJustSavedShown()
+        }
+    }
+    val listState = state as? PoleListUiState.Success
+    LaunchedEffect(savedPoleToAnnounce, listState != null) {
+        val savedId = savedPoleToAnnounce ?: return@LaunchedEffect
+        val poles = listState?.poles ?: return@LaunchedEffect
+        val savedLabel = poles.firstOrNull { it.poleId == savedId }?.displayCode ?: savedId
+        val next = poles.firstOrNull { !it.isCovered && it.poleId != savedId }
+        val result =
+            snackbarHostState.showSnackbar(
+                message = "Đã lưu $savedLabel",
+                actionLabel = next?.let { "Chụp ${it.displayCode}" },
+                duration = SnackbarDuration.Long,
+            )
+        savedPoleToAnnounce = null
+        if (result == SnackbarResult.ActionPerformed && next != null) reportMethodSheetPoleId = next.poleId
+    }
     val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },

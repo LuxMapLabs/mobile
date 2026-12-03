@@ -59,6 +59,8 @@ import com.luxmap.feature.workorder.ui.detail.WorkOrderDetailRoute
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+private const val SAVED_POLE_KEY = "saved_pole_id"
+
 // The 4 tabs of the main area, in the order given by spec section A5.
 private val bottomNavItems =
     listOf(
@@ -203,6 +205,10 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                 arguments = listOf(navArgument("workOrderId") { type = NavType.StringType }),
             ) { backStackEntry ->
                 val polePhotoWorkOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
+                val savedPoleId by backStackEntry.savedStateHandle.getStateFlow<String?>(
+                    SAVED_POLE_KEY,
+                    null,
+                ).collectAsState()
                 PoleListRoute(
                     workOrderId = polePhotoWorkOrderId,
                     onOpenMap = { poleId, lat, lng ->
@@ -223,6 +229,8 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     onViewAiResult = { photoId ->
                         navController.navigate(Routes.PolePhotoResult.createRoute(polePhotoWorkOrderId, photoId))
                     },
+                    justSavedPoleId = savedPoleId,
+                    onJustSavedShown = { backStackEntry.savedStateHandle[SAVED_POLE_KEY] = null },
                     onDone = { navController.popBackStack() },
                     onOpenSummary = {
                         navController.navigate(Routes.PolePhotoSummary.createRoute(polePhotoWorkOrderId))
@@ -317,6 +325,10 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     poleId = capturePoleId,
                     source = captureSource,
                     onDone = { navController.popBackStack() },
+                    onSaved = {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(SAVED_POLE_KEY, capturePoleId)
+                        navController.popBackStack()
+                    },
                 )
             }
             composable(
@@ -344,6 +356,10 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     poleId = captureVideoPoleId,
                     source = captureVideoSource,
                     onDone = { navController.popBackStack() },
+                    onSaved = {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(SAVED_POLE_KEY, captureVideoPoleId)
+                        navController.popBackStack()
+                    },
                 )
             }
             composable(

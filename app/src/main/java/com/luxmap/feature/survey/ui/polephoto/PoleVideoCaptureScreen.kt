@@ -45,6 +45,7 @@ import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
 import com.luxmap.feature.profile.ui.luxmeter.hasLuxMeterPermissions
+import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardUiState
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardViewModel
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxMeasureSection
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +94,7 @@ fun PoleVideoCaptureRoute(
     poleId: String,
     source: PoleVideoCaptureSource = PoleVideoCaptureSource.CAMERA,
     onDone: () -> Unit,
+    onSaved: () -> Unit = onDone,
     viewModel: PoleVideoCaptureViewModel = hiltViewModel(),
     luxCardViewModel: LuxCardViewModel = hiltViewModel(),
     luxPairingViewModel: LuxMeterPairingViewModel = hiltViewModel(),
@@ -103,6 +105,9 @@ fun PoleVideoCaptureRoute(
     var previewFile by remember { mutableStateOf<File?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var observation by remember { mutableStateOf<Observation?>(null) }
+    var unrecordedLuxChoice by remember { mutableStateOf<Observation?>(null) }
+    val luxState by luxCardViewModel.uiState.collectAsState()
+    val luxPending = luxState is LuxCardUiState.Live || luxState == LuxCardUiState.Connecting
 
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     val locationMissing by viewModel.locationMissing.collectAsState()
@@ -180,7 +185,7 @@ fun PoleVideoCaptureRoute(
             val file = previewFile
             val picked = observation
             if (file != null && picked != null) {
-                viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, onDone)
+                viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, onSaved)
             }
         }
 
@@ -190,7 +195,7 @@ fun PoleVideoCaptureRoute(
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         ) {
-            viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, onDone)
+            viewModel.onVideoCaptured(file, picked.wireValue, luxCardViewModel.recordedReading, onSaved)
         } else {
             retryLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -227,6 +232,11 @@ fun PoleVideoCaptureRoute(
     LuxMapTheme(forceDark = true) {
         val fileToPreview = previewFile
         if (fileToPreview != null) {
+            fun save(picked: Observation) {
+                observation = picked
+                isSaving = true
+                viewModel.onVideoCaptured(fileToPreview, picked.wireValue, luxCardViewModel.recordedReading, onSaved)
+            }
             PoleVideoPreview(
                 file = fileToPreview,
                 poleId = pole?.displayCode ?: poleId,
@@ -249,16 +259,8 @@ fun PoleVideoCaptureRoute(
                     },
                 isSaving = isSaving && !locationMissing && !saveFailed,
                 retakeLabel = if (source == PoleVideoCaptureSource.GALLERY) "Chọn video khác" else "Quay lại video",
-                onObserve = { picked ->
-                    observation = picked
-                    isSaving = true
-                    viewModel.onVideoCaptured(
-                        fileToPreview,
-                        picked.wireValue,
-                        luxCardViewModel.recordedReading,
-                        onDone,
-                    )
-                },
+                luxDone = luxState is LuxCardUiState.Recorded,
+                onObserve = { picked -> if (luxPending) unrecordedLuxChoice = picked else save(picked) },
                 onRetake = {
                     fileToPreview.delete()
                     previewFile = null
@@ -280,7 +282,7 @@ fun PoleVideoCaptureRoute(
                                 fileToPreview,
                                 picked.wireValue,
                                 luxCardViewModel.recordedReading,
-                                onDone,
+                                onSaved,
                             )
                         }
                     },
@@ -289,6 +291,21 @@ fun PoleVideoCaptureRoute(
                         closePreview()
                     },
                     dismissLabel = "Bỏ video",
+                )
+            }
+            unrecordedLuxChoice?.let { picked ->
+                LuxConfirmDialog(
+                    title = "Chưa ghi nhận số lux",
+                    message =
+                        "Số lux đang đo sẽ không được lưu kèm video. " +
+                            "Bấm Đo tiếp rồi Ghi nhận, hoặc lưu không kèm số đo.",
+                    confirmLabel = "Lưu không kèm số đo",
+                    dismissLabel = "Đo tiếp",
+                    onConfirm = {
+                        unrecordedLuxChoice = null
+                        save(picked)
+                    },
+                    onDismiss = { unrecordedLuxChoice = null },
                 )
             }
             if (locationMissing) {
@@ -324,6 +341,7 @@ private fun PoleVideoPreview(
     luxStep: (@Composable () -> Unit)?,
     notices: (@Composable () -> Unit)?,
     isSaving: Boolean,
+    luxDone: Boolean,
     retakeLabel: String,
     onObserve: (Observation) -> Unit,
     onRetake: () -> Unit,
@@ -371,6 +389,7 @@ private fun PoleVideoPreview(
             CaptureReviewPanel(
                 luxStep = luxStep,
                 notices = notices,
+                luxDone = luxDone,
                 choices = { step ->
                     ObservationActions(
                         isSaving = isSaving,

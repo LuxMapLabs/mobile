@@ -787,4 +787,33 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Tiếp theo").assertExists()
         assertEquals(1, composeRule.onAllNodesWithText("Chưa chụp").fetchSemanticsNodes().size)
     }
+
+    @Test
+    fun a_just_saved_pole_is_announced_with_a_shortcut_to_the_next_one() {
+        var shown = false
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    pole(poleId = "POLE-1").copy(observation = Observation.ON),
+                                    pole(poleId = "POLE-2", position = 2),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    justSavedPoleId = "POLE-1",
+                    onJustSavedShown = { shown = true },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đã lưu POLE-1").assertIsDisplayed()
+        assertTrue(shown)
+
+        composeRule.onNodeWithText("Chụp POLE-2").performClick()
+        composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
+    }
 }
