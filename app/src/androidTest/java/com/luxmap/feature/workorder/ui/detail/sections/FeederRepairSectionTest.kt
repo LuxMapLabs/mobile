@@ -49,20 +49,20 @@ class FeederRepairSectionTest {
     @Test
     fun start_lets_the_server_pick_the_feeder() {
         show()
-        rule.onNodeWithText("Bắt đầu sửa mạch").performClick()
+        rule.onNodeWithText("Báo bắt đầu sửa chữa").performClick()
         assertEquals(listOf("start:null"), calls)
     }
 
     @Test
     fun a_hidden_section_draws_nothing() {
         show(availability = FeederRepairAvailability.HIDDEN)
-        rule.onNodeWithText("Sửa mạch điện (tuỳ chọn)").assertDoesNotExist()
+        rule.onNodeWithText("Thông báo sửa chữa").assertDoesNotExist()
     }
 
     @Test
     fun offline_locks_the_button_and_says_why() {
         show(availability = FeederRepairAvailability.NEEDS_CONNECTION)
-        rule.onNodeWithText("Bắt đầu sửa mạch").assertIsNotEnabled()
+        rule.onNodeWithText("Báo bắt đầu sửa chữa").assertIsNotEnabled()
         rule.onNodeWithText("Cần có mạng", substring = true).assertExists()
     }
 
@@ -75,14 +75,14 @@ class FeederRepairSectionTest {
     @Test
     fun finish_asks_before_sending() {
         show(FeederRepairUiState(repairs = listOf(open)))
-        rule.onNodeWithText("Đang sửa").assertExists()
-        rule.onNodeWithText("Bắt đầu sửa mạch").assertDoesNotExist()
-        rule.onNodeWithText("Sửa xong").performScrollTo().performClick()
+        rule.onNodeWithText("Đang sửa chữa").assertExists()
+        rule.onNodeWithText("Báo bắt đầu sửa chữa").assertDoesNotExist()
+        rule.onNodeWithText("Báo sửa xong").performScrollTo().performClick()
         assertEquals(emptyList<String>(), calls)
         rule.onNodeWithText("Chưa xong").performClick()
-        rule.onNodeWithText("Kết thúc sửa mạch?").assertDoesNotExist()
-        rule.onNodeWithText("Sửa xong").performClick()
-        rule.onNodeWithText("Kết thúc sửa mạch?").assertExists()
+        rule.onNodeWithText("Báo sửa xong?").assertDoesNotExist()
+        rule.onNodeWithText("Báo sửa xong").performClick()
+        rule.onNodeWithText("Báo sửa xong?").assertExists()
         rule.onNodeWithText("Chưa xong").assertIsEnabled()
         assertEquals(emptyList<String>(), calls)
     }
@@ -91,15 +91,15 @@ class FeederRepairSectionTest {
     fun a_finished_feeder_can_be_repaired_again_and_others_offered() {
         show(FeederRepairUiState(repairs = listOf(done), options = listOf("FDR-2", "FDR-3")))
         rule.onNodeWithText("Đã sửa xong").assertExists()
-        rule.onNodeWithText("Sửa lại mạch này").performScrollTo().performClick()
-        rule.onNodeWithText("Sửa mạch khác").performScrollTo().performClick()
+        rule.onNodeWithText("Báo sửa lại").performScrollTo().performClick()
+        rule.onNodeWithText("Báo sửa chữa mạch khác").performScrollTo().performClick()
         assertEquals(listOf("start:FDR-2", "another"), calls)
     }
 
     @Test
     fun a_choice_lists_the_feeders() {
         show(FeederRepairUiState(choice = FeederChoice(FeederRepairAction.START, listOf("FDR-1", "FDR-2"))))
-        rule.onNodeWithText("Chọn mạch cần sửa").assertExists()
+        rule.onNodeWithText("Chọn mạch để báo sửa chữa").assertExists()
         rule.onNodeWithText("Mạch FDR-2").performClick()
         assertEquals(listOf("chosen:FDR-2"), calls)
     }
@@ -108,6 +108,6 @@ class FeederRepairSectionTest {
     fun an_error_is_shown_and_the_button_stays_usable() {
         show(FeederRepairUiState(error = "Mạch này đang được sửa trong một lệnh khác."))
         rule.onNodeWithText("Mạch này đang được sửa trong một lệnh khác.").assertExists()
-        rule.onNodeWithText("Bắt đầu sửa mạch").assertIsEnabled()
+        rule.onNodeWithText("Báo bắt đầu sửa chữa").assertIsEnabled()
     }
 }
