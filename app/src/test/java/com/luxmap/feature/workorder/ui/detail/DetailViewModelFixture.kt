@@ -72,6 +72,7 @@ internal class DetailViewModelFixture {
             poles,
             connectivity,
             drafts,
+            evidenceRepository = mockk(relaxed = true),
         )
     }
 

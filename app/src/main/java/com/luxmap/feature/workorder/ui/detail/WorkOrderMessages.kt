@@ -53,8 +53,7 @@ fun workOrderMessages(
             )
     }
     val syncFailed = hasActiveLocalCompletion && syncStatus in setOf(SyncStatus.FAILED, SyncStatus.CONFLICT)
-    val isSurvey = detail.taskKind == "survey"
-    if (syncFailed) candidates += submittedMessage(syncStatus, isSurvey)
+    if (syncFailed) candidates += submittedMessage(syncStatus)
     if (isPastSchedule && status == WorkOrderStatus.IN_PROGRESS) {
         candidates +=
             WorkOrderMessage(
@@ -97,7 +96,7 @@ fun workOrderMessages(
                 )
     }
     if (!syncFailed && (hasActiveLocalCompletion || status == WorkOrderStatus.DONE)) {
-        candidates += submittedMessage(syncStatus, isSurvey)
+        candidates += submittedMessage(syncStatus ?: SyncStatus.DONE.takeIf { status == WorkOrderStatus.DONE })
     }
 
     val prominent = candidates.firstOrNull()
@@ -114,27 +113,28 @@ fun workOrderMessages(
     return WorkOrderMessages(prominent = prominent, notes = notes, showOffline = !isOnline)
 }
 
-private fun submittedMessage(
-    syncStatus: SyncStatus?,
-    isSurvey: Boolean,
-): WorkOrderMessage =
+internal fun submissionStatusText(syncStatus: SyncStatus?): String =
     when (syncStatus) {
-        null, SyncStatus.DONE ->
-            WorkOrderMessage(
-                title = "Đã nộp báo cáo",
-                body = "Đang chờ Quản lý duyệt.",
-                tone = WorkOrderMessageTone.INFO,
-            )
-        SyncStatus.FAILED, SyncStatus.CONFLICT ->
-            WorkOrderMessage(
-                title = "Báo cáo chưa gửi được",
-                body = "${syncStatus.label()}. Báo cáo vẫn được lưu trên thiết bị.",
-                tone = WorkOrderMessageTone.WARNING,
-            )
-        SyncStatus.QUEUED_OFFLINE, SyncStatus.QUEUED_ONLINE, SyncStatus.SYNCING ->
-            WorkOrderMessage(
-                title = if (isSurvey) "Báo cáo đang chờ gửi" else "Đã nộp báo cáo",
-                body = "${syncStatus.label()}. Quản lý sẽ duyệt sau khi đồng bộ.",
-                tone = WorkOrderMessageTone.INFO,
-            )
+        SyncStatus.DONE -> "Đã gửi báo cáo"
+        SyncStatus.FAILED -> "Báo cáo chưa gửi được"
+        SyncStatus.CONFLICT -> "Báo cáo có xung đột"
+        else -> "Báo cáo đang chờ gửi"
     }
+
+private fun submittedMessage(syncStatus: SyncStatus?): WorkOrderMessage =
+    WorkOrderMessage(
+        title = submissionStatusText(syncStatus),
+        body =
+            when (syncStatus) {
+                SyncStatus.DONE -> "Đang chờ Quản lý duyệt."
+                SyncStatus.CONFLICT -> "Cần đối chiếu với máy chủ. Báo cáo vẫn được lưu trên thiết bị."
+                SyncStatus.FAILED -> "${syncStatus.label()}. Báo cáo vẫn được lưu trên thiết bị."
+                null -> "Báo cáo đã được lưu trên thiết bị và sẽ gửi khi có kết nối."
+                else -> "${syncStatus.label()}. Quản lý sẽ duyệt sau khi đồng bộ."
+            },
+        tone =
+            when (syncStatus) {
+                SyncStatus.FAILED, SyncStatus.CONFLICT -> WorkOrderMessageTone.WARNING
+                else -> WorkOrderMessageTone.INFO
+            },
+    )

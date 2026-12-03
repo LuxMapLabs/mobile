@@ -55,11 +55,11 @@ internal fun FeederRepairSection(
     val repairs = state.repairs.sortedByDescending { it.isRepairing }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        LuxSectionHeader(title = "Sửa mạch điện (tuỳ chọn)")
+        LuxSectionHeader(title = "Thông báo sửa chữa")
         LuxCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text(
-                    text = "Hệ thống tạm ngưng chẩn đoán mạch trong lúc sửa. Ứng dụng không ngắt điện.",
+                    text = "Hệ thống ghi nhận thời gian sửa chữa và tạm ngưng chẩn đoán mạch liên quan.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -74,7 +74,7 @@ internal fun FeederRepairSection(
                 }
                 if (repairs.isEmpty()) {
                     LuxSecondaryButton(
-                        text = if (state.isSending) "Đang gửi…" else "Bắt đầu sửa mạch",
+                        text = if (state.isSending) "Đang gửi…" else "Báo bắt đầu sửa chữa",
                         onClick = { onStart(null) },
                         enabled = enabled,
                         leadingIcon = Icons.Rounded.ElectricalServices,
@@ -82,7 +82,7 @@ internal fun FeederRepairSection(
                     )
                 } else if (state.otherFeeders.isNotEmpty()) {
                     LuxSecondaryButton(
-                        text = "Sửa mạch khác",
+                        text = "Báo sửa chữa mạch khác",
                         onClick = onStartAnother,
                         enabled = enabled,
                         leadingIcon = Icons.Rounded.ElectricalServices,
@@ -97,9 +97,9 @@ internal fun FeederRepairSection(
 
     finishing?.let { feederId ->
         LuxConfirmDialog(
-            title = "Kết thúc sửa mạch?",
-            message = "Mạch $feederId sẽ được chẩn đoán trở lại. Hãy chắc chắn việc sửa đã xong.",
-            confirmLabel = "Sửa xong",
+            title = "Báo sửa xong?",
+            message = "Hệ thống sẽ ghi nhận kết thúc sửa chữa mạch $feederId và tiếp tục chẩn đoán mạch.",
+            confirmLabel = "Báo sửa xong",
             dismissLabel = "Chưa xong",
             onConfirm = {
                 finishing = null
@@ -113,8 +113,8 @@ internal fun FeederRepairSection(
         LuxBottomSheet(
             title =
                 when (choice.action) {
-                    FeederRepairAction.START -> "Chọn mạch cần sửa"
-                    FeederRepairAction.FINISH -> "Chọn mạch đã sửa xong"
+                    FeederRepairAction.START -> "Chọn mạch để báo sửa chữa"
+                    FeederRepairAction.FINISH -> "Chọn mạch để báo sửa xong"
                 },
             onDismiss = onDismissChoice,
         ) {
@@ -146,7 +146,7 @@ private fun FeederRepairRow(
                 modifier = Modifier.weight(1f),
             )
             StatusBadge(
-                text = if (repair.isRepairing) "Đang sửa" else "Đã sửa xong",
+                text = if (repair.isRepairing) "Đang sửa chữa" else "Đã sửa xong",
                 colors = status.badgeColors(),
                 icon = if (repair.isRepairing) Icons.Rounded.Engineering else Icons.Rounded.CheckCircle,
             )
@@ -162,7 +162,7 @@ private fun FeederRepairRow(
         )
         if (repair.isRepairing) {
             LuxSecondaryButton(
-                text = "Sửa xong",
+                text = "Báo sửa xong",
                 onClick = onFinish,
                 enabled = enabled,
                 leadingIcon = Icons.Rounded.Check,
@@ -170,7 +170,7 @@ private fun FeederRepairRow(
             )
         } else {
             LuxSecondaryButton(
-                text = "Sửa lại mạch này",
+                text = "Báo sửa lại",
                 onClick = onRestart,
                 enabled = enabled,
                 leadingIcon = Icons.Rounded.Replay,

@@ -41,6 +41,13 @@ interface WorkOrderCompletionRepository {
 
     suspend fun reopenEvidenceSubmission(workOrderId: String): Boolean
 
+    suspend fun reconcileEvidenceSubmission(workOrderId: String): EvidenceReconciliation
+
+    suspend fun reopenConflictedEvidenceSubmission(
+        workOrderId: String,
+        checkedClientOpId: String,
+    ): Boolean
+
     suspend fun reopenFailedSurvey(workOrderId: String): Boolean
 
     fun observeCompletionSyncStates(): Flow<Map<String, CompletionSyncState>>

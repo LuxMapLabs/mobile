@@ -11,7 +11,9 @@ import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
+import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
@@ -30,6 +32,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -123,6 +126,7 @@ class WorkOrderDetailViewModelTest {
         isOnline: Boolean = true,
         evidence: LocalWorkOrderEvidenceEntity? = null,
         completion: LocalWorkOrderCompletionEntity? = null,
+        evidenceRepository: WorkOrderEvidenceRepository = mockk(relaxed = true),
     ): WorkOrderDetailViewModel {
         every { detailRepository.observeWorkOrderDetail(WORK_ORDER_ID) } returns detailFlow
         every { completionRepository.observeEvidenceList(WORK_ORDER_ID) } returns flowOf(listOfNotNull(evidence))
@@ -152,6 +156,7 @@ class WorkOrderDetailViewModelTest {
                 coEvery { it.ownerUserId() } returns "U"
                 coEvery { it.load(any(), any()) } returns null
             },
+            evidenceRepository = evidenceRepository,
         )
     }
 
@@ -164,6 +169,7 @@ class WorkOrderDetailViewModelTest {
         isOnline: Boolean = true,
         evidence: LocalWorkOrderEvidenceEntity? = null,
         completion: LocalWorkOrderCompletionEntity? = null,
+        evidenceRepository: WorkOrderEvidenceRepository = mockk(relaxed = true),
     ) = viewModel(
         flowOf(detail),
         detailRepository,
@@ -173,6 +179,7 @@ class WorkOrderDetailViewModelTest {
         isOnline,
         evidence,
         completion,
+        evidenceRepository,
     )
 
     @Test
@@ -448,6 +455,37 @@ class WorkOrderDetailViewModelTest {
         }
 
     @Test
+    fun `cached server after evidence allows repair completion while offline`() =
+        runTest {
+            val server = mockk<WorkOrderEvidenceRepository>()
+            val photo = EvidenceItemDto("E-1", "after", "2026-12-03T01:00:00Z", 10.0, 106.0, "/t", "/o")
+            coEvery { server.cached(WORK_ORDER_ID) } returns listOf(photo)
+            coEvery { server.refresh(WORK_ORDER_ID) } throws IOException("offline")
+            val vm =
+                viewModel(
+                    detail = repairDetail(listOf("complete")),
+                    isOnline = false,
+                    evidenceRepository = server,
+                )
+            advanceUntilIdle()
+            vm.onReportNoteChanged("Đã thay bóng đèn mới")
+            val state = vm.uiState.value as WorkOrderDetailUiState.Success
+            assertEquals(1, state.serverAfterEvidenceCount)
+            assertTrue(state.canSubmit())
+        }
+
+    @Test
+    fun `server evidence never replaces the repair note requirement`() {
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail = repairDetail(listOf("complete")),
+                serverAfterEvidenceCount = 1,
+            )
+        assertFalse(state.canSubmit())
+        assertTrue(state.copy(reportNote = "Đã thay bóng đèn").canSubmit())
+    }
+
+    @Test
     fun `a repair can submit once an after photo exists and the note is long enough`() =
         runTest {
             val evidence =
@@ -475,7 +513,7 @@ class WorkOrderDetailViewModelTest {
         }
 
     @Test
-    fun `an inspection without a photo cannot submit even with a valid note`() =
+    fun `an inspection without a photo can submit with a valid note`() =
         runTest {
             val completionRepository = mockk<WorkOrderCompletionRepository>(relaxed = true)
             val vm =
@@ -486,14 +524,26 @@ class WorkOrderDetailViewModelTest {
                 awaitItem()
                 vm.onReportNoteChanged("Không phát hiện sự cố nào")
                 val withNote = awaitItem() as WorkOrderDetailUiState.Success
-                assertFalse(withNote.canSubmit())
+                assertTrue(withNote.canSubmit())
 
                 vm.submit()
                 dispatcher.scheduler.advanceUntilIdle()
                 cancelAndIgnoreRemainingEvents()
             }
-            coVerify(exactly = 0) { completionRepository.submitCompletion(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { completionRepository.submitCompletion(any(), any(), any(), any(), any()) }
         }
+
+    @Test
+    fun `inspection submission requires a trimmed note and accepts each backend outcome without photos`() {
+        val detail = inspectionDetail(listOf(fault("FAULT-1")))
+        val state = WorkOrderDetailUiState.Success(detail = detail, reportNote = "  short  ")
+        assertFalse(state.copy(faultOutcomes = mapOf("FAULT-1" to "fault_present")).canSubmit())
+        val validNote = state.copy(reportNote = "Đã kiểm tra hiện trường")
+        assertFalse(validNote.canSubmit())
+        for (outcome in listOf("fault_present", "fault_absent", "inconclusive")) {
+            assertTrue(validNote.copy(faultOutcomes = mapOf("FAULT-1" to outcome)).canSubmit())
+        }
+    }
 
     @Test
     fun `an inspection with linked faults cannot submit until every fault has an outcome`() =
@@ -503,7 +553,6 @@ class WorkOrderDetailViewModelTest {
             val vm =
                 viewModel(
                     detail = inspectionDetail(faults),
-                    evidence = inspectionPhoto(WORK_ORDER_ID),
                     completionRepository = completionRepository,
                 )
 
@@ -944,6 +993,104 @@ class WorkOrderDetailViewModelTest {
             assertFalse(vm.isRefreshing.value)
             coVerify(exactly = 1) { completionRepository.syncNow() }
         }
+
+    @Test
+    fun `refreshing a returned report unlocks a second submission in the same screen`() =
+        runTest {
+            val initial = repairDetail(allowedActions = listOf("complete")).copy(woStatus = "in_progress")
+            var calls = 0
+            val details =
+                flow {
+                    emit(if (calls++ == 0) initial else initial.copy(reviewNote = "Chụp thêm góc rộng"))
+                }
+            val reports = mockk<WorkOrderCompletionRepository>(relaxed = true)
+            val previous = LocalWorkOrderCompletionEntity(WORK_ORDER_ID, "Đã sửa bóng đèn", null, null, "OLD", "synced")
+            val vm =
+                viewModel(
+                    details,
+                    completionRepository = reports,
+                    evidence = inspectionPhoto(WORK_ORDER_ID).copy(kind = "after"),
+                    completion = previous,
+                )
+            advanceUntilIdle()
+            vm.onReportNoteChanged("Đã sửa bóng đèn")
+            vm.submit()
+            advanceUntilIdle()
+            assertTrue((vm.uiState.value as WorkOrderDetailUiState.Success).justSubmitted)
+
+            vm.onPullRefresh()
+            advanceUntilIdle()
+            val returned = vm.uiState.value as WorkOrderDetailUiState.Success
+            assertFalse(returned.justSubmitted)
+            assertTrue(isReturnedForRework(returned))
+            assertEquals("Đã sửa bóng đèn", returned.reportNote)
+            vm.onReportNoteChanged("Đã bổ sung ảnh góc rộng")
+            vm.submit()
+            advanceUntilIdle()
+            coVerify(exactly = 2) { reports.submitCompletion(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a fresh return observed before sync unlocks when the local report becomes synced`() =
+        runTest {
+            val initial =
+                repairDetail(allowedActions = listOf("complete"), reviewNote = "Chụp lại").copy(
+                    woStatus = "in_progress",
+                    updatedAt = "2026-12-03T01:00:00Z",
+                )
+            var calls = 0
+            val details =
+                flow {
+                    emit(if (calls++ == 0) initial else initial.copy(updatedAt = "2026-12-03T02:00:00Z"))
+                }
+            val previous = LocalWorkOrderCompletionEntity(WORK_ORDER_ID, "Đã sửa bóng đèn", null, null, "OLD", "synced")
+            val completions = MutableStateFlow<LocalWorkOrderCompletionEntity?>(previous)
+            val reports = mockk<WorkOrderCompletionRepository>(relaxed = true)
+            val vm =
+                viewModel(
+                    details,
+                    completionRepository = reports,
+                    evidence = inspectionPhoto(WORK_ORDER_ID).copy(kind = "after"),
+                )
+            every { reports.observeCompletion(WORK_ORDER_ID) } returns completions
+            advanceUntilIdle()
+            vm.onReportNoteChanged("Đã sửa bóng đèn")
+            vm.submit()
+            advanceUntilIdle()
+            completions.value = previous.copy(clientOpId = "NEW", submitStatus = "pending")
+            advanceUntilIdle()
+
+            vm.onPullRefresh()
+            advanceUntilIdle()
+            assertTrue((vm.uiState.value as WorkOrderDetailUiState.Success).justSubmitted)
+
+            completions.value = completions.value!!.copy(submitStatus = "synced")
+            advanceUntilIdle()
+            val returned = vm.uiState.value as WorkOrderDetailUiState.Success
+            assertFalse(returned.justSubmitted)
+            assertTrue(isReturnedForRework(returned))
+            assertEquals("Đã sửa bóng đèn", returned.reportNote)
+        }
+
+    @Test
+    fun `a repeated return requires a fresh revision and a synced local report`() {
+        val detail =
+            repairDetail(allowedActions = listOf("complete"), reviewNote = "Chụp lại").copy(
+                woStatus = "in_progress",
+                updatedAt = "2026-12-03T01:00:00Z",
+            )
+        val completion = LocalWorkOrderCompletionEntity(WORK_ORDER_ID, "Đã sửa bóng đèn", null, null, "OLD", "synced")
+        val state = WorkOrderDetailUiState.Success(detail, localCompletion = completion, justSubmitted = true)
+        val latest = detail.copy(updatedAt = "2026-12-03T02:00:00Z")
+        assertTrue(state.confirmsNewReturn(latest))
+        assertFalse(state.confirmsNewReturn(detail))
+        assertFalse(state.confirmsNewReturn(latest.copy(isStale = true)))
+        assertFalse(state.confirmsNewReturn(latest.copy(allowedActions = emptyList())))
+        assertFalse(state.confirmsNewReturn(latest.copy(woStatus = "verified")))
+        assertFalse(state.confirmsNewReturn(latest.copy(updatedAt = null)))
+        assertFalse(state.copy(localCompletion = completion.copy(submitStatus = "pending")).confirmsNewReturn(latest))
+        assertFalse(state.copy(detail = detail.copy(updatedAt = null)).confirmsNewReturn(latest))
+    }
 
     @Test
     fun `a failed pull keeps the order on screen and stops the spinner`() =

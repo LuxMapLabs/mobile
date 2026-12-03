@@ -6,12 +6,14 @@ import com.luxmap.core.network.errorBodyOrNull
 import com.luxmap.core.sync.SyncOpHandler
 import com.luxmap.core.sync.SyncOpResult
 import com.luxmap.core.sync.toSyncResult
+import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.CompleteWorkOrderRequestDto
 import com.luxmap.feature.workorder.data.dto.FaultOutcomeRequestDto
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
+import com.luxmap.feature.workorder.data.holdsReportOf
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -32,6 +34,7 @@ class CompleteWorkOrderSyncHandler
         private val api: WorkOrdersApi,
         private val dao: WorkOrderCompletionDao,
         private val poleGpsRepository: PoleGpsRepository,
+        private val evidenceRepository: WorkOrderEvidenceRepository,
     ) : SyncOpHandler {
         override val opType = "complete_work_order"
 
@@ -145,7 +148,11 @@ class CompleteWorkOrderSyncHandler
             } catch (e: HttpException) {
                 val error = e.errorBodyOrNull()
                 when {
-                    e.code() == 409 && error?.code == "AFTER_EVIDENCE_REQUIRED" -> SyncOpResult.RetryLater
+                    e.code() == 409 && error?.code == "AFTER_EVIDENCE_REQUIRED" -> {
+                        evidenceRepository.invalidate(payload.workOrderId)
+                        dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
+                        SyncOpResult.Failed("AFTER_EVIDENCE_REQUIRED")
+                    }
                     e.code() == 409 && error?.code == POLE_EVIDENCE_REQUIRED -> {
                         poleGpsRepository.markPhotosMissingOnServer(payload.workOrderId, error.poleIds())
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
@@ -197,10 +204,6 @@ private fun ApiErrorBody.poleIds(): List<String> =
     ((details as? JsonObject)?.get("pole_ids") as? JsonArray)
         ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         .orEmpty()
-
-private fun WorkOrderDetailDto.holdsReportOf(completion: LocalWorkOrderCompletionEntity) =
-    reportNote?.trim() == completion.reportNote.trim() &&
-        materialsUsed.orEmpty().trim() == completion.materialsUsed.orEmpty().trim()
 
 // A manager may have returned the report after it arrived but before this device heard about it. The order
 // changing since the first attempt tells that apart from an earlier round that used the same words.

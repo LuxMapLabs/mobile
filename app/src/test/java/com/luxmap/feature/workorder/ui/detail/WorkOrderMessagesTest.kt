@@ -91,7 +91,7 @@ class WorkOrderMessagesTest {
     fun `a submitted order waiting to sync says review happens after sync`() {
         val result =
             messages(detail(woStatus = "in_progress"), submitted = true, syncStatus = SyncStatus.QUEUED_OFFLINE)
-        assertEquals("Đã nộp báo cáo", result.prominent?.title)
+        assertEquals("Báo cáo đang chờ gửi", result.prominent?.title)
         assertEquals("Chờ mạng. Quản lý sẽ duyệt sau khi đồng bộ.", result.prominent?.body)
         assertEquals(WorkOrderMessageTone.INFO, result.prominent?.tone)
     }
@@ -173,9 +173,41 @@ class WorkOrderMessagesTest {
         for (status in listOf(SyncStatus.FAILED, SyncStatus.CONFLICT)) {
             val late = detail(woStatus = "in_progress", scheduledDate = "2026-11-15", reviewNote = "Bổ sung ảnh")
             val result = messages(late, submitted = true, syncStatus = status)
-            assertEquals("Báo cáo chưa gửi được", result.prominent?.title)
+            assertEquals(
+                if (status == SyncStatus.CONFLICT) "Báo cáo có xung đột" else "Báo cáo chưa gửi được",
+                result.prominent?.title,
+            )
             assertTrue(result.notes.any { it.label == "Đã quá lịch" })
         }
+    }
+
+    @Test
+    fun `all work order kinds distinguish queued accepted failed and conflicting reports`() {
+        val expected =
+            mapOf(
+                SyncStatus.QUEUED_OFFLINE to "Báo cáo đang chờ gửi",
+                SyncStatus.QUEUED_ONLINE to "Báo cáo đang chờ gửi",
+                SyncStatus.SYNCING to "Báo cáo đang chờ gửi",
+                SyncStatus.DONE to "Đã gửi báo cáo",
+                SyncStatus.FAILED to "Báo cáo chưa gửi được",
+                SyncStatus.CONFLICT to "Báo cáo có xung đột",
+            )
+        for (kind in listOf("inspection", "repair", "survey", "pole_gps_update")) {
+            for ((status, title) in expected) {
+                val result = messages(detail(woStatus = "in_progress").copy(taskKind = kind), true, status)
+                assertEquals(title, result.prominent?.title)
+                assertEquals(title, submissionStatusText(status))
+                assertEquals(status == SyncStatus.DONE, result.prominent?.body == "Đang chờ Quản lý duyệt.")
+            }
+        }
+    }
+
+    @Test
+    fun `a local report without sync status stays waiting until the server confirms it`() {
+        val pending = messages(detail(woStatus = "in_progress"), submitted = true)
+        assertEquals("Báo cáo đang chờ gửi", pending.prominent?.title)
+        assertEquals("Báo cáo đang chờ gửi", submissionStatusText(null))
+        assertEquals("Đã gửi báo cáo", messages(detail(woStatus = "done")).prominent?.title)
     }
 
     @Test

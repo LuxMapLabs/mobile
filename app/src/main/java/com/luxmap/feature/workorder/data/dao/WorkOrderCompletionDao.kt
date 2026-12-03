@@ -33,7 +33,7 @@ interface WorkOrderCompletionDao {
     @Query(
         """
         SELECT e.clientOpId, e.workOrderId, e.kind, e.filePath, e.capturedAt, e.lat, e.lng, e.poleId,
-          CASE WHEN e.uploadStatus = 'synced' THEN 'synced'
+          CASE WHEN e.uploadStatus IN ('synced', 'superseded') THEN e.uploadStatus
             ELSE COALESCE((
               SELECT CASE
                 WHEN status = 'failed' AND lastError = '$SYNC_ATTEMPTS_EXHAUSTED' THEN 'retryable_error'
@@ -52,6 +52,7 @@ interface WorkOrderCompletionDao {
 
     @Query(
         "SELECT * FROM local_work_order_evidence WHERE workOrderId = :workOrderId AND kind = :kind " +
+            "AND uploadStatus != 'superseded' " +
             "ORDER BY capturedAt ASC, clientOpId ASC",
     )
     suspend fun evidenceForCompletion(
@@ -80,13 +81,16 @@ interface WorkOrderCompletionDao {
     suspend fun stageEvidenceCompletion(
         completion: LocalWorkOrderCompletionEntity,
         kind: String,
+        hasServerAfterEvidence: Boolean = false,
     ): Boolean {
         val workOrderId = completion.workOrderId
         val previous = completionByWorkOrderId(workOrderId)
         if (previous != null && previous.submitStatus != "draft") return false
 
         val evidence = evidenceForCompletion(workOrderId, kind)
-        check(kind != "after" || evidence.isNotEmpty()) { "An after photo is required for repair completion" }
+        check(kind != "after" || evidence.isNotEmpty() || hasServerAfterEvidence) {
+            "An after photo is required for repair completion"
+        }
         val now = Instant.now()
         val start = startDependency(workOrderId)
         val operations =
@@ -317,6 +321,48 @@ interface WorkOrderCompletionDao {
     private suspend fun failedEvidenceCompletion(workOrderId: String): SyncQueueEntity? {
         val report = completionByWorkOrderId(workOrderId)?.takeIf { it.submitStatus == "failed" } ?: return null
         return submissionOperation(report.clientOpId, "complete_work_order")?.takeIf { it.status == "failed" }
+    }
+
+    @Query(
+        "UPDATE sync_queue SET status = :status, updatedAt = :now WHERE id = :id " +
+            "AND status IN ('failed', 'conflict')",
+    )
+    suspend fun resolveTerminalOperation(
+        id: Long,
+        status: String,
+        now: Instant,
+    )
+
+    @Transaction
+    suspend fun resolveEvidenceSubmission(
+        workOrderId: String,
+        checkedClientOpId: String,
+        accept: Boolean,
+        checkedOwner: String? = null,
+    ): Boolean {
+        val report = completionByWorkOrderId(workOrderId) ?: return false
+        if (report.clientOpId != checkedClientOpId || report.submitStatus !in setOf("failed", "conflict")) return false
+        val operation = submissionOperation(checkedClientOpId, "complete_work_order") ?: return false
+        if (operation.status != report.submitStatus) return false
+        if (operation.ownerUserId != null && operation.ownerUserId != checkedOwner) return false
+        val now = Instant.now()
+        if (!accept) {
+            val payload = Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
+            for (id in payload.evidenceClientOpIds.orEmpty()) {
+                val upload = submissionOperation(id, "upload_work_order_evidence") ?: continue
+                if (upload.status == "syncing" || upload.status == "queued") return false
+            }
+            for (id in payload.evidenceClientOpIds.orEmpty()) {
+                val upload = submissionOperation(id, "upload_work_order_evidence") ?: continue
+                if (upload.status == "conflict") {
+                    updateEvidenceUploadStatus(id, "superseded")
+                    resolveTerminalOperation(upload.id, "superseded", now)
+                }
+            }
+        }
+        resolveTerminalOperation(operation.id, if (accept) "done" else "superseded", now)
+        updateCompletionSubmitStatus(workOrderId, if (accept) "synced" else "draft")
+        return true
     }
 
     private suspend fun failedPhotoOperations(report: SyncQueueEntity): List<SyncQueueEntity> {

@@ -13,6 +13,9 @@ interface OfflineSnapshotDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(snapshot: LocalOfflineSnapshotEntity)
 
+    @Query("DELETE FROM local_offline_snapshot WHERE `key` = :key")
+    suspend fun remove(key: String)
+
     @Query("DELETE FROM local_offline_snapshot")
     suspend fun clear()
 }

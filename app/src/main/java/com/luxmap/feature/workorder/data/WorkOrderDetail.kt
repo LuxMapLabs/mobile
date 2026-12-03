@@ -29,6 +29,8 @@ data class WorkOrderDetail(
     // returns. The order is shown as in progress meanwhile.
     val startPendingSync: Boolean = false,
     val startFailed: Boolean = false,
+    val updatedAt: String? = null,
+    val isStale: Boolean = false,
 )
 
 data class WorkOrderAttachment(
@@ -67,6 +69,7 @@ fun WorkOrderFaultDetail.hasLocation(): Boolean = lat != 0.0 || lng != 0.0
 fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
     WorkOrderDetail(
         workOrderId = workOrderId,
+        updatedAt = updatedAt,
         title = title,
         woStatus = woStatus,
         taskKind = taskKind,

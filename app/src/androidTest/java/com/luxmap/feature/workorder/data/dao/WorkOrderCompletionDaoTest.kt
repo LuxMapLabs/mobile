@@ -200,6 +200,7 @@ class WorkOrderCompletionDaoTest {
                                 api,
                                 dao,
                                 mockk<PoleGpsRepository> { coEvery { legacyCompletionPayload(any()) } returns null },
+                                evidenceRepository = mockk(relaxed = true),
                             ),
                         ),
                     )
@@ -253,6 +254,16 @@ class WorkOrderCompletionDaoTest {
             dao.insertDraftEvidence(evidence("replacement").copy(uploadStatus = "draft"))
             assertTrue(dao.stageEvidenceCompletion(completion(clientOpId = "COMP-2"), "after"))
             assertEquals(listOf("replacement", "COMP-2"), database.syncQueueDao().queuedRows().map { it.clientOpId })
+        }
+
+    @Test
+    fun serverAfterEvidenceStagesOnlyCompletionAndKeepsDuplicateSubmissionGuard() =
+        runTest {
+            assertTrue(dao.stageEvidenceCompletion(completion(), "after", hasServerAfterEvidence = true))
+            assertEquals(listOf("COMP-1"), database.syncQueueDao().queuedRows().map { it.clientOpId })
+            assertFalse(
+                dao.stageEvidenceCompletion(completion(clientOpId = "COMP-2"), "after", hasServerAfterEvidence = true),
+            )
         }
 
     private suspend fun stageTwoPhotos() {

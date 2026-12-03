@@ -33,6 +33,10 @@ class RealHomeRepositoryTest {
                 saved[snapshot.key] = snapshot
             }
 
+            override suspend fun remove(key: String) {
+                saved.remove(key)
+            }
+
             override suspend fun clear() = saved.clear()
         }
 
