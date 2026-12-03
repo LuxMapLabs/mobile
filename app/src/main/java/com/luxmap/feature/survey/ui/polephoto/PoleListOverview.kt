@@ -114,7 +114,7 @@ internal fun RouteProgressStrip(
 }
 
 @Composable
-private fun LabelCount(
+internal fun LabelCount(
     observation: Observation,
     count: Int,
     modifier: Modifier = Modifier,

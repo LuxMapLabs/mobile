@@ -107,6 +107,7 @@ import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
 import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
@@ -139,10 +140,12 @@ fun WorkOrderDetailRoute(
     modifier: Modifier = Modifier,
     viewModel: WorkOrderDetailViewModel = hiltViewModel(),
     feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
+    surveyProgressViewModel: SurveyProgressViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val feederRepairState by feederRepairViewModel.uiState.collectAsState()
+    val surveyProgress by surveyProgressViewModel.progress.collectAsState()
     val feederAvailability =
         (uiState as? WorkOrderDetailUiState.Success)?.feederRepairAvailability() ?: FeederRepairAvailability.HIDDEN
     val feederRepairClosed = (uiState as? WorkOrderDetailUiState.Success)?.feederRepairClosed() == true
@@ -221,6 +224,7 @@ fun WorkOrderDetailRoute(
         onRetryAttachment = viewModel::retryAttachment,
         onRetry = viewModel::retry,
         onOpenSurvey = onStartSurvey,
+        surveyProgress = surveyProgress,
         feederRepair = {
             FeederRepairSection(
                 state = feederRepairState,
@@ -261,6 +265,7 @@ fun WorkOrderDetailScreen(
     onRetryAttachment: (String) -> Unit = {},
     onRetry: () -> Unit = {},
     onOpenSurvey: (String) -> Unit = {},
+    surveyProgress: SurveyProgress? = null,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -344,6 +349,7 @@ fun WorkOrderDetailScreen(
                         WorkOrderDetailContent(
                             state = uiState,
                             onOpenSurvey = onOpenSurvey,
+                            surveyProgress = surveyProgress,
                             onNavigateFault = onNavigateFault,
                             onReportNoteChanged = onReportNoteChanged,
                             onMaterialsUsedChanged = onMaterialsUsedChanged,
@@ -575,6 +581,7 @@ private fun SubmitConfirmationSheet(
 private fun WorkOrderDetailContent(
     state: WorkOrderDetailUiState.Success,
     onOpenSurvey: (String) -> Unit,
+    surveyProgress: SurveyProgress?,
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onReportNoteChanged: (String) -> Unit,
     onMaterialsUsedChanged: (String) -> Unit,
@@ -657,6 +664,7 @@ private fun WorkOrderDetailContent(
                 SurveySection(
                     started = status == WorkOrderStatus.IN_PROGRESS,
                     canStart = "start" in detail.allowedActions,
+                    progress = surveyProgress,
                     onOpenSurvey = { onOpenSurvey(detail.workOrderId) },
                 )
             } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {

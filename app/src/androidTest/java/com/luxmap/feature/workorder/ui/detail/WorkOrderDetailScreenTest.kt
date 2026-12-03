@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
@@ -125,6 +126,7 @@ class WorkOrderDetailScreenTest {
         onBack: () -> Unit = {},
         onOpenSurvey: (String) -> Unit = {},
         onPullRefresh: () -> Unit = {},
+        surveyProgress: SurveyProgress? = null,
     ) {
         composeRule.setContent {
             LuxMapTheme {
@@ -133,6 +135,7 @@ class WorkOrderDetailScreenTest {
                     onBack = onBack,
                     onRetry = onRetry,
                     onOpenSurvey = onOpenSurvey,
+                    surveyProgress = surveyProgress,
                     onStart = onStart,
                     onNavigateFault = onNavigateFault,
                     onReportNoteChanged = onReportNoteChanged,
@@ -764,6 +767,72 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("Bấm Bắt đầu", substring = true).assertExists()
         composeRule.onNodeWithText("Mở danh sách cột").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_survey_in_progress_shows_route_progress_and_resumes() {
+        var opened: String? = null
+        val detail = repairDetail(woStatus = "in_progress").copy(taskKind = "survey", faults = emptyList())
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = detail),
+            onOpenSurvey = { opened = it },
+            surveyProgress =
+                SurveyProgress(
+                    total = 12,
+                    done = 9,
+                    onCount = 5,
+                    offCount = 2,
+                    unsureCount = 1,
+                    skippedCount = 1,
+                ),
+        )
+        composeRule.onNodeWithText("Xong 9/12 cột").assertExists()
+        composeRule.onNodeWithTag("survey_route_progress").assertExists()
+        composeRule.onNodeWithTag("overview_on").assertExists()
+        composeRule.onNodeWithText("Bỏ qua 1 cột").assertExists()
+        composeRule.onNodeWithText("Tiếp tục khảo sát").performScrollTo().performClick()
+        assertEquals("WO-1042", opened)
+    }
+
+    @Test
+    fun a_survey_not_yet_started_shows_how_many_poles_the_route_has() {
+        val detail =
+            repairDetail(woStatus = "assigned", allowedActions = listOf("start"))
+                .copy(taskKind = "survey", faults = emptyList())
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = detail),
+            surveyProgress =
+                SurveyProgress(
+                    total = 12,
+                    done = 0,
+                    onCount = 0,
+                    offCount = 0,
+                    unsureCount = 0,
+                    skippedCount = 0,
+                ),
+        )
+        composeRule.onNodeWithText("Tuyến có 12 cột", substring = true).assertExists()
+        composeRule.onNodeWithTag("survey_route_progress").assertDoesNotExist()
+    }
+
+    @Test
+    fun a_started_survey_with_nothing_captured_keeps_the_open_list_button() {
+        val detail = repairDetail(woStatus = "in_progress").copy(taskKind = "survey", faults = emptyList())
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = detail),
+            surveyProgress =
+                SurveyProgress(
+                    total = 12,
+                    done = 0,
+                    onCount = 0,
+                    offCount = 0,
+                    unsureCount = 0,
+                    skippedCount = 0,
+                ),
+        )
+        composeRule.onNodeWithText("Xong 0/12 cột").assertExists()
+        composeRule.onNodeWithText("Mở danh sách cột").assertExists()
+        composeRule.onNodeWithText("Tiếp tục khảo sát").assertDoesNotExist()
     }
 
     @Test
