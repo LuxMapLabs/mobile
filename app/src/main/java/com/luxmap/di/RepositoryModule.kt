@@ -25,9 +25,11 @@ import com.luxmap.feature.workorder.data.RealFeederRepairRepository
 import com.luxmap.feature.workorder.data.RealWorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.RealWorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.RealWorkOrderDraftRepository
+import com.luxmap.feature.workorder.data.RealWorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
+import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -38,6 +40,9 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+    @Binds
+    abstract fun bindWorkOrderEvidenceRepository(impl: RealWorkOrderEvidenceRepository): WorkOrderEvidenceRepository
+
     @Binds
     abstract fun bindWorkOrderDraftRepository(impl: RealWorkOrderDraftRepository): WorkOrderDraftRepository
 

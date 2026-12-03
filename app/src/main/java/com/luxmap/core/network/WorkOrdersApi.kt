@@ -76,6 +76,13 @@ interface WorkOrdersApi {
         @Query("page_size") pageSize: Int = 200,
     ): PagedResultDto<PoleListItemDto>
 
+    @GET("api/v1/work-orders/{id}/evidence")
+    suspend fun evidence(
+        @Path("id") id: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 100,
+    ): PagedResultDto<EvidenceItemDto>
+
     @Multipart
     @POST("api/v1/work-orders/{id}/evidence")
     suspend fun uploadEvidence(
