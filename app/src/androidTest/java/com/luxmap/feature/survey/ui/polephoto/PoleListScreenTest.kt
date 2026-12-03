@@ -417,7 +417,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Bỏ qua: Bị cây che").assertExists()
-        assertEquals(2, composeRule.onAllNodesWithText("Sáng").fetchSemanticsNodes().size)
+        assertEquals(1, composeRule.onAllNodesWithText("Sáng").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("open_survey_summary").performClick()
         assertEquals(true, summaryOpened)
     }
@@ -690,7 +690,7 @@ class PoleListScreenTest {
     }
 
     @Test
-    fun the_overview_counts_each_label_and_flags_uploads_that_need_attention() {
+    fun the_progress_strip_counts_done_poles_and_flags_uploads_that_need_attention() {
         composeRule.setContent {
             LuxMapTheme {
                 PoleListScreen(
@@ -714,10 +714,11 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Xong 3/4 cột").assertExists()
-        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Bỏ qua 1 cột").assertExists()
-        composeRule.onNodeWithText("1 cột gửi lỗi, cần xử lý").assertExists()
-        composeRule.onNodeWithText("1 cột đang chờ gửi").assertExists()
+        composeRule.onNodeWithTag("route_progress").assertExists()
+        composeRule.onNodeWithText("1 bỏ qua").assertExists()
+        composeRule.onNodeWithText("1 gửi lỗi").assertExists()
+        composeRule.onNodeWithText("1 chờ gửi").assertExists()
+        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

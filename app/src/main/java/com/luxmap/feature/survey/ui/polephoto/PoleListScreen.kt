@@ -182,62 +182,65 @@ fun PoleListScreen(
 
                     is PoleListUiState.Success -> {
                         val nextIndex = state.poles.indexOfFirst { !it.isCovered }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-                        ) {
-                            if (state.isStale) {
-                                item {
-                                    LuxBanner(
-                                        message =
-                                            "Đang xem danh sách cột đã lưu trên máy, " +
-                                                "có thể chưa phải bản mới nhất",
-                                        tone = LuxBannerTone.INFO,
-                                    )
+                        Column(Modifier.fillMaxSize()) {
+                            RouteProgressStrip(state)
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                            ) {
+                                if (state.isStale) {
+                                    item {
+                                        LuxBanner(
+                                            message =
+                                                "Đang xem danh sách cột đã lưu trên máy, " +
+                                                    "có thể chưa phải bản mới nhất",
+                                            tone = LuxBannerTone.INFO,
+                                        )
+                                    }
                                 }
-                            }
-                            if (state.submissionStatus.canRequestReopen) {
-                                item {
-                                    LuxBanner(
-                                        message =
-                                            if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
-                                                "Khảo sát xung đột với trạng thái trên máy chủ. " +
-                                                    "Bấm Kiểm tra để xem có thể mở lại tuyến không."
-                                            } else {
-                                                "Chưa gửi được khảo sát. Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại."
-                                            },
-                                        tone = LuxBannerTone.WARNING,
-                                    )
-                                }
-                            }
-                            item { PoleListOverview(state) }
-                            item { LuxSectionHeader(title = "Danh sách cột") }
-                            item {
-                                LuxCard(contentPadding = PaddingValues(0.dp)) {
-                                    Column {
-                                        state.poles.forEachIndexed { index, pole ->
-                                            if (index > 0) {
-                                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                            }
-                                            val action = poleRowAction(pole, state.isCompleted)
-                                            PoleRow(
-                                                pole = pole,
-                                                isNext = index == nextIndex,
-                                                action = action,
-                                                onOpenMap = onOpenMap,
-                                                onClick = {
-                                                    when (action) {
-                                                        is PoleRowAction.OpenAiResult ->
-                                                            onViewAiResult(
-                                                                action.serverPhotoId,
-                                                            )
-                                                        PoleRowAction.OpenReportSheet ->
-                                                            reportMethodSheetPoleId = pole.poleId
-                                                        PoleRowAction.None -> Unit
-                                                    }
+                                if (state.submissionStatus.canRequestReopen) {
+                                    item {
+                                        LuxBanner(
+                                            message =
+                                                if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
+                                                    "Khảo sát xung đột với trạng thái trên máy chủ. " +
+                                                        "Bấm Kiểm tra để xem có thể mở lại tuyến không."
+                                                } else {
+                                                    "Chưa gửi được khảo sát. " +
+                                                        "Bấm Mở lại, xử lý các cột bị lỗi rồi gửi lại."
                                                 },
-                                            )
+                                            tone = LuxBannerTone.WARNING,
+                                        )
+                                    }
+                                }
+                                item { LuxSectionHeader(title = "Danh sách cột") }
+                                item {
+                                    LuxCard(contentPadding = PaddingValues(0.dp)) {
+                                        Column {
+                                            state.poles.forEachIndexed { index, pole ->
+                                                if (index > 0) {
+                                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                }
+                                                val action = poleRowAction(pole, state.isCompleted)
+                                                PoleRow(
+                                                    pole = pole,
+                                                    isNext = index == nextIndex,
+                                                    action = action,
+                                                    onOpenMap = onOpenMap,
+                                                    onClick = {
+                                                        when (action) {
+                                                            is PoleRowAction.OpenAiResult ->
+                                                                onViewAiResult(
+                                                                    action.serverPhotoId,
+                                                                )
+                                                            PoleRowAction.OpenReportSheet ->
+                                                                reportMethodSheetPoleId = pole.poleId
+                                                            PoleRowAction.None -> Unit
+                                                        }
+                                                    },
+                                                )
+                                            }
                                         }
                                     }
                                 }
