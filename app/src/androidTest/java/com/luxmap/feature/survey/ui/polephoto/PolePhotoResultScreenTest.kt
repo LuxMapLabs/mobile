@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.SyncStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -611,6 +612,9 @@ class PolePhotoResultScreenTest {
                     onRetake = onRetake,
                     onWithdrawResult = onWithdraw,
                     canReview = false,
+                    captureLabel = Observation.ON,
+                    settledStatus = Observation.OFF,
+                    syncStatus = SyncStatus.DONE,
                 )
             }
         }
@@ -644,5 +648,19 @@ class PolePhotoResultScreenTest {
         composeRule.onNodeWithTag("detail_withdraw").performClick()
         composeRule.onNodeWithText("Hủy kết quả").performClick()
         composeRule.runOnIdle { assertEquals(true, withdrawn) }
+    }
+
+    @Test
+    fun a_labelled_pole_compares_its_capture_label_with_the_ai() {
+        showLabelled()
+
+        composeRule.onNodeWithTag("comparison_card").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Lúc chụp").assertExists()
+        composeRule.onNodeWithText("Sáng").assertExists()
+        composeRule.onNodeWithText("Tắt").assertExists()
+        composeRule.onNodeWithText("Tin cậy cao (92%)").assertExists()
+        composeRule.onNodeWithText("Đã chốt: Tắt").assertExists()
+        composeRule.onNodeWithText("Đã đồng bộ").assertExists()
+        composeRule.onNodeWithTag("ai_verdict_label").assertDoesNotExist()
     }
 }

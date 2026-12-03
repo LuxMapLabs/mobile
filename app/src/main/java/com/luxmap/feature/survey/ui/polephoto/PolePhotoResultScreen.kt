@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +45,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,7 +97,10 @@ import com.luxmap.core.theme.BadgeColors
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
+import com.luxmap.core.theme.icon
+import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -113,6 +118,7 @@ import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -134,6 +140,9 @@ fun PolePhotoResultScreen(
     isCompleted: Boolean = false,
     onWithdrawResult: (suspend () -> Unit)? = null,
     canReview: Boolean = true,
+    captureLabel: Observation? = null,
+    settledStatus: Observation? = null,
+    syncStatus: SyncStatus? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -177,6 +186,12 @@ fun PolePhotoResultScreen(
                                 state,
                                 if (isCompleted || withdrawing || !canReview) null else onRetake,
                                 onRequestAuthorizationHeader,
+                                comparison =
+                                    if (canReview) {
+                                        null
+                                    } else {
+                                        { ComparisonCard(state, captureLabel, settledStatus, syncStatus) }
+                                    },
                             ) {
                                 if (draft != null) ReviewCard(draft, hasSavedDraft = state.draftFinalCvState != null)
                             }
@@ -316,6 +331,9 @@ fun PolePhotoResultRoute(
         isCompleted = isCompleted,
         onWithdrawResult = { viewModel.withdrawResult(photoId) },
         canReview = pole?.observation == null,
+        captureLabel = pole?.observation,
+        settledStatus = pole?.confirmedStatus,
+        syncStatus = pole?.syncStatus,
     )
 }
 
@@ -328,6 +346,7 @@ private fun PolePhotoResultBody(
     state: PolePhotoResultUiState.Success,
     onRetake: (() -> Unit)?,
     onRequestAuthorizationHeader: suspend () -> String?,
+    comparison: (@Composable () -> Unit)? = null,
     reviewCard: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -342,9 +361,9 @@ private fun PolePhotoResultBody(
             PolePhotoDecisionCard(state)
         }
 
-        PolePhotoPreview(state, onRequestAuthorizationHeader)
+        PolePhotoPreview(state, onRequestAuthorizationHeader, showVerdict = comparison == null)
 
-        ConclusionCard(state)
+        if (comparison != null) comparison() else ConclusionCard(state)
 
         reviewCard()
 
@@ -447,7 +466,7 @@ private fun FieldLuxRow(lux: Double) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = "Lux đo tại hiện trường",
+            text = "Lux tại cột",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -683,6 +702,7 @@ private fun ReviewSubmitBar(
 private fun PolePhotoPreview(
     state: PolePhotoResultUiState.Success,
     onRequestAuthorizationHeader: suspend () -> String?,
+    showVerdict: Boolean = true,
 ) {
     var viewing by remember { mutableStateOf(false) }
     val isVideo = state.mediaType == "video"
@@ -720,7 +740,7 @@ private fun PolePhotoPreview(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (!isVideo && effective != null) {
+        if (showVerdict && !isVideo && effective != null) {
             val pillColors = cvStateColors(effective)
             Text(
                 text = cvStateLabel(effective),
@@ -964,6 +984,109 @@ private fun DetailActionBar(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ComparisonCard(
+    state: PolePhotoResultUiState.Success,
+    captureLabel: Observation?,
+    settledStatus: Observation?,
+    syncStatus: SyncStatus?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        LuxSectionHeader(title = "Đối chiếu")
+        LuxCard(modifier = Modifier.testTag("comparison_card")) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                    ComparisonSide(
+                        caption = "Lúc chụp",
+                        label = captureLabel?.label ?: "Chưa có nhãn",
+                        icon = captureLabel?.icon ?: Icons.Rounded.Help,
+                        colors = (captureLabel?.condition ?: AssetCondition.UNKNOWN).badgeColors(),
+                        detail = null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    VerticalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = Spacing.md),
+                    )
+                    ComparisonSide(
+                        caption = "AI",
+                        label =
+                            when (state.cvState) {
+                                "on" -> "Sáng"
+                                "off" -> "Tắt"
+                                null -> "Không đọc được"
+                                else -> "Chưa kết luận"
+                            },
+                        icon = verdictIcon(state.cvState),
+                        colors = cvStateColors(state.cvState),
+                        detail =
+                            confidenceLabel(state.confidence)
+                                .takeIf { state.cvState == "on" || state.cvState == "off" },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (settledStatus != null) {
+                    StatusBadge(
+                        text = "Đã chốt: ${settledStatus.label}",
+                        colors = SyncStatus.DONE.badgeColors(),
+                        icon = SyncStatus.DONE.icon(),
+                    )
+                }
+                state.luxValue?.let { lux -> FieldLuxRow(lux) }
+                if (syncStatus != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Gửi lên máy chủ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatusBadge(
+                            text = syncStatus.label(),
+                            colors = syncStatus.badgeColors(),
+                            icon = syncStatus.icon(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComparisonSide(
+    caption: String,
+    label: String,
+    icon: ImageVector,
+    colors: BadgeColors,
+    detail: String?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Box(
+                modifier = Modifier.size(40.dp).background(colors.background, MaterialTheme.shapes.small),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = colors.text)
+            }
+            Text(text = label, style = MaterialTheme.typography.titleMedium)
+        }
+        if (detail != null) {
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
