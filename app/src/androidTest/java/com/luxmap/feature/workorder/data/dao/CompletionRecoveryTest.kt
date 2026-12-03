@@ -211,4 +211,43 @@ class CompletionRecoveryTest {
             assertNull(dao.completionByWorkOrderId("WO-1"))
             assertEquals("synced", dao.completionByWorkOrderId("WO-2")?.submitStatus)
         }
+
+    @Test
+    fun reopeningAConflictPreservesThePhotoAndRequiresAReplacement() =
+        runTest {
+            photo("pending")
+            op("EV-1", "upload_work_order_evidence", "conflict")
+            report(CompletionSyncPayload("WO-1", listOf("EV-1")), status = "conflict", submitStatus = "conflict")
+
+            assertFalse(dao.resolveEvidenceSubmission("WO-1", "OLD", accept = false))
+            assertEquals("conflict", submitStatus())
+            assertTrue(dao.resolveEvidenceSubmission("WO-1", "COMP-1", accept = false))
+            assertEquals("draft", submitStatus())
+            assertEquals("/x.jpg", dao.evidenceByClientOpId("EV-1")?.filePath)
+            assertEquals("superseded", dao.evidenceByClientOpId("EV-1")?.uploadStatus)
+            assertEquals("superseded", queue.statusOf("EV-1"))
+            assertTrue(dao.evidenceForCompletion("WO-1", "after").isEmpty())
+            assertEquals("note", dao.completionByWorkOrderId("WO-1")?.reportNote)
+        }
+
+    @Test
+    fun anAcceptedConflictMarksTheQueueAndLocalReportTogether() =
+        runTest {
+            report(status = "conflict", submitStatus = "conflict")
+            assertTrue(dao.resolveEvidenceSubmission("WO-1", "COMP-1", accept = true))
+            assertEquals("done", queue.statusOf("COMP-1"))
+            assertEquals("synced", submitStatus())
+            assertFalse(dao.resolveEvidenceSubmission("WO-1", "COMP-1", accept = false))
+        }
+
+    @Test
+    fun aPhotoBeingUploadedPreventsReopeningWithoutChangingTheReport() =
+        runTest {
+            photo("pending")
+            op("EV-1", "upload_work_order_evidence", "syncing")
+            report(CompletionSyncPayload("WO-1", listOf("EV-1")), status = "conflict", submitStatus = "conflict")
+            assertFalse(dao.resolveEvidenceSubmission("WO-1", "COMP-1", accept = false))
+            assertEquals("conflict", submitStatus())
+            assertEquals("pending", dao.evidenceByClientOpId("EV-1")?.uploadStatus)
+        }
 }

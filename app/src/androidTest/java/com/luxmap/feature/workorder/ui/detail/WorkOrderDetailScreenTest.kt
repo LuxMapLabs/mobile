@@ -4,10 +4,12 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -157,8 +159,8 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail()), submitEvents = events)
         composeRule.runOnIdle { events.tryEmit(ReportSubmitEvent.SavedLocally) }
         composeRule.onNodeWithTag("submitted_dialog").assertExists()
-        composeRule.onNodeWithText("Đã nộp báo cáo").assertExists()
-        composeRule.onNodeWithText("đang gửi cho Quản lý duyệt", substring = true).assertExists()
+        composeRule.onNodeWithText("Đã lưu báo cáo").assertExists()
+        composeRule.onNodeWithText("Báo cáo đã được lưu trên thiết bị và sẽ tự gửi khi có kết nối.").assertExists()
         composeRule.onNodeWithText("Nộp báo cáo thành công", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
         composeRule.onNodeWithTag("submitted_dialog").assertDoesNotExist()
@@ -383,7 +385,7 @@ class WorkOrderDetailScreenTest {
     fun a_done_work_order_with_no_allowed_actions_shows_the_disabled_submitted_hint() {
         val detail = repairDetail(woStatus = "done").copy(allowedActions = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
-        composeRule.onAllNodesWithText("Đã nộp báo cáo").onFirst().assertExists()
+        composeRule.onAllNodesWithText("Đã gửi báo cáo").onFirst().assertExists()
         composeRule.onNodeWithText("Chờ Quản lý duyệt").assertExists()
     }
 
@@ -458,6 +460,20 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun server_after_evidence_allows_completion_without_another_local_photo() {
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail = repairDetail(allowedActions = listOf("complete")),
+                reportNote = "Đã sửa chữa và kiểm tra đèn",
+                serverAfterEvidenceCount = 2,
+            )
+        setContent(uiState = state)
+
+        composeRule.onNodeWithText("Máy chủ đã có 2 ảnh sau sửa chữa").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Hoàn thành lệnh").assertIsEnabled()
+    }
+
+    @Test
     fun a_repair_with_complete_allowed_shows_the_add_tile_and_the_unmet_requirement() {
         var captured = 0
         val detail = repairDetail(allowedActions = listOf("complete"))
@@ -474,7 +490,7 @@ class WorkOrderDetailScreenTest {
         val detail = inspectionDetail(emptyList()).copy(allowedActions = listOf("complete"))
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { opened = true })
 
-        composeRule.onNodeWithContentDescription("Ảnh hiện trường, bắt buộc").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh hiện trường").assertExists()
         composeRule.onNodeWithText("Thêm ảnh").performScrollTo().performClick()
         assertEquals(true, opened)
     }
@@ -497,6 +513,35 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun a_conflicting_report_requires_confirmation_after_reconciliation() {
+        var reopened = false
+        val detail = repairDetail(allowedActions = listOf("complete"))
+        val completion =
+            LocalWorkOrderCompletionEntity(
+                detail.workOrderId,
+                "Đã sửa bóng đèn",
+                null,
+                null,
+                "C-1",
+                "conflict",
+            )
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = detail,
+                    localCompletion = completion,
+                    evidenceReconciliation = com.luxmap.feature.workorder.data.EvidenceReconciliation.CanReopen("C-1"),
+                ),
+            onRecoverEvidence = { reopened = it },
+        )
+        composeRule.onNodeWithText("Mở lại báo cáo").performScrollTo().performClick()
+        assertEquals(false, reopened)
+        composeRule.onNodeWithText("Mở lại bản nộp?").assertExists()
+        composeRule.onAllNodesWithText("Mở lại báo cáo").onLast().performClick()
+        assertEquals(true, reopened)
+    }
+
+    @Test
     fun a_repair_already_submitted_locally_shows_a_locked_submitted_cta_instead_of_the_submit_button() {
         val detail = repairDetail(allowedActions = listOf("complete"))
         val completion =
@@ -510,7 +555,7 @@ class WorkOrderDetailScreenTest {
             )
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localCompletion = completion))
         composeRule.onNodeWithText("Hoàn thành lệnh").assertDoesNotExist()
-        composeRule.onNode(hasText("Đã nộp báo cáo") and hasClickAction()).assertExists().assertIsNotEnabled()
+        composeRule.onNode(hasText("Báo cáo đang chờ gửi") and hasClickAction()).assertExists().assertIsNotEnabled()
         composeRule.onAllNodesWithText("Chờ đồng bộ", substring = true).onFirst().assertExists()
     }
 
@@ -562,7 +607,7 @@ class WorkOrderDetailScreenTest {
                 submitStatus = "synced",
             )
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localCompletion = completion))
-        composeRule.onNodeWithText("Đã nộp", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Đã gửi", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Hoàn thành lệnh").assertExists()
     }
 
@@ -602,6 +647,42 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
         composeRule.onNodeWithText("Có sự cố").assertDoesNotExist()
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun a_verified_inspection_displays_the_server_report_note_as_read_only() {
+        val note = "Đã kiểm tra ba cột, đề nghị thay bóng tại cột LB-001."
+        val detail =
+            inspectionDetail(listOf(fault("FAULT-1", "POLE-0047"))).copy(
+                woStatus = "verified",
+                allowedActions = emptyList(),
+                reportNote = note,
+            )
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, reportNote = "Nội dung nháp cũ"))
+
+        composeRule.onNodeWithText(note).performScrollTo().assertExists()
+        composeRule.onNodeWithText("Ghi chú kiểm tra").assertExists()
+        composeRule.onNodeWithText("Nội dung nháp cũ").assertDoesNotExist()
+        composeRule.onNodeWithText("Nộp báo cáo kiểm tra").assertDoesNotExist()
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun an_inspection_waiting_to_sync_displays_the_saved_local_report_note() {
+        val note = "Đã bổ sung ghi chú theo yêu cầu Quản lý, đang chờ gửi."
+        val detail =
+            inspectionDetail(listOf(fault("FAULT-1", "POLE-0047"))).copy(
+                woStatus = "in_progress",
+                reportNote = "Báo cáo trước đó trên máy chủ",
+            )
+        val completion = LocalWorkOrderCompletionEntity(detail.workOrderId, note, null, null, "C-2", "pending")
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localCompletion = completion))
+
+        composeRule.onNodeWithText(note).performScrollTo().assertExists()
+        composeRule.onNodeWithText("Ghi chú kiểm tra").assertExists()
+        composeRule.onNodeWithText("Báo cáo trước đó trên máy chủ").assertDoesNotExist()
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
     }
 
     @Test

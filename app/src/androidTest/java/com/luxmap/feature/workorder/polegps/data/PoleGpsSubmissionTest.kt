@@ -125,7 +125,13 @@ class PoleGpsSubmissionTest {
             gps.stageCompletion(report)
             val submitted = payload()
             val api = gpsApi()
-            val handler = CompleteWorkOrderSyncHandler(api, db.workOrderCompletionDao(), gps)
+            val handler =
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    db.workOrderCompletionDao(),
+                    gps,
+                    evidenceRepository = mockk(relaxed = true),
+                )
             val operation = db.workOrderCompletionDao().submissionOperation("COMP-1", "complete_work_order")!!
             assertEquals(SyncOpResult.WaitingForDependency, handler.handle(operation.payloadJson))
             coVerify(exactly = 0) { api.complete(any(), any()) }
@@ -153,7 +159,13 @@ class PoleGpsSubmissionTest {
                 ),
             )
             val api = gpsApi()
-            val handler = CompleteWorkOrderSyncHandler(api, db.workOrderCompletionDao(), gps)
+            val handler =
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    db.workOrderCompletionDao(),
+                    gps,
+                    evidenceRepository = mockk(relaxed = true),
+                )
             assertEquals(SyncOpResult.WaitingForDependency, handler.handle("{\"work_order_id\":\"WO-1\"}"))
             assertEquals(1, payload().poleLocations!!.size)
             assertEquals(1, payload().evidenceClientOpIds!!.size)
