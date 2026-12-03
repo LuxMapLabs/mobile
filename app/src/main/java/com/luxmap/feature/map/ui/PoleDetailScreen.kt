@@ -68,6 +68,7 @@ import com.luxmap.feature.map.data.PoleDetailFault
 import com.luxmap.feature.map.data.PoleDetailFrame
 import com.luxmap.feature.map.data.PoleLuminancePoint
 import com.luxmap.feature.map.data.PoleRuntimePoint
+import com.luxmap.feature.workorder.ui.detail.faultTypeLabel
 import java.util.Locale
 
 @Composable
@@ -406,7 +407,7 @@ private fun FaultCard(fault: PoleDetailFault) {
         }
         Spacer(Modifier.width(Spacing.sm))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = fault.faultType.toFaultTypeLabel(), style = MaterialTheme.typography.labelLarge)
+            Text(text = faultTypeLabel(fault.faultType), style = MaterialTheme.typography.labelLarge)
             val severityLabel = fault.severity.toSeverityLabel()
             val statusLabel = fault.faultStatus.toFaultStatusLabel()
             Text(
@@ -417,13 +418,6 @@ private fun FaultCard(fault: PoleDetailFault) {
         }
     }
 }
-
-private fun String.toFaultTypeLabel(): String =
-    when (this) {
-        "runtime_decline" -> "Suy giảm thời gian chiếu sáng"
-        "no_light_output" -> "Mất tín hiệu ánh sáng"
-        else -> this
-    }
 
 private fun String.toSeverityLabel(): String =
     when (this) {
