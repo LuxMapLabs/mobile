@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,6 +40,7 @@ import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import kotlin.math.roundToInt
@@ -57,17 +59,13 @@ internal fun SurveyConfirmationCard(
     val seen = row.observation ?: return
     val confirmed = row.confirmedStatus
     LuxCard(modifier = Modifier.testTag("confirm_card_${row.poleId}")) {
+        if (confirmed != null) {
+            ConfirmedRow(row, confirmed, canEdit, onChange, onRequestAuthorizationHeader)
+            return@LuxCard
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             SurveyPoleHeader(row, seen, canPlayVideo = true, onRequestAuthorizationHeader)
             when {
-                confirmed != null ->
-                    ConfirmedStatus(
-                        status = confirmed,
-                        canEdit = canEdit,
-                        retakeLabel = retakeLabel(row),
-                        onChange = onChange,
-                        onRetake = onRetake,
-                    )
                 canEdit ->
                     StatusChoice(
                         key = row.localMediaId ?: row.poleId,
@@ -102,7 +100,7 @@ private fun SurveyPoleHeader(
         MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader, thumbSize)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
-                text = row.position?.let { "Cột $it, ${row.displayCode}" } ?: row.displayCode,
+                text = row.position?.let { "Cột $it · ${row.displayCode}" } ?: row.displayCode,
                 style = MaterialTheme.typography.titleMedium,
             )
             FlowRow(
@@ -131,14 +129,23 @@ private fun StatusChoice(
 ) {
     var selected by rememberSaveable(key) { mutableStateOf(initial) }
     var note by rememberSaveable(key) { mutableStateOf("") }
+    var writingNote by rememberSaveable(key) { mutableStateOf(false) }
     Text(text = "Trạng thái đèn", style = MaterialTheme.typography.titleSmall)
     LuxSegmented(segments = STATUS_CHOICES, selected = selected, onSelect = { selected = it })
-    OutlinedTextField(
-        value = note,
-        onValueChange = { note = it },
-        label = { Text("Ghi chú (không bắt buộc)") },
-        modifier = Modifier.fillMaxWidth().testTag("confirm_note_$key"),
-    )
+    if (writingNote) {
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Ghi chú (không bắt buộc)") },
+            modifier = Modifier.fillMaxWidth().testTag("confirm_note_$key"),
+        )
+    } else {
+        LuxTextButton(
+            text = "+ Thêm ghi chú",
+            onClick = { writingNote = true },
+            modifier = Modifier.testTag("add_note_$key"),
+        )
+    }
     LuxActionPair(
         secondary = { LuxSecondaryButton(text = retakeLabel, onClick = onRetake, modifier = it) },
         primary = {
@@ -153,23 +160,27 @@ private fun StatusChoice(
 }
 
 @Composable
-private fun ConfirmedStatus(
+private fun ConfirmedRow(
+    row: PoleListRowState,
     status: Observation,
     canEdit: Boolean,
-    retakeLabel: String,
     onChange: () -> Unit,
-    onRetake: () -> Unit,
+    onRequestAuthorizationHeader: suspend () -> String?,
 ) {
-    StatusBadge(
-        text = "Đã chốt: ${status.label}",
-        colors = SyncStatus.DONE.badgeColors(),
-        icon = SyncStatus.DONE.icon(),
-    )
-    if (canEdit) {
-        LuxActionPair(
-            secondary = { LuxSecondaryButton(text = retakeLabel, onClick = onRetake, modifier = it) },
-            primary = { LuxSecondaryButton(text = "Đổi lại", onClick = onChange, modifier = it) },
-        )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        MediaThumbnail(row, canPlayVideo = true, onRequestAuthorizationHeader, size = 48.dp)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                text = row.position?.let { "Cột $it · ${row.displayCode}" } ?: row.displayCode,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            StatusBadge(
+                text = "Đã chốt: ${status.label}",
+                colors = SyncStatus.DONE.badgeColors(),
+                icon = SyncStatus.DONE.icon(),
+            )
+        }
+        if (canEdit) LuxTextButton(text = "Đổi", onClick = onChange)
     }
 }
 

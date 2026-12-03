@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -117,6 +119,27 @@ fun PoleSurveySummaryScreen(
     val disputed = state.needsConfirmation
     val matching = state.poles.filter { it.reviewGroup() == SurveyReviewGroup.MATCHES_AI }
     val canReopen = state.submissionStatus.canRequestReopen
+    val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
+    val notes =
+        listOfNotNull(
+            rejected.takeIf { it.isNotEmpty() }?.let { poles ->
+                "Máy chủ chưa nhận ảnh hoặc video của ${poles.joinToString(", ") { it.displayCode }}. " +
+                    "Quay lại danh sách để chụp lại hoặc bỏ qua cột."
+            },
+            state.awaitingAiCount.takeIf { it > 0 }?.let {
+                "Chờ AI · $it cột. Bạn vẫn gửi khảo sát được trong khi chờ."
+            },
+        )
+    val listState = rememberLazyListState()
+    val firstDisputedIndex = (if (canReopen) 1 else 0) + 1 + (if (notes.isNotEmpty()) 1 else 0) + 1
+    var lastUnconfirmed by remember { mutableIntStateOf(state.unconfirmedCount) }
+    LaunchedEffect(state.unconfirmedCount) {
+        if (state.unconfirmedCount < lastUnconfirmed) {
+            val next = disputed.indexOfFirst { it.confirmedStatus == null }
+            if (next >= 0) listState.animateScrollToItem(firstDisputedIndex + next)
+        }
+        lastUnconfirmed = state.unconfirmedCount
+    }
     Scaffold(
         topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, subtitle = state.segmentLabel) },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
@@ -133,6 +156,7 @@ fun PoleSurveySummaryScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).testTag("pole_survey_summary"),
             contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -154,17 +178,6 @@ fun PoleSurveySummaryScreen(
                 LuxSectionHeader(title = "Toàn tuyến · ${state.poles.size} cột")
                 PoleListOverview(state)
             }
-            val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
-            val notes =
-                listOfNotNull(
-                    rejected.takeIf { it.isNotEmpty() }?.let { poles ->
-                        "Máy chủ chưa nhận ảnh hoặc video của ${poles.joinToString(", ") { it.displayCode }}. " +
-                            "Quay lại danh sách để chụp lại hoặc bỏ qua cột."
-                    },
-                    state.awaitingAiCount.takeIf { it > 0 }?.let {
-                        "Chờ AI · $it cột. Bạn vẫn gửi khảo sát được trong khi chờ."
-                    },
-                )
             if (notes.isNotEmpty()) {
                 item {
                     LuxBanner(
