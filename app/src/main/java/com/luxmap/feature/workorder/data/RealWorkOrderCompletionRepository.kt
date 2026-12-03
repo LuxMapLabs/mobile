@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.data
 
 import com.luxmap.core.network.WorkOrdersApi
+import com.luxmap.core.security.TokenStore
 import com.luxmap.core.sync.SyncQueueDao
 import com.luxmap.core.sync.SyncQueueManager
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
@@ -36,6 +37,8 @@ class RealWorkOrderCompletionRepository
         private val syncQueueDao: SyncQueueDao,
         private val poleGpsRepository: PoleGpsRepository,
         private val workOrdersApi: WorkOrdersApi,
+        private val evidenceRepository: WorkOrderEvidenceRepository,
+        private val tokenStore: TokenStore,
     ) : WorkOrderCompletionRepository {
         override fun observeEvidence(workOrderId: String): Flow<LocalWorkOrderEvidenceEntity?> =
             dao.observeLatestEvidence(workOrderId)
@@ -116,6 +119,91 @@ class RealWorkOrderCompletionRepository
 
         override suspend fun syncNow() {
             syncQueueManager.triggerSync()
+        }
+
+        override suspend fun reconcileEvidenceSubmission(workOrderId: String): EvidenceReconciliation {
+            val session = tokenStore.identitySessionId() ?: return EvidenceReconciliation.Unavailable
+            val owner = tokenStore.cachedUserId() ?: return EvidenceReconciliation.Unavailable
+            val completion = dao.completionByWorkOrderId(workOrderId) ?: return EvidenceReconciliation.Unavailable
+            val ownedOperation =
+                dao.submissionOperation(completion.clientOpId, "complete_work_order")
+                    ?: return EvidenceReconciliation.Unavailable
+            if (ownedOperation.ownerUserId != null && ownedOperation.ownerUserId != owner) {
+                return EvidenceReconciliation.Unavailable
+            }
+            if (completion.submitStatus !in setOf("failed", "conflict")) return EvidenceReconciliation.Unavailable
+            val remote =
+                try {
+                    workOrdersApi.detail(workOrderId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: HttpException) {
+                    return if (e.code() == 403 || e.code() == 404) {
+                        EvidenceReconciliation.Blocked(
+                            "Bạn không còn quyền truy cập phiếu này. Bản lưu vẫn ở trên máy.",
+                        )
+                    } else {
+                        EvidenceReconciliation.Unavailable
+                    }
+                } catch (_: IOException) {
+                    return EvidenceReconciliation.Unavailable
+                }
+            if (tokenStore.identitySessionId() != session || tokenStore.cachedUserId() != owner) {
+                throw CancellationException("Session changed")
+            }
+            if (remote.taskKind !in setOf("inspection", "repair")) {
+                return EvidenceReconciliation.Blocked("Loại công việc trên máy chủ đã thay đổi.")
+            }
+            if (remote.woStatus in setOf("done", "verified") && remote.holdsReportOf(completion)) {
+                return if (dao.resolveEvidenceSubmission(
+                        workOrderId,
+                        completion.clientOpId,
+                        accept = true,
+                        checkedOwner = owner,
+                    )
+                ) {
+                    EvidenceReconciliation.Accepted
+                } else {
+                    EvidenceReconciliation.Unavailable
+                }
+            }
+            if (remote.woStatus != "in_progress" || "complete" !in remote.allowedActions) {
+                return EvidenceReconciliation.Blocked(
+                    "Phiếu trên máy chủ chưa cho phép nộp lại. Hãy đối chiếu bản lưu với Quản lý.",
+                    remote.toWorkOrderDetail(),
+                )
+            }
+            val operation =
+                dao.submissionOperation(completion.clientOpId, "complete_work_order")
+                    ?: return EvidenceReconciliation.Unavailable
+            val payload = json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
+            val hasPhotoConflict =
+                payload.evidenceClientOpIds.orEmpty().any {
+                    dao.submissionOperation(it, "upload_work_order_evidence")?.status == "conflict"
+                }
+            return if (hasPhotoConflict) {
+                EvidenceReconciliation.NeedsPhotoReplacement(completion.clientOpId)
+            } else {
+                EvidenceReconciliation.CanReopen(completion.clientOpId)
+            }
+        }
+
+        override suspend fun reopenConflictedEvidenceSubmission(
+            workOrderId: String,
+            checkedClientOpId: String,
+        ): Boolean {
+            val session = tokenStore.identitySessionId() ?: return false
+            val owner = tokenStore.cachedUserId() ?: return false
+            val latest = reconcileEvidenceSubmission(workOrderId)
+            if (tokenStore.identitySessionId() != session || tokenStore.cachedUserId() != owner) return false
+            val currentId =
+                when (latest) {
+                    is EvidenceReconciliation.CanReopen -> latest.clientOpId
+                    is EvidenceReconciliation.NeedsPhotoReplacement -> latest.clientOpId
+                    else -> return false
+                }
+            if (currentId != checkedClientOpId) return false
+            return dao.resolveEvidenceSubmission(workOrderId, checkedClientOpId, accept = false, checkedOwner = owner)
         }
 
         override suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
@@ -221,7 +309,9 @@ class RealWorkOrderCompletionRepository
                     else -> null
                 }
             if (evidenceKind != null) {
-                if (dao.stageEvidenceCompletion(completion, evidenceKind.wireValue)) {
+                val hasServerAfterEvidence =
+                    taskKind == "repair" && evidenceRepository.cached(workOrderId).any { it.kind == "after" }
+                if (dao.stageEvidenceCompletion(completion, evidenceKind.wireValue, hasServerAfterEvidence)) {
                     syncQueueManager.triggerSync()
                 }
                 return
