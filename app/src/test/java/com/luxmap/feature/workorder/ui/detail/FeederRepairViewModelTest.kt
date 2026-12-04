@@ -87,21 +87,6 @@ class FeederRepairViewModelTest {
         }
 
     @Test
-    fun `a finish that needs a choice finishes the chosen feeder`() =
-        runTest(mainRule.dispatcher) {
-            coEvery { repository.finish("W", "FDR-1") } returns
-                FeederRepairOutcome.SelectFeeder(listOf("FDR-2"))
-            coEvery { repository.finish("W", "FDR-2") } returns FeederRepairOutcome.Saved(open)
-            val vm = create()
-            vm.finish("FDR-1")
-            advanceUntilIdle()
-            vm.onFeederChosen("FDR-2")
-            advanceUntilIdle()
-            coVerify(exactly = 1) { repository.finish("W", "FDR-2") }
-            coVerify(exactly = 0) { repository.start(any(), any()) }
-        }
-
-    @Test
     fun `dismissing the choice sends nothing`() =
         runTest(mainRule.dispatcher) {
             coEvery { repository.start("W", null) } returns FeederRepairOutcome.SelectFeeder(listOf("FDR-1"))
@@ -122,7 +107,6 @@ class FeederRepairViewModelTest {
             val vm = create()
             vm.start()
             vm.start()
-            vm.finish("FDR-1")
             advanceUntilIdle()
             assertTrue(vm.uiState.value.isSending)
             gate.complete(FeederRepairOutcome.Saved(open))
@@ -210,10 +194,13 @@ class FeederRepairViewModelTest {
     }
 
     @Test
-    fun `the open repair is dropped once the report is submitted or the order ended`() {
+    fun `the open repair is kept until the server confirms the order ended`() {
         assertFalse(state().feederRepairClosed())
         assertFalse(state().copy(isOnline = false).feederRepairClosed())
-        assertTrue(state().copy(localCompletion = completion("pending")).feederRepairClosed())
+        assertFalse(state().copy(justSubmitted = true).feederRepairClosed())
+        listOf("pending", "failed", "conflict", "synced").forEach {
+            assertFalse(state().copy(localCompletion = completion(it)).feederRepairClosed())
+        }
         listOf("done", "verified", "cancelled").forEach { assertTrue(state(status = it).feederRepairClosed()) }
         assertFalse(state(kind = "inspection", status = "done").feederRepairClosed())
     }

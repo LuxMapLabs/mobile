@@ -37,7 +37,6 @@ class FeederRepairSectionTest {
                     state = state,
                     availability = availability,
                     onStart = { calls += "start:$it" },
-                    onFinish = { calls += "finish:$it" },
                     onStartAnother = { calls += "another" },
                     onFeederChosen = { calls += "chosen:$it" },
                     onDismissChoice = { calls += "dismiss" },
@@ -73,17 +72,12 @@ class FeederRepairSectionTest {
     }
 
     @Test
-    fun finish_asks_before_sending() {
+    fun an_open_repair_is_finished_through_order_completion() {
         show(FeederRepairUiState(repairs = listOf(open)))
         rule.onNodeWithText("Đang sửa chữa").assertExists()
         rule.onNodeWithText("Báo bắt đầu sửa chữa").assertDoesNotExist()
-        rule.onNodeWithText("Báo sửa xong").performScrollTo().performClick()
-        assertEquals(emptyList<String>(), calls)
-        rule.onNodeWithText("Chưa xong").performClick()
-        rule.onNodeWithText("Báo sửa xong?").assertDoesNotExist()
-        rule.onNodeWithText("Báo sửa xong").performClick()
-        rule.onNodeWithText("Báo sửa xong?").assertExists()
-        rule.onNodeWithText("Chưa xong").assertIsEnabled()
+        rule.onNodeWithText("Báo sửa xong").assertDoesNotExist()
+        rule.onNodeWithText("Bấm Hoàn thành lệnh", substring = true).assertExists()
         assertEquals(emptyList<String>(), calls)
     }
 

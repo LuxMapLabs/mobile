@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ElectricalServices
 import androidx.compose.material.icons.rounded.Engineering
@@ -14,10 +13,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.luxmap.core.common.DateFormatUtils
@@ -28,7 +23,6 @@ import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
-import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxListItem
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSectionHeader
@@ -44,13 +38,11 @@ internal fun FeederRepairSection(
     state: FeederRepairUiState,
     availability: FeederRepairAvailability,
     onStart: (String?) -> Unit,
-    onFinish: (String) -> Unit,
     onStartAnother: () -> Unit,
     onFeederChosen: (String) -> Unit,
     onDismissChoice: () -> Unit,
 ) {
     if (availability == FeederRepairAvailability.HIDDEN) return
-    var finishing by rememberSaveable { mutableStateOf<String?>(null) }
     val enabled = availability == FeederRepairAvailability.AVAILABLE && !state.isSending
     val repairs = state.repairs.sortedByDescending { it.isRepairing }
 
@@ -59,7 +51,7 @@ internal fun FeederRepairSection(
         LuxCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text(
-                    text = "Hệ thống ghi nhận thời gian sửa chữa và tạm ngưng chẩn đoán mạch liên quan.",
+                    text = "Bấm Hoàn thành lệnh sau khi điền báo cáo để ghi nhận sửa xong các mạch đang sửa.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -68,7 +60,6 @@ internal fun FeederRepairSection(
                     FeederRepairRow(
                         repair = repair,
                         enabled = enabled,
-                        onFinish = { finishing = repair.feederId },
                         onRestart = { onStart(repair.feederId) },
                     )
                 }
@@ -95,26 +86,11 @@ internal fun FeederRepairSection(
         }
     }
 
-    finishing?.let { feederId ->
-        LuxConfirmDialog(
-            title = "Báo sửa xong?",
-            message = "Hệ thống sẽ ghi nhận kết thúc sửa chữa mạch $feederId và tiếp tục chẩn đoán mạch.",
-            confirmLabel = "Báo sửa xong",
-            dismissLabel = "Chưa xong",
-            onConfirm = {
-                finishing = null
-                onFinish(feederId)
-            },
-            onDismiss = { finishing = null },
-        )
-    }
-
     state.choice?.let { choice ->
         LuxBottomSheet(
             title =
                 when (choice.action) {
                     FeederRepairAction.START -> "Chọn mạch để báo sửa chữa"
-                    FeederRepairAction.FINISH -> "Chọn mạch để báo sửa xong"
                 },
             onDismiss = onDismissChoice,
         ) {
@@ -133,7 +109,6 @@ internal fun FeederRepairSection(
 private fun FeederRepairRow(
     repair: FeederRepair,
     enabled: Boolean,
-    onFinish: () -> Unit,
     onRestart: () -> Unit,
 ) {
     val status = if (repair.isRepairing) WorkOrderStatus.IN_PROGRESS else WorkOrderStatus.VERIFIED
@@ -160,15 +135,7 @@ private fun FeederRepairRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (repair.isRepairing) {
-            LuxSecondaryButton(
-                text = "Báo sửa xong",
-                onClick = onFinish,
-                enabled = enabled,
-                leadingIcon = Icons.Rounded.Check,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
+        if (!repair.isRepairing) {
             LuxSecondaryButton(
                 text = "Báo sửa lại",
                 onClick = onRestart,

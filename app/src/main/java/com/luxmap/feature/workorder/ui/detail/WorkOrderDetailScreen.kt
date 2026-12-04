@@ -230,7 +230,6 @@ fun WorkOrderDetailRoute(
                 state = feederRepairState,
                 availability = feederAvailability,
                 onStart = feederRepairViewModel::start,
-                onFinish = feederRepairViewModel::finish,
                 onStartAnother = feederRepairViewModel::startAnother,
                 onFeederChosen = feederRepairViewModel::onFeederChosen,
                 onDismissChoice = feederRepairViewModel::dismissChoice,
