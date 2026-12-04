@@ -11,9 +11,9 @@ internal fun surveyReportNote(
     poles: List<PoleListRowState>,
     zone: ZoneId = ZoneId.systemDefault(),
 ): String {
-    val counts = poles.mapNotNull { it.observation }.groupingBy { it }.eachCount()
     val skipped = poles.filter { it.skipReason != null }
     val answered = poles.filter { it.skipReason == null }
+    val counts = answered.mapNotNull { it.observation }.groupingBy { it }.eachCount()
     val sections =
         mutableListOf(
             "Đã khảo sát ${poles.size - skipped.size}/${poles.size} cột: " +

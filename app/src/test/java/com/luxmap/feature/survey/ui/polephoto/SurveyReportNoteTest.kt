@@ -145,6 +145,30 @@ class SurveyReportNoteTest {
     }
 
     @Test
+    fun `skipped labels are excluded from every count in a mixed survey`() {
+        val note =
+            surveyReportNote(
+                listOf(
+                    row("P1", Observation.ON),
+                    row("P2", Observation.OFF),
+                    row("P3", Observation.UNSURE),
+                    row("P4", Observation.ON, skipReason = "Bị che"),
+                    row("P5", Observation.OFF, skipReason = "Không tiếp cận được"),
+                    row("P6", Observation.UNSURE, skipReason = "Không tìm thấy cột"),
+                    row("P7", skipReason = "Cột đã bị dỡ bỏ"),
+                ),
+                ZoneOffset.UTC,
+            )
+
+        assertEquals(
+            "Đã khảo sát 3/7 cột: sáng 1, tắt 1, không rõ 1. " +
+                "Bỏ qua 4 cột: P4 (Bị che); P5 (Không tiếp cận được); " +
+                "P6 (Không tìm thấy cột); P7 (Cột đã bị dỡ bỏ).",
+            note,
+        )
+    }
+
+    @Test
     fun `a skipped pole is not listed as gallery or unsure`() {
         val note =
             surveyReportNote(
@@ -160,6 +184,6 @@ class SurveyReportNoteTest {
                 ZoneOffset.UTC,
             )
 
-        assertEquals("Đã khảo sát 0/1 cột: sáng 0, tắt 0, không rõ 1. Bỏ qua 1 cột: P1 (Bị che).", note)
+        assertEquals("Đã khảo sát 0/1 cột: sáng 0, tắt 0, không rõ 0. Bỏ qua 1 cột: P1 (Bị che).", note)
     }
 }
