@@ -21,18 +21,15 @@ internal fun WorkOrderDetailUiState.Success.feederRepairAvailability(): FeederRe
 
 internal fun WorkOrderDetailUiState.Success.feederRepairClosed(): Boolean =
     detail.taskKind == "repair" &&
-        (
-            detail.woStatus in setOf("done", "verified", "cancelled") ||
-                feederRepairAvailability() == FeederRepairAvailability.REPORT_SUBMITTED
-        )
+        detail.woStatus in setOf("done", "verified", "cancelled")
 
 internal fun FeederRepairAvailability.message(): String? =
     when (this) {
         FeederRepairAvailability.HIDDEN, FeederRepairAvailability.AVAILABLE -> null
-        FeederRepairAvailability.NEEDS_CONNECTION -> "Cần có mạng để báo bắt đầu sửa chữa hoặc báo sửa xong."
+        FeederRepairAvailability.NEEDS_CONNECTION -> "Cần có mạng để báo bắt đầu sửa chữa."
         FeederRepairAvailability.START_NOT_SENT -> "Chờ máy chủ xác nhận bắt đầu lệnh để báo sửa chữa."
         FeederRepairAvailability.REPORT_SUBMITTED ->
-            "Máy chủ tự ghi nhận sửa xong khi nhận được báo cáo hoàn tất."
+            "Máy chủ sẽ ghi nhận sửa xong khi chấp nhận báo cáo hoàn tất. Hãy theo dõi trạng thái gửi báo cáo."
     }
 
 internal fun FeederRepairError.message(): String =

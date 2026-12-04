@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class FeederRepairAction { START, FINISH }
+enum class FeederRepairAction { START }
 
 data class FeederChoice(
     val action: FeederRepairAction,
@@ -51,8 +51,6 @@ class FeederRepairViewModel
 
         fun start(feederId: String? = null) = send(FeederRepairAction.START, feederId)
 
-        fun finish(feederId: String) = send(FeederRepairAction.FINISH, feederId)
-
         fun startAnother() {
             val others = _uiState.value.otherFeeders
             if (_uiState.value.isSending || others.isEmpty()) return
@@ -80,11 +78,7 @@ class FeederRepairViewModel
             if (_uiState.value.isSending) return
             _uiState.update { it.copy(isSending = true, choice = null, error = null) }
             viewModelScope.launch {
-                val outcome =
-                    when (action) {
-                        FeederRepairAction.START -> repository.start(workOrderId, feederId)
-                        FeederRepairAction.FINISH -> repository.finish(workOrderId, feederId)
-                    }
+                val outcome = repository.start(workOrderId, feederId)
                 refresh()
                 _uiState.update {
                     it.copy(
