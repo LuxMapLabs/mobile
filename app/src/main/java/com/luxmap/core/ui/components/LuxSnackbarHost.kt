@@ -26,6 +26,7 @@ fun LuxSnackbarHost(
         ) {
             Snackbar(
                 snackbarData = data,
+                actionOnNewLine = data.visuals.actionLabel != null,
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
                 containerColor = MaterialTheme.colorScheme.inverseSurface,
