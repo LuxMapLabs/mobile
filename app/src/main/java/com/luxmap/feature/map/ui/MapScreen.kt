@@ -67,6 +67,7 @@ import com.luxmap.core.map.MapMarkerColors
 import com.luxmap.core.map.POI_BADGE_ICON_ID
 import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.map.VECTOR_STYLE_URL
+import com.luxmap.core.map.addVietnamIslandLabels
 import com.luxmap.core.map.markerColorArgb
 import com.luxmap.core.map.markerIconId
 import com.luxmap.core.map.registerMarkerBadgeIcons
@@ -334,6 +335,7 @@ fun MapScreen(
                             }
                         }
                         map.setStyle(Style.Builder().fromUri(VECTOR_STYLE_URL)) { style ->
+                            addVietnamIslandLabels(style)
                             setupMapLayers(
                                 context,
                                 style,
