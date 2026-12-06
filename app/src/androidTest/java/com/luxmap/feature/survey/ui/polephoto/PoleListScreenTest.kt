@@ -789,7 +789,7 @@ class PoleListScreenTest {
     }
 
     @Test
-    fun a_just_saved_pole_is_announced_with_a_shortcut_to_the_next_one() {
+    fun a_just_saved_pole_is_announced_without_a_shortcut_to_the_next_one() {
         var shown = false
         composeRule.setContent {
             LuxMapTheme {
@@ -813,8 +813,7 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Đã lưu POLE-1").assertIsDisplayed()
         assertTrue(shown)
 
-        composeRule.onNodeWithText("Chụp POLE-2").performClick()
-        composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
+        composeRule.onNodeWithText("Chụp POLE-2").assertDoesNotExist()
     }
 
     @Test

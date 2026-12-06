@@ -187,7 +187,6 @@ fun PoleListScreen(
             SavedPoleNotice(
                 label = saved?.displayCode ?: savedId,
                 observation = saved?.observation,
-                next = poles.firstOrNull { !it.isCovered && it.poleId != savedId },
             )
         savedPoleToAnnounce = null
     }
@@ -214,10 +213,6 @@ fun PoleListScreen(
                     savedNotice?.let { notice ->
                         SavedPoleNoticeCard(
                             notice = notice,
-                            onCaptureNext = {
-                                savedNotice = null
-                                notice.next?.let(::captureNext)
-                            },
                             onDismiss = { savedNotice = null },
                         )
                     }
@@ -405,13 +400,11 @@ private const val SAVED_NOTICE_MILLIS = 6_000L
 private data class SavedPoleNotice(
     val label: String,
     val observation: Observation?,
-    val next: PoleListRowState?,
 )
 
 @Composable
 private fun SavedPoleNoticeCard(
     notice: SavedPoleNotice,
-    onCaptureNext: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val success = LuxTheme.colors.success
@@ -462,13 +455,6 @@ private fun SavedPoleNoticeCard(
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.Close, contentDescription = "Đóng thông báo")
                     }
-                }
-                notice.next?.let { next ->
-                    LuxTextButton(
-                        text = "Chụp ${next.displayCode}",
-                        onClick = onCaptureNext,
-                        modifier = Modifier.align(Alignment.End),
-                    )
                 }
             }
         }
