@@ -3,10 +3,17 @@ package com.luxmap.feature.workorder.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.luxmap.core.network.ConnectivityObserver
+import com.luxmap.core.network.WorkOrdersApi
+import com.luxmap.core.network.dto.PagedResultDto
+import com.luxmap.core.offline.LocalOfflineSnapshotEntity
+import com.luxmap.core.offline.OfflineSnapshotDao
+import com.luxmap.core.security.TokenStore
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.survey.data.PoleListResult
+import com.luxmap.feature.workorder.data.EvidenceReconciliation
+import com.luxmap.feature.workorder.data.RealWorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
@@ -35,6 +42,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -46,7 +54,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.time.Instant
 
@@ -105,6 +115,9 @@ private fun fault(id: String) =
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkOrderDetailViewModelTest {
+    @get:Rule
+    val gpsPhotoFiles = TemporaryFolder()
+
     private val dispatcher = StandardTestDispatcher()
 
     @Before
@@ -666,6 +679,35 @@ class WorkOrderDetailViewModelTest {
         }
 
     @Test
+    fun `a GPS conflict is reconciled even when the cached order is locked`() =
+        runTest {
+            val repository = mockk<WorkOrderCompletionRepository>()
+            coEvery { repository.reconcileEvidenceSubmission(WORK_ORDER_ID) } returns EvidenceReconciliation.Unavailable
+            val vm =
+                viewModel(
+                    detail = poleGpsDetail().copy(allowedActions = emptyList()),
+                    completionRepository = repository,
+                    completion =
+                        LocalWorkOrderCompletionEntity(
+                            WORK_ORDER_ID,
+                            "Đã đo vị trí cột",
+                            null,
+                            null,
+                            "COMP-1",
+                            "conflict",
+                        ),
+                )
+            advanceUntilIdle()
+            vm.recoverEvidenceSubmission(replace = false)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value as WorkOrderDetailUiState.Success
+            assertEquals(EvidenceReconciliation.Unavailable, state.evidenceReconciliation)
+            assertEquals("conflict", state.localCompletion?.submitStatus)
+            coVerify(exactly = 0) { repository.reopenConflictedEvidenceSubmission(any(), any()) }
+        }
+
+    @Test
     fun `a pole_gps_update order loads its pole references once and its measurements reactively`() =
         runTest {
             val poleGpsRepository = mockk<PoleGpsRepository>()
@@ -741,7 +783,7 @@ class WorkOrderDetailViewModelTest {
                     3.0,
                     Instant.ofEpochSecond(1),
                     MeasurementSource.DEVICE,
-                    photoFilePath = "/p-1.jpg",
+                    photoFilePath = gpsPhotoFiles.newFile().path,
                 )
             every { poleGpsRepository.observeMeasurements(WORK_ORDER_ID) } returns flowOf(listOf(measurement))
             every { poleGpsRepository.observeAttachments(WORK_ORDER_ID) } returns flowOf(emptyList())
@@ -811,7 +853,7 @@ class WorkOrderDetailViewModelTest {
                     3.0,
                     Instant.ofEpochSecond(1),
                     MeasurementSource.DEVICE,
-                    photoFilePath = "/p-1.jpg",
+                    photoFilePath = gpsPhotoFiles.newFile().path,
                 )
             every { poleGpsRepository.observeMeasurements(WORK_ORDER_ID) } returns flowOf(listOf(measurement))
             every { poleGpsRepository.observeAttachments(WORK_ORDER_ID) } returns flowOf(emptyList())
@@ -848,6 +890,48 @@ class WorkOrderDetailViewModelTest {
             }
         }
 
+    @Test
+    fun `open GPS order reflects invalidation and replacement by the background worker`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val snapshots = mockk<OfflineSnapshotDao>()
+            val tokens = mockk<TokenStore>()
+            val snapshot = MutableStateFlow<LocalOfflineSnapshotEntity?>(null)
+            coEvery { snapshots.get(any()) } answers { snapshot.value?.takeIf { it.key == firstArg<String>() } }
+            every { snapshots.observe(any()) } answers {
+                val key = firstArg<String>()
+                snapshot.map { it?.takeIf { row -> row.key == key } }
+            }
+            coEvery { snapshots.put(any()) } answers { snapshot.value = firstArg() }
+            coEvery { snapshots.remove(any()) } answers { snapshot.value = null }
+            val owner = MutableStateFlow<String?>("U-1")
+            every { tokens.observeCachedUserId() } returns owner
+            coEvery { tokens.cachedUserId() } answers { owner.value }
+            coEvery { tokens.identitySessionId() } returns "session"
+            val photo = EvidenceItemDto("E-1", "observation", "2026-12-03T01:00:00Z", 10.0, 106.0, "/t", "/o", "P-2")
+            coEvery { api.evidence(WORK_ORDER_ID, 1, 100) } returns PagedResultDto(1, 100, 1, listOf(photo))
+            val server = RealWorkOrderEvidenceRepository(api, snapshots, tokens)
+            val gps = mockk<PoleGpsRepository>(relaxed = true)
+            every { gps.observeMeasurements(WORK_ORDER_ID) } returns flowOf(listOf(devicePole, serverPole))
+            every { gps.observeAttachments(WORK_ORDER_ID) } returns flowOf(emptyList())
+            val vm = viewModel(detail = poleGpsDetail(), poleGpsRepository = gps, evidenceRepository = server)
+            advanceUntilIdle()
+
+            assertEquals(setOf("P-2"), (vm.uiState.value as WorkOrderDetailUiState.Success).serverObservationPoleIds)
+            server.invalidate(WORK_ORDER_ID)
+            advanceUntilIdle()
+            assertEquals(listOf("P-2"), (vm.uiState.value as WorkOrderDetailUiState.Success).polesWithUnverifiedPhoto())
+
+            coEvery { api.evidence(WORK_ORDER_ID, 1, 100) } returns PagedResultDto(1, 100, 0, emptyList())
+            server.refreshFromServer(WORK_ORDER_ID)
+            advanceUntilIdle()
+            assertEquals(listOf("P-2"), (vm.uiState.value as WorkOrderDetailUiState.Success).polesMissingPhoto())
+
+            owner.value = "U-2"
+            advanceUntilIdle()
+            assertEquals(listOf("P-2"), (vm.uiState.value as WorkOrderDetailUiState.Success).polesWithUnverifiedPhoto())
+        }
+
     private fun gpsState(
         measurements: List<PoleMeasurement>,
         evidence: List<LocalWorkOrderEvidenceEntity> = emptyList(),
@@ -858,16 +942,28 @@ class WorkOrderDetailViewModelTest {
         poleMeasurements = measurements,
     )
 
-    private val devicePole =
-        PoleMeasurement(
-            "P-1",
-            10.0,
-            106.0,
-            3.0,
-            Instant.ofEpochSecond(1),
-            MeasurementSource.DEVICE,
-            photoFilePath = "/p-1.jpg",
-        )
+    @Test
+    fun `a fresh measurement cannot reuse a prior photo for its pole`() {
+        val state =
+            gpsState(
+                listOf(devicePole.copy(photoFilePath = null)),
+                listOf(previousRoundPhoto("synced").copy(poleId = "P-1")),
+            )
+        assertEquals(listOf("P-1"), state.polesMissingPhoto())
+        assertFalse(state.canSubmit())
+    }
+
+    private val devicePole
+        get() =
+            PoleMeasurement(
+                "P-1",
+                10.0,
+                106.0,
+                3.0,
+                Instant.ofEpochSecond(1),
+                MeasurementSource.DEVICE,
+                photoFilePath = gpsPhotoFiles.newFile().path,
+            )
     private val serverPole =
         PoleMeasurement("P-2", 11.0, 106.0, 3.0, Instant.ofEpochSecond(1), MeasurementSource.SERVER)
 
@@ -877,7 +973,7 @@ class WorkOrderDetailViewModelTest {
     @Test
     fun `canSubmit for pole_gps_update is false while a previously reported pole has no photo on this device`() {
         val state = gpsState(listOf(devicePole, serverPole))
-        assertEquals(listOf("P-2"), state.polesMissingPhoto())
+        assertEquals(listOf("P-2"), state.polesWithUnverifiedPhoto())
         assertFalse(state.canSubmit())
     }
 
@@ -890,7 +986,9 @@ class WorkOrderDetailViewModelTest {
 
     @Test
     fun `a rejected photo does not count for its pole`() {
-        val state = gpsState(listOf(devicePole, serverPole), listOf(previousRoundPhoto("replaceable_error")))
+        val state =
+            gpsState(listOf(devicePole, serverPole), listOf(previousRoundPhoto("replaceable_error")))
+                .copy(serverObservationPoleIds = emptySet())
         assertEquals(listOf("P-2"), state.polesMissingPhoto())
     }
 
@@ -937,7 +1035,7 @@ class WorkOrderDetailViewModelTest {
                     listOf(
                         PoleMeasurement(
                             "P-1", 10.0, 106.0, 3.0, Instant.EPOCH, MeasurementSource.DEVICE,
-                            photoFilePath = "/p-1.jpg",
+                            photoFilePath = gpsPhotoFiles.newFile().path,
                         ),
                     ),
                 )

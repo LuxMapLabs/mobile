@@ -6,10 +6,14 @@ import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
+import com.luxmap.feature.workorder.polegps.data.PolePhotoStatus
 import com.luxmap.feature.workorder.polegps.data.PoleReference
+import com.luxmap.feature.workorder.polegps.data.isRetained
+import com.luxmap.feature.workorder.polegps.data.photoStatus
 
 sealed interface WorkOrderDetailUiState {
     data object Loading : WorkOrderDetailUiState
@@ -37,6 +41,7 @@ sealed interface WorkOrderDetailUiState {
         val poleLabels: OrderPoleLabels = OrderPoleLabels(),
         val serverAfterEvidenceCount: Int = 0,
         val evidenceReconciliation: EvidenceReconciliation? = null,
+        val serverObservationPoleIds: Set<String>? = null,
     ) : WorkOrderDetailUiState
 
     data object Empty : WorkOrderDetailUiState
@@ -53,9 +58,9 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
         "pole_gps_update" ->
             noteValid &&
                 poleMeasurements.any {
-                    it.source == MeasurementSource.DEVICE
+                    it.poleId in detail.poleIds && it.source == MeasurementSource.DEVICE
                 } &&
-                polesMissingPhoto().isEmpty()
+                polesMissingPhoto().isEmpty() && polesWithUnverifiedPhoto().isEmpty()
         else -> false
     }
 }
@@ -63,21 +68,66 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
 internal fun WorkOrderDetailUiState.Success.hasAfterEvidence(): Boolean =
     serverAfterEvidenceCount > 0 || localEvidence.any { it.kind == "after" && it.uploadStatus != "superseded" }
 
-private val unusablePolePhotoStatuses = setOf("replaceable_error", "failed", "conflict")
-
-fun WorkOrderDetailUiState.Success.polesMissingPhoto(): List<String> =
-    poleMeasurements
-        .filter { it.poleId in detail.poleIds && !hasPolePhoto(it) }
-        .map { it.poleId }
-        .distinct()
-
-private fun WorkOrderDetailUiState.Success.hasPolePhoto(measurement: PoleMeasurement): Boolean {
-    if (measurement.photoMissingOnServer) return false
-    if (measurement.source == MeasurementSource.DEVICE && measurement.photoFilePath != null) return true
-    return localEvidence.any {
-        it.kind == "observation" && it.poleId == measurement.poleId &&
-            it.uploadStatus !in unusablePolePhotoStatuses
+fun WorkOrderDetailUiState.Success.polePhotoStatus(poleId: String): PolePhotoStatus? =
+    poleMeasurements.firstOrNull { it.poleId == poleId && poleId in detail.poleIds }?.let { measurement ->
+        measurement.photoStatus(
+            detail.poleLocations.firstOrNull { it.poleId == poleId },
+            serverObservationPoleIds,
+            localEvidence,
+        )
     }
+
+fun WorkOrderDetailUiState.Success.polesMissingPhoto(): List<String> = polesWithPhotoStatus(PolePhotoStatus.MISSING)
+
+fun WorkOrderDetailUiState.Success.polesWithUnverifiedPhoto(): List<String> =
+    polesWithPhotoStatus(PolePhotoStatus.UNVERIFIED)
+
+private fun WorkOrderDetailUiState.Success.polesWithPhotoStatus(status: PolePhotoStatus): List<String> =
+    poleMeasurements.map { it.poleId }.distinct().filter { polePhotoStatus(it) == status }
+
+data class PoleGpsOutsidePole(val poleId: String, val distanceM: Double)
+
+data class PoleGpsReportSummary(
+    val assignedPoleIds: List<String>,
+    val newPoleIds: List<String>,
+    val retainedPoleIds: List<String>,
+    val notIncludedPoleIds: List<String>,
+    val missingPhotoPoleIds: List<String>,
+    val unverifiedPhotoPoleIds: List<String>,
+    val outsideCorridor: List<PoleGpsOutsidePole>,
+) {
+    val includedCount: Int get() = newPoleIds.size + retainedPoleIds.size
+
+    fun isReady(poleId: String): Boolean =
+        (poleId in newPoleIds || poleId in retainedPoleIds) &&
+            poleId !in missingPhotoPoleIds && poleId !in unverifiedPhotoPoleIds
+}
+
+fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary {
+    val assigned = detail.poleIds.distinct()
+    val measurements = poleMeasurements.filter { it.poleId in assigned }.associateBy { it.poleId }
+    val included = assigned.filter { it in measurements }
+    val retained =
+        included.filter { poleId ->
+            measurements.getValue(
+                poleId,
+            ).isRetained(detail.poleLocations.firstOrNull { it.poleId == poleId }, localEvidence)
+        }
+    val statuses = included.associateWith { polePhotoStatus(it) }
+    return PoleGpsReportSummary(
+        assignedPoleIds = assigned,
+        newPoleIds = included - retained.toSet(),
+        retainedPoleIds = retained,
+        notIncludedPoleIds = assigned - included.toSet(),
+        missingPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.MISSING },
+        unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },
+        outsideCorridor =
+            included.mapNotNull { poleId ->
+                (measurements.getValue(poleId).corridor as? CorridorCheck.Outside)?.let {
+                    PoleGpsOutsidePole(poleId, it.distanceM)
+                }
+            },
+    )
 }
 
 internal fun WorkOrderDetail.isClosed(): Boolean = woStatus == "verified" || woStatus == "cancelled"
