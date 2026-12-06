@@ -1,25 +1,53 @@
 package com.luxmap.feature.map.ui
 
+import androidx.compose.runtime.Composable
 import com.luxmap.R
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
+import com.luxmap.core.theme.BadgeColors
+import com.luxmap.core.theme.LuxTheme
+import com.luxmap.core.theme.badgeColors
 
 internal val MAP_STATUS_ORDER =
     listOf(AssetCondition.NORMAL, AssetCondition.DIM, AssetCondition.OUT, AssetCondition.UNKNOWN)
 
-internal fun AssetCondition.mapLabel(): String =
+internal val MAP_LAMP_LEGEND =
+    listOf(PoleLampState.NORMAL, PoleLampState.OFF, PoleLampState.DIM, PoleLampState.OUT, PoleLampState.UNKNOWN)
+
+internal fun AssetCondition.filterLabel(): String =
     when (this) {
-        AssetCondition.NORMAL -> "Đạt chuẩn"
+        AssetCondition.NORMAL -> "Bình thường"
         AssetCondition.DIM -> "Đèn mờ"
-        AssetCondition.OUT -> "Hỏng/Tắt"
+        AssetCondition.OUT -> "Hỏng"
         AssetCondition.UNKNOWN -> "Chưa quét"
     }
 
-internal fun AssetCondition.markerIconResId(): Int =
+internal fun PoleLampState.label(): String =
     when (this) {
-        AssetCondition.NORMAL -> R.drawable.ic_marker_normal
-        AssetCondition.DIM -> R.drawable.ic_marker_dim
-        AssetCondition.OUT -> R.drawable.ic_marker_out
-        AssetCondition.UNKNOWN -> R.drawable.ic_marker_unknown
+        PoleLampState.ON, PoleLampState.NORMAL -> "Đang bật"
+        PoleLampState.OFF -> "Đang tắt"
+        PoleLampState.DIM -> "Đèn mờ"
+        PoleLampState.OUT -> "Hỏng"
+        PoleLampState.UNKNOWN -> "Chưa quét"
+    }
+
+@Composable
+internal fun PoleLampState.badgeColors(): BadgeColors =
+    when (this) {
+        PoleLampState.ON, PoleLampState.NORMAL -> AssetCondition.NORMAL.badgeColors()
+        PoleLampState.OFF -> LuxTheme.status.lampOff
+        PoleLampState.DIM -> AssetCondition.DIM.badgeColors()
+        PoleLampState.OUT -> AssetCondition.OUT.badgeColors()
+        PoleLampState.UNKNOWN -> AssetCondition.UNKNOWN.badgeColors()
+    }
+
+internal fun PoleLampState.markerIconResId(): Int =
+    when (this) {
+        PoleLampState.ON, PoleLampState.NORMAL -> R.drawable.ic_marker_normal
+        PoleLampState.OFF -> R.drawable.ic_marker_off
+        PoleLampState.DIM -> R.drawable.ic_marker_dim
+        PoleLampState.OUT -> R.drawable.ic_marker_out
+        PoleLampState.UNKNOWN -> R.drawable.ic_marker_unknown
     }
 
 internal fun mapErrorText(isNetworkError: Boolean): String =

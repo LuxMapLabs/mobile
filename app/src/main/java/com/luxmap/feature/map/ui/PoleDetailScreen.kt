@@ -182,7 +182,7 @@ private fun PoleHeaderSection(detail: PoleDetail) {
         )
         Spacer(Modifier.height(Spacing.sm))
         StatusBadge(
-            text = detail.fixtureStatus.mapLabel(),
+            text = detail.fixtureStatus.filterLabel(),
             colors = detail.fixtureStatus.badgeColors(),
             icon = Icons.Rounded.Lightbulb,
         )

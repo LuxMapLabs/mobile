@@ -66,8 +66,8 @@ fun PoleQuickViewBottomSheet(
                 )
             } else {
                 StatusBadge(
-                    text = pole.fixtureStatus.mapLabel(),
-                    colors = pole.fixtureStatus.badgeColors(),
+                    text = pole.lampState.label(),
+                    colors = pole.lampState.badgeColors(),
                     icon = Icons.Rounded.Lightbulb,
                 )
             }

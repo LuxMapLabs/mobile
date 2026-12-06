@@ -36,7 +36,7 @@ fun MapStatusFilterRow(
     ) {
         MAP_STATUS_ORDER.forEach { condition ->
             LuxFilterChip(
-                label = condition.mapLabel(),
+                label = condition.filterLabel(),
                 selected = condition in selectedStatuses,
                 onClick = { onToggle(condition) },
                 enabled = enabled,

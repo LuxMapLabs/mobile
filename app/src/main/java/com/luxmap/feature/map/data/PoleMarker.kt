@@ -1,5 +1,7 @@
 package com.luxmap.feature.map.data
 
+import com.luxmap.core.common.poleDisplayCode
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.feature.map.data.dto.PoleFeatureDto
 
@@ -16,7 +18,12 @@ data class PoleMarker(
     val powerSource: String?,
     val hasIotNode: Boolean,
     val nearSensitivePoi: Boolean,
-)
+    val powerState: FeederPower = FeederPower.UNKNOWN,
+    val externalRef: String? = null,
+) {
+    val lampState: PoleLampState get() = poleLampState(fixtureStatus, powerState)
+    val displayCode: String get() = poleDisplayCode(poleId, externalRef)
+}
 
 fun PoleFeatureDto.toPoleMarker(): PoleMarker {
     val (lng, lat) = geometry.coordinates
@@ -29,6 +36,7 @@ fun PoleFeatureDto.toPoleMarker(): PoleMarker {
         powerSource = properties.powerSource,
         hasIotNode = properties.hasIotNode,
         nearSensitivePoi = properties.nearSensitivePoi,
+        powerState = properties.powerState.toFeederPower(),
     )
 }
 

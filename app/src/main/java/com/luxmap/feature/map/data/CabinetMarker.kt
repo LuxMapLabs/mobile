@@ -48,10 +48,5 @@ private fun CabinetFeederDto.toCabinetFeeder(): CabinetFeeder =
                 "auto" -> FeederMode.AUTO
                 else -> FeederMode.UNKNOWN
             },
-        power =
-            when (powerState) {
-                "on" -> FeederPower.ON
-                "off" -> FeederPower.OFF
-                else -> FeederPower.UNKNOWN
-            },
+        power = powerState.toFeederPower(),
     )

@@ -74,7 +74,7 @@ fun MapLegend(modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    MAP_STATUS_ORDER.forEach { IconLegendRow(it.markerIconResId(), it.mapLabel()) }
+                    MAP_LAMP_LEGEND.forEach { IconLegendRow(it.markerIconResId(), it.label()) }
                     IconLegendRow(R.drawable.ic_poi_badge, "Gần trường, cầu")
                     RouteLegendRow(hasActiveSegmentFault = false, label = "Tuyến bình thường")
                     RouteLegendRow(hasActiveSegmentFault = true, label = "Tuyến đang có sự cố")
