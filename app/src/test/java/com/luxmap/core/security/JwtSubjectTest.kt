@@ -37,4 +37,11 @@ class JwtSubjectTest {
         assertNull(jwtSubject("a.${Base64.getUrlEncoder().encodeToString("not json".toByteArray())}.c"))
         assertNull(jwtSubject(""))
     }
+
+    @Test
+    fun `reads the role claim`() {
+        assertEquals("manager", jwtRole(token("""{"sub":"USR-003","role":"manager"}""")))
+        assertNull(jwtRole(token("""{"sub":"USR-003"}""")))
+        assertNull(jwtRole("not-a-jwt"))
+    }
 }

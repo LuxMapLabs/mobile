@@ -3,6 +3,7 @@ package com.luxmap.feature.auth.data
 import com.luxmap.core.network.AuthApi
 import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.core.security.TokenStore
+import com.luxmap.core.security.jwtRole
 import com.luxmap.feature.history.data.dao.HistoryCacheDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.decodeFromString
@@ -31,19 +32,7 @@ class RealAuthRepository
         ): Result<Unit> {
             return runCatching { authApi.login(LoginRequestDto(identifier, password)) }
                 .fold(
-                    onSuccess = { tokens ->
-                        tokenStore.clearCachedUserId()
-                        historyCacheDao.clear()
-                        offlineSnapshotDao.clear()
-                        tokenStore.saveSession(
-                            tokens.access_token,
-                            tokens.refresh_token,
-                            tokens.expires_in,
-                            rememberMe,
-                            identifier,
-                        )
-                        Result.success(Unit)
-                    },
+                    onSuccess = { tokens -> startSession(tokens, rememberMe, identifier) },
                     onFailure = { error -> Result.failure(failureFor(error, isGoogle = false)) },
                 )
         }
@@ -55,19 +44,7 @@ class RealAuthRepository
         ): Result<Unit> {
             return runCatching { authApi.google(GoogleLoginRequestDto(idToken)) }
                 .fold(
-                    onSuccess = { tokens ->
-                        tokenStore.clearCachedUserId()
-                        historyCacheDao.clear()
-                        offlineSnapshotDao.clear()
-                        tokenStore.saveSession(
-                            tokens.access_token,
-                            tokens.refresh_token,
-                            tokens.expires_in,
-                            rememberMe,
-                            displayName,
-                        )
-                        Result.success(Unit)
-                    },
+                    onSuccess = { tokens -> startSession(tokens, rememberMe, displayName) },
                     onFailure = { error -> Result.failure(failureFor(error, isGoogle = true)) },
                 )
         }
@@ -85,11 +62,40 @@ class RealAuthRepository
             return Result.success(Unit)
         }
 
-        override suspend fun endSessionIfNotRemembered() = tokenStore.clearIfNotRemembered()
+        override suspend fun endSessionIfNotRemembered() {
+            tokenStore.clearIfNotRemembered()
+            val accessToken = tokenStore.currentTokens()?.accessToken ?: return
+            if (!isFieldEngineer(accessToken)) logout()
+        }
 
         override fun observeIsLoggedIn(): Flow<Boolean> = tokenStore.observeIsLoggedIn()
 
         override fun observeUsername(): Flow<String?> = tokenStore.observeUsername()
+
+        private suspend fun startSession(
+            tokens: AuthTokenResponseDto,
+            rememberMe: Boolean,
+            displayName: String,
+        ): Result<Unit> {
+            if (!isFieldEngineer(tokens.access_token)) {
+                runCatching { authApi.logout(LogoutRequestDto(tokens.refresh_token)) }
+                return Result.failure(LoginFailedException(LoginFailureReason.WrongRole, WRONG_ROLE_MESSAGE))
+            }
+            tokenStore.clearCachedUserId()
+            historyCacheDao.clear()
+            offlineSnapshotDao.clear()
+            tokenStore.saveSession(
+                tokens.access_token,
+                tokens.refresh_token,
+                tokens.expires_in,
+                rememberMe,
+                displayName,
+            )
+            return Result.success(Unit)
+        }
+
+        private fun isFieldEngineer(accessToken: String): Boolean =
+            jwtRole(accessToken)?.let { it == FIELD_ENGINEER_ROLE } ?: true
 
         private fun failureFor(
             error: Throwable,
@@ -163,6 +169,9 @@ class RealAuthRepository
             const val NETWORK_ERROR_MESSAGE = "Kết nối thất bại. Vui lòng kiểm tra lại."
             const val GENERIC_ERROR_MESSAGE = "Đăng nhập thất bại. Vui lòng thử lại."
             const val GENERIC_GOOGLE_ERROR_MESSAGE = "Đăng nhập bằng Google thất bại. Vui lòng thử lại."
+            const val FIELD_ENGINEER_ROLE = "field_engineer"
+            const val WRONG_ROLE_MESSAGE =
+                "Tài khoản này không dùng cho ứng dụng hiện trường. Vui lòng đăng nhập LuxMap Web."
             const val GOOGLE_NOT_ELIGIBLE_MESSAGE =
                 "Tài khoản Google này chưa được cấp quyền truy cập LuxMap. Liên hệ quản trị viên."
         }
