@@ -52,14 +52,17 @@ private fun poleListRepository(
             Result.success(PoleListResult(poleIds.map(::pole), isStale = false))
     }
 
-private fun savedStateHandle(afterAi: Boolean = false) =
-    SavedStateHandle(
-        mapOf(
-            PolePhotoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
-            PolePhotoCaptureViewModel.POLE_ID_ARG to POLE_ID,
-            PolePhotoCaptureViewModel.AFTER_AI_ARG to afterAi,
-        ),
-    )
+private fun savedStateHandle(
+    afterAi: Boolean = false,
+    source: String? = null,
+) = SavedStateHandle(
+    mapOf(
+        PolePhotoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
+        PolePhotoCaptureViewModel.POLE_ID_ARG to POLE_ID,
+        PolePhotoCaptureViewModel.AFTER_AI_ARG to afterAi,
+        "source" to source,
+    ),
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PolePhotoCaptureViewModelTest {
@@ -444,6 +447,61 @@ class PolePhotoCaptureViewModelTest {
             vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, null))
 
             assertEquals(GalleryTimeNotice.Missing, vm.galleryTimeNotice.value)
+        }
+
+    @Test
+    fun `a gallery photo without a time is still saved, stamped with the save time`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(source = "gallery"),
+                    repository,
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, null))
+            val file = File("x.jpg")
+
+            vm.onPhotoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(vm.saveFailed.value)
+            coVerify {
+                repository.capture(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = null,
+                    fileCapturedAt = null,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery photo whose metadata was never read is not saved`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(source = "gallery"),
+                    repository,
+                    mockk(),
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+
+            vm.onPhotoCaptured(File("x.jpg"), "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue(vm.saveFailed.value)
+            coVerify(exactly = 0) {
+                repository.capture(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            }
         }
 
     @Test

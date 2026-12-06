@@ -29,14 +29,17 @@ import java.time.Instant
 private const val WORK_ORDER_ID = "WO-1"
 private const val POLE_ID = "POLE-1"
 
-private fun savedStateHandle(afterAi: Boolean = false) =
-    SavedStateHandle(
-        mapOf(
-            PoleVideoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
-            PoleVideoCaptureViewModel.POLE_ID_ARG to POLE_ID,
-            PoleVideoCaptureViewModel.AFTER_AI_ARG to afterAi,
-        ),
-    )
+private fun savedStateHandle(
+    afterAi: Boolean = false,
+    source: String? = null,
+) = SavedStateHandle(
+    mapOf(
+        PoleVideoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
+        PoleVideoCaptureViewModel.POLE_ID_ARG to POLE_ID,
+        PoleVideoCaptureViewModel.AFTER_AI_ARG to afterAi,
+        "source" to source,
+    ),
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PoleVideoCaptureViewModelTest {
@@ -403,6 +406,61 @@ class PoleVideoCaptureViewModelTest {
                     observation = "off",
                     locationFromDevice = true,
                 )
+            }
+        }
+
+    @Test
+    fun `a gallery clip without a time is still saved, stamped with the save time`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm =
+                PoleVideoCaptureViewModel(
+                    savedStateHandle(source = "gallery"),
+                    repository,
+                    mockk(),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, null))
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(vm.saveFailed.value)
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = null,
+                    fileCapturedAt = null,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery clip whose metadata was never read is not saved`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm =
+                PoleVideoCaptureViewModel(
+                    savedStateHandle(source = "gallery"),
+                    repository,
+                    mockk(),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+
+            vm.onVideoCaptured(File("x.mp4"), "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue(vm.saveFailed.value)
+            coVerify(exactly = 0) {
+                repository.captureVideo(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
             }
         }
 

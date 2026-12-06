@@ -89,7 +89,7 @@ class PoleVideoCaptureViewModel
             _saveFailed.value = false
             viewModelScope.launch {
                 val origin = galleryOrigin
-                if (source.equals("gallery", ignoreCase = true) && origin?.capturedAt == null) {
+                if (source.equals("gallery", ignoreCase = true) && origin == null) {
                     _saveFailed.value = true
                     return@launch
                 }
