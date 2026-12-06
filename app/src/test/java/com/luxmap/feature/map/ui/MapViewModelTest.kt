@@ -93,6 +93,24 @@ class MapViewModelTest {
         }
 
     @Test
+    fun `search matches the field code, not the internal id, once codes are known`() =
+        runTest {
+            val coded = pole("POLE-0056").copy(externalRef = "POLE-0002")
+            val dataset = GisMapDataset(poles = listOf(coded), segments = emptyList())
+            val repository = mockk<MapRepository>()
+            every { repository.observeGisMapDataset() } returns flowOf(dataset)
+            val viewModel = MapViewModel(repository, fakeConnectivityObserver())
+
+            viewModel.searchResults.test {
+                awaitItem()
+                viewModel.setSearchQuery("0002")
+                assertEquals(listOf(coded), awaitItem().poles)
+                viewModel.setSearchQuery("0056")
+                assertEquals(emptyList<PoleMarker>(), awaitItem().poles)
+            }
+        }
+
+    @Test
     fun `cabinet search still works in a dataset without poles`() =
         runTest {
             val cabinet = cabinet("CAB-A")

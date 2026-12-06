@@ -152,14 +152,14 @@ class MapViewModel
 // (poles before segments) is handled by MapSearchResultsList, not here.
 private fun GisMapDataset.matching(query: String): MapSearchResults =
     MapSearchResults(
-        poles = poles.filter { it.poleId.contains(query, ignoreCase = true) },
+        poles = poles.filter { it.displayCode.contains(query, ignoreCase = true) },
         segments =
             segments.filter {
-                it.name.contains(query, ignoreCase = true) || it.segmentId.contains(query, ignoreCase = true)
+                it.name.contains(query, ignoreCase = true) || it.displayCode.contains(query, ignoreCase = true)
             },
         cabinets =
             cabinets.filter {
-                it.name.contains(query, ignoreCase = true) || it.cabinetId.contains(query, ignoreCase = true)
+                it.name.contains(query, ignoreCase = true) || it.displayCode.contains(query, ignoreCase = true)
             },
     )
 

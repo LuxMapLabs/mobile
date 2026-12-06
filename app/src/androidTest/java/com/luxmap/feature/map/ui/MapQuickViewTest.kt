@@ -53,6 +53,22 @@ class MapQuickViewTest {
     }
 
     @Test
+    fun the_pole_sheet_titles_the_pole_by_its_field_code() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleQuickViewBottomSheet(
+                    pole = pole.copy(externalRef = "TB-2024-047"),
+                    onDismiss = {},
+                    onOpenDetail = {},
+                    onNavigate = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("TB-2024-047").assertExists()
+        composeRule.onNodeWithText("POLE-0047").assertDoesNotExist()
+    }
+
+    @Test
     fun the_pole_sheet_has_close_navigate_and_detail_actions() {
         var dismissed = 0
         var navigated = 0

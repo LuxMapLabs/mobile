@@ -48,7 +48,7 @@ fun PoleQuickViewBottomSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            QuickViewHeader(title = pole.poleId, onClose = onDismiss)
+            QuickViewHeader(title = pole.displayCode, onClose = onDismiss)
             if (isProposedGps) {
                 StatusBadge(
                     text = "GPS đề xuất — chưa duyệt",

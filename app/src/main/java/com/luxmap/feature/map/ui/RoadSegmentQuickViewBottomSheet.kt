@@ -31,7 +31,7 @@ fun RoadSegmentQuickViewBottomSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).padding(bottom = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            QuickViewHeader(title = segment.name, subtitle = segment.segmentId, onClose = onDismiss)
+            QuickViewHeader(title = segment.name, subtitle = segment.displayCode, onClose = onDismiss)
             LuxBanner(
                 message = if (segment.hasActiveSegmentFault) "Tuyến đang có sự cố" else "Tuyến bình thường",
                 tone = if (segment.hasActiveSegmentFault) LuxBannerTone.ERROR else LuxBannerTone.SUCCESS,
