@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.polegps.ui.measure
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,7 +36,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
-import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -48,14 +47,12 @@ import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.ui.polephoto.PoleMediaPreviewFrame
+import com.luxmap.feature.survey.ui.polephoto.galleryTimeNoticeMessage
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.GpsFix
 import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import com.luxmap.feature.workorder.polegps.ui.corridorPreviewLabel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -72,12 +69,19 @@ fun PoleGpsMeasureRoute(
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var previewPath by rememberSaveable { mutableStateOf<String?>(null) }
-    val pendingFile = pendingPath?.let(::File)
-    val previewFile = previewPath?.let(::File)
+    val draft by viewModel.draft.collectAsState()
+    val completed by viewModel.completed.collectAsState()
+    val oldPhotoWarning by viewModel.oldPhotoWarning.collectAsState()
+    val previewFile = draft?.takeIf { it.phase in setOf(PhotoPhase.REVIEW, PhotoPhase.REJECTED) }?.let { File(it.path) }
+    LaunchedEffect(viewModel, draft?.path) {
+        viewModel.resumePreparation(context.applicationContext.contentResolver)
+        if (draft != null) viewModel.onPermissionGranted()
+    }
+    LaunchedEffect(completed) { if (completed) onBack() }
     var hasLocationPermission by rememberSaveable { mutableStateOf(false) }
     val isSaving by viewModel.isSaving.collectAsState()
-    val currentFix by viewModel.currentFix.collectAsState()
+    val cameraPhoto by viewModel.cameraPhoto.collectAsState()
+    val cameraSaveFailed by viewModel.cameraSaveFailed.collectAsState()
     val confirmation by viewModel.pendingConfirmation.collectAsState()
     val corridorWarning by viewModel.pendingCorridor.collectAsState()
     LocationWatchingEffect(hasLocationPermission, viewModel)
@@ -89,8 +93,7 @@ fun PoleGpsMeasureRoute(
     val galleryRejection by viewModel.galleryRejection.collectAsState()
     val acceptsLampState by viewModel.acceptsLampState.collectAsState()
     val lampState by viewModel.lampState.collectAsState()
-    val scope = rememberCoroutineScope()
-    val fromGallery = photoSource == PhotoSource.GALLERY
+    val fromGallery = draft?.gallery ?: (photoSource == PhotoSource.GALLERY)
 
     val openDocumentLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -98,25 +101,10 @@ fun PoleGpsMeasureRoute(
                 onBack()
                 return@rememberLauncherForActivityResult
             }
-            scope.launch {
-                val file = viewModel.outputFile(context.filesDir)
-                val copied =
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            context.contentResolver.openInputStream(uri)!!.use { input ->
-                                file.outputStream().use { input.copyTo(it) }
-                            }
-                        }.isSuccess
-                    }
-                if (copied) {
-                    viewModel.onGalleryPhotoPicked(file, onBack)
-                    shrinkPhotoForUpload(file)
-                    previewPath = file.absolutePath
-                } else {
-                    file.delete()
-                    galleryError = "Không đọc được ảnh đã chọn. Hãy chọn ảnh khác."
-                }
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            viewModel.beginGalleryImport(viewModel.outputFile(context.filesDir), uri)
         }
 
     val mediaLocationLauncher =
@@ -145,25 +133,24 @@ fun PoleGpsMeasureRoute(
     fun pickAnotherGalleryPhoto() {
         viewModel.dismissGalleryRejection()
         viewModel.dismissWarning()
-        previewFile?.delete()
-        previewPath = null
+        viewModel.discardDraft()
         launchGallery()
     }
 
     val takePictureLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-            val file = pendingFile
+            val file = pendingPath?.let(::File)
+            pendingPath = null
             if (success && file != null) {
-                scope.launch {
-                    shrinkPhotoForUpload(file)
-                    previewPath = file.absolutePath
-                }
+                // TakePicture reports completion, so this is the earliest available capture timestamp.
+                viewModel.onCameraPhotoReturned(file, hasLocationPermission, prepareForUpload = true)
             } else {
                 onBack()
             }
         }
 
     fun launchCamera() {
+        viewModel.clearCameraPhoto()
         viewModel.clearLampState()
         val file = viewModel.outputFile(context.filesDir)
         pendingPath = file.absolutePath
@@ -180,7 +167,7 @@ fun PoleGpsMeasureRoute(
     // CAMERA is a hard requirement here - some OEM camera apps (confirmed on a real Samsung
     // device) deny the ACTION_IMAGE_CAPTURE intent with a SecurityException, crashing the whole
     // process, when the calling app does not hold this permission itself. ACCESS_FINE_LOCATION
-    // is requested too; without a GPS fix the photo is held for a retry instead of saved.
+    // is requested too; a camera photo without a fresh fix must be retaken.
     val permissionsLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             hasLocationPermission = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
@@ -227,57 +214,72 @@ fun PoleGpsMeasureRoute(
         }
     }
 
+    fun retakeCameraPhoto() {
+        viewModel.discardDraft()
+        launchCamera()
+    }
+
+    var waitingForGps by rememberSaveable { mutableStateOf(false) }
+    val liveFix by viewModel.currentFix.collectAsState()
+    LaunchedEffect(waitingForGps, liveFix) {
+        if (waitingForGps && viewModel.hasFreshLocation()) {
+            waitingForGps = false
+            retakeCameraPhoto()
+        }
+    }
+
+    fun retakeWhenGpsIsReady() {
+        viewModel.startWatchingLocation()
+        if (viewModel.hasFreshLocation()) retakeCameraPhoto() else waitingForGps = true
+    }
+
     val retryLocationLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasLocationPermission = granted
-            if (granted) viewModel.startWatchingLocation()
-            previewFile?.let { viewModel.onPhotoCaptured(it, granted, onBack) }
+            if (granted) retakeWhenGpsIsReady()
         }
 
     fun retryLocation() {
-        val file = previewFile ?: return
         hasLocationPermission =
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         if (hasLocationPermission) {
-            viewModel.onPhotoCaptured(file, true, onBack)
+            retakeWhenGpsIsReady()
         } else {
             retryLocationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 
     fun discardPhoto() {
-        previewFile?.delete()
+        viewModel.discardDraft()
         onBack()
     }
 
     val fileToPreview = previewFile
     if (fileToPreview != null) {
-        val shownFix = if (fromGallery) galleryFix else currentFix
+        val shownFix =
+            if (fromGallery) galleryFix else cameraPhoto?.takeIf { it.filePath == fileToPreview.absolutePath }?.fix
         PhotoPreview(
             file = fileToPreview,
             poleLabel = (state as? PoleGpsMeasureUiState.Success)?.poleLabel ?: "Cột đèn",
             onClose = ::discardPhoto,
             isSaving = isSaving,
             fix = shownFix,
+            contextError = (state as? PoleGpsMeasureUiState.Error)?.message,
+            onRetryContext = viewModel::loadMeasurementContext,
+            confirmEnabled = state is PoleGpsMeasureUiState.Success && shownFix != null && oldPhotoWarning == null,
             onConfirm = {
                 if (fromGallery) {
                     viewModel.confirmGalleryPhoto()
                 } else {
-                    hasLocationPermission =
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-                        PackageManager.PERMISSION_GRANTED
-                    viewModel.onPhotoCaptured(fileToPreview, hasLocationPermission, onBack)
+                    viewModel.confirmCameraPhoto(fileToPreview) {}
                 }
             },
             onRetake = {
                 if (fromGallery) {
                     pickAnotherGalleryPhoto()
                 } else {
-                    fileToPreview.delete()
-                    previewPath = null
-                    viewModel.dismissWarning()
-                    launchCamera()
+                    retakeCameraPhoto()
                 }
             },
             corridor = shownFix?.let(viewModel::corridorFor),
@@ -288,6 +290,26 @@ fun PoleGpsMeasureRoute(
             lampState = lampState,
             onLampStateSelected = viewModel::onLampStateSelected,
         )
+        oldPhotoWarning?.let { notice ->
+            LuxConfirmDialog(
+                title = "Ảnh đã chụp hơn 24 giờ",
+                message = galleryTimeNoticeMessage(notice, "ảnh"),
+                confirmLabel = "Vẫn dùng ảnh này",
+                onConfirm = viewModel::acceptOldPhoto,
+                onDismiss = ::pickAnotherGalleryPhoto,
+                dismissLabel = "Chọn ảnh khác",
+            )
+        }
+        if (!fromGallery && draft?.phase == PhotoPhase.REJECTED) {
+            LuxConfirmDialog(
+                title = "Không dùng được ảnh này",
+                message = draft?.error.orEmpty(),
+                confirmLabel = "Chụp lại",
+                onConfirm = ::retakeCameraPhoto,
+                onDismiss = ::discardPhoto,
+                dismissLabel = "Bỏ ảnh",
+            )
+        }
         galleryRejection?.let { reason ->
             LuxConfirmDialog(
                 title = "Không dùng được ảnh này",
@@ -304,18 +326,8 @@ fun PoleGpsMeasureRoute(
         confirmation?.let { candidate ->
             LowAccuracyConfirmation(
                 fix = candidate,
-                onConfirm = {
-                    val granted =
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-                            PackageManager.PERMISSION_GRANTED
-                    if (granted) {
-                        viewModel.confirmLowAccuracy()
-                    } else {
-                        hasLocationPermission = false
-                        viewModel.onPhotoCaptured(fileToPreview, false, onBack)
-                    }
-                },
-                onRetry = viewModel::retryMeasurement,
+                onConfirm = viewModel::confirmLowAccuracy,
+                onRetry = ::retakeCameraPhoto,
                 onDismissRequest = viewModel::dismissWarning,
             )
         }
@@ -334,10 +346,7 @@ fun PoleGpsMeasureRoute(
                     if (fromGallery) {
                         pickAnotherGalleryPhoto()
                     } else {
-                        fileToPreview.delete()
-                        previewPath = null
-                        viewModel.dismissWarning()
-                        launchCamera()
+                        retakeCameraPhoto()
                     }
                 },
                 dismissLabel = if (fromGallery) "Chọn ảnh khác" else "Chụp lại",
@@ -347,14 +356,29 @@ fun PoleGpsMeasureRoute(
         if (locationMissing && !fromGallery) {
             LuxConfirmDialog(
                 title = "Chưa lấy được vị trí",
-                message = "Đo vị trí cột cần GPS thật. Bật định vị rồi thử lại, hoặc bỏ ảnh này.",
-                confirmLabel = "Thử lại",
+                message =
+                    if (waitingForGps) {
+                        "Đang chờ GPS để mở camera…"
+                    } else {
+                        "Hãy đứng sát cột, bật định vị và chờ GPS rồi chụp lại."
+                    },
+                confirmLabel = "Chụp lại",
                 onConfirm = ::retryLocation,
                 onDismiss = ::discardPhoto,
                 dismissLabel = "Bỏ ảnh",
             )
         }
-    } else if (photoSource == null) {
+        if (cameraSaveFailed && !fromGallery) {
+            LuxConfirmDialog(
+                title = "Không lưu được ảnh",
+                message = "Hãy thử lưu lại ảnh và tọa độ đã đo.",
+                confirmLabel = "Thử lại",
+                onConfirm = { viewModel.confirmCameraPhoto(fileToPreview) {} },
+                onDismiss = ::discardPhoto,
+                dismissLabel = "Bỏ ảnh",
+            )
+        }
+    } else if (photoSource == null && draft == null) {
         PhotoSourceChooser(
             onBack = onBack,
             onCamera = {
@@ -477,6 +501,9 @@ internal fun PhotoPreview(
     onConfirm: () -> Unit,
     onRetake: () -> Unit,
     onClose: () -> Unit,
+    confirmEnabled: Boolean = true,
+    contextError: String? = null,
+    onRetryContext: (() -> Unit)? = null,
     corridor: CorridorCheck? = null,
     previousDistanceM: Double? = null,
     retakeLabel: String = "Chụp lại",
@@ -490,11 +517,20 @@ internal fun PhotoPreview(
         isSaving = isSaving,
         retakeLabel = retakeLabel,
         confirmLabel = "Dùng ảnh này",
+        confirmEnabled = confirmEnabled,
         onClose = onClose,
         onRetake = onRetake,
         onConfirm = onConfirm,
         footer = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (contextError != null) {
+                    LuxBanner(
+                        message = contextError,
+                        tone = LuxBannerTone.ERROR,
+                        actionLabel = "Thử tải lại",
+                        onAction = onRetryContext,
+                    )
+                }
                 if (acceptsLampState) LampStateCard(lampState, onLampStateSelected, enabled = !isSaving)
                 MeasurementSummary(fix, corridor, previousDistanceM, fromGallery)
             }
@@ -574,7 +610,7 @@ internal fun LocationWatchingEffect(
     viewModel: PoleGpsMeasureViewModel,
 ) {
     LaunchedEffect(fineLocationGranted, viewModel) {
-        if (fineLocationGranted) viewModel.startWatchingLocation() else viewModel.stopWatchingLocation()
+        if (fineLocationGranted) viewModel.startWatchingLocation() else viewModel.stopWatchingLocation(forgetFix = true)
     }
     DisposableEffect(viewModel) {
         onDispose { viewModel.stopWatchingLocation() }
@@ -592,7 +628,7 @@ internal fun LowAccuracyConfirmation(
         title = "Sai số GPS lớn",
         message =
             "Sai số GPS: ±%.1f m\nThời gian mẫu: %s\n".format(Locale.ROOT, fix.accuracyM ?: 0.0, fix.capturedAt) +
-                "Có thể chờ tín hiệu tốt hơn và đo lại, hoặc xác nhận lưu vị trí này.",
+                "Có thể chờ tín hiệu tốt hơn rồi chụp lại, hoặc xác nhận lưu vị trí này.",
         confirmLabel = "Vẫn lưu vị trí này",
         onConfirm = onConfirm,
         onDismiss = onRetry,
