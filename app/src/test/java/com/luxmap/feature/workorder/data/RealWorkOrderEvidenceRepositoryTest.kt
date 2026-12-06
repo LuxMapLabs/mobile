@@ -15,6 +15,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -53,10 +54,10 @@ class RealWorkOrderEvidenceRepositoryTest {
         runTest {
             coEvery { api.evidence("WO-1", 1, 100) } returns
                 PagedResultDto(1, 100, 3, listOf(photo("A"), photo("B")))
-            coEvery { api.evidence("WO-1", 2, 100) } returns PagedResultDto(2, 100, 3, listOf(photo("B")))
+            coEvery { api.evidence("WO-1", 2, 100) } returns PagedResultDto(2, 100, 3, listOf(photo("C")))
 
-            assertEquals(listOf(photo("A"), photo("B")), repository.refresh("WO-1"))
-            assertEquals(listOf(photo("A"), photo("B")), repository.cached("WO-1"))
+            assertEquals(listOf(photo("A"), photo("B"), photo("C")), repository.refresh("WO-1"))
+            assertEquals(listOf(photo("A"), photo("B"), photo("C")), repository.cached("WO-1"))
             coVerify(exactly = 1) { snapshots.put(any()) }
         }
 
@@ -67,7 +68,7 @@ class RealWorkOrderEvidenceRepositoryTest {
             coEvery { api.evidence("WO-1", 1, 100) } returns PagedResultDto(1, 100, 0, emptyList())
 
             assertTrue(repository.refresh("WO-1").isEmpty())
-            assertTrue(repository.cached("WO-1").isEmpty())
+            assertEquals(emptyList<EvidenceItemDto>(), repository.cachedSnapshot("WO-1"))
         }
 
     @Test
@@ -153,6 +154,56 @@ class RealWorkOrderEvidenceRepositoryTest {
 
             assertTrue(repository.cached("WO-1").isEmpty())
             assertEquals(listOf(photo("OLD")), repository.cached("WO-2"))
+        }
+
+    @Test
+    fun `duplicate pages do not replace a complete snapshot`() =
+        runTest {
+            seed()
+            coEvery { api.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(1, 100, 2, listOf(photo("NEW")))
+            coEvery { api.evidence("WO-1", 2, 100) } returns
+                PagedResultDto(2, 100, 2, listOf(photo("NEW")))
+
+            assertEquals(listOf(photo("OLD")), repository.refresh("WO-1"))
+            assertEquals(listOf(photo("OLD")), repository.cached("WO-1"))
+        }
+
+    @Test
+    fun `page two pole evidence remains readable from a complete offline snapshot`() =
+        runTest {
+            val polePhoto =
+                Json.decodeFromString<EvidenceItemDto>(
+                    """
+                    {
+                      "evidence_id":"B","kind":"observation","captured_at":"2026-12-03T01:00:00Z",
+                      "lat":10.0,"lng":106.0,"thumbnail_url":"/thumb/B","original_url":"/original/B","pole_id":"P-2"
+                    }
+                    """.trimIndent(),
+                )
+            assertNull(repository.cachedSnapshot("WO-1"))
+            coEvery { api.evidence("WO-1", 1, 100) } returns PagedResultDto(1, 100, 2, listOf(photo("A")))
+            coEvery { api.evidence("WO-1", 2, 100) } returns PagedResultDto(2, 100, 2, listOf(polePhoto))
+            repository.refreshFromServer("WO-1")
+            coEvery { api.evidence("WO-1", any(), any()) } throws IOException("offline")
+
+            assertEquals("P-2", repository.cachedSnapshot("WO-1")?.last()?.poleId)
+            assertTrue(runCatching { repository.refreshFromServer("WO-1") }.exceptionOrNull() is IOException)
+        }
+
+    @Test
+    fun `switching accounts on page two never publishes a partial or cross account snapshot`() =
+        runTest {
+            coEvery { api.evidence("WO-1", 1, 100) } returns PagedResultDto(1, 100, 2, listOf(photo("A")))
+            coEvery { api.evidence("WO-1", 2, 100) } answers {
+                session = "session-2"
+                owner = "U-2"
+                PagedResultDto(2, 100, 2, listOf(photo("B")))
+            }
+
+            assertTrue(runCatching { repository.refreshFromServer("WO-1") }.exceptionOrNull() is CancellationException)
+            assertNull(repository.cachedSnapshot("WO-1"))
+            assertTrue(saved.isEmpty())
         }
 
     private fun seed(json: String = Json.encodeToString(mapOf("items" to listOf(photo("OLD"))))) {

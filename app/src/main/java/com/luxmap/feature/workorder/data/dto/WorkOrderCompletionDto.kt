@@ -41,4 +41,5 @@ data class EvidenceItemDto(
     val lng: Double,
     @SerialName("thumbnail_url") val thumbnailUrl: String,
     @SerialName("original_url") val originalUrl: String,
+    @SerialName("pole_id") val poleId: String? = null,
 )
