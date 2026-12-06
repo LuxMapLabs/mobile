@@ -104,11 +104,16 @@ class MapChromeTest {
             "Tuyến bình thường",
             "Tuyến đang có sự cố",
             "Tủ điện điều khiển",
-            "Sơ đồ cấp nguồn (Tủ → Cột)",
-            "Lộ ngắt điện / Mất nguồn",
+            "Mạch đang bật",
+            "Mạch đang tắt",
+            "Mạch cảnh báo",
+            "Mạch sự cố",
+            "Mạch đang sửa",
+            "Mạch chưa có IoT",
             "Ranh giới xã",
         ).forEach { composeRule.onNodeWithText(it).assertExists() }
         composeRule.onNodeWithText("Có thiết bị IoT").assertDoesNotExist()
+        composeRule.onNodeWithText("Lộ ngắt điện / Mất nguồn").assertDoesNotExist()
         composeRule
             .onNode(hasText("Chú giải") and hasClickAction())
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang mở"))

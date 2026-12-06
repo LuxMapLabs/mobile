@@ -5,8 +5,10 @@ import com.luxmap.R
 import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.BadgeColors
+import com.luxmap.core.theme.FeederHealth
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.badgeColors
+import com.luxmap.feature.map.data.FeederPower
 
 internal val MAP_STATUS_ORDER =
     listOf(AssetCondition.NORMAL, AssetCondition.DIM, AssetCondition.OUT, AssetCondition.UNKNOWN)
@@ -48,6 +50,25 @@ internal fun PoleLampState.markerIconResId(): Int =
         PoleLampState.DIM -> R.drawable.ic_marker_dim
         PoleLampState.OUT -> R.drawable.ic_marker_out
         PoleLampState.UNKNOWN -> R.drawable.ic_marker_unknown
+    }
+
+internal fun FeederHealth.label(): String =
+    when (this) {
+        FeederHealth.NORMAL -> "Bình thường"
+        FeederHealth.WARNING -> "Cảnh báo"
+        FeederHealth.INCIDENT, FeederHealth.OFFLINE -> "Sự cố"
+        FeederHealth.REPAIRING -> "Đang sửa"
+        FeederHealth.UNKNOWN -> "Chưa có IoT"
+    }
+
+@Composable
+internal fun FeederHealth.badgeColors(): BadgeColors = LuxTheme.status.feeder.getValue(this)
+
+internal fun FeederPower.lampLabel(): String =
+    when (this) {
+        FeederPower.ON -> "Đang bật"
+        FeederPower.OFF -> "Đang tắt"
+        FeederPower.UNKNOWN -> "Chưa rõ"
     }
 
 internal fun mapErrorText(isNetworkError: Boolean): String =

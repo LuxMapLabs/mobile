@@ -1,5 +1,8 @@
 package com.luxmap.feature.map.data
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.luxmap.core.map.MapMarkerColors
 import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.FeederHealth
@@ -37,3 +40,21 @@ fun String?.toFeederHealth(): FeederHealth? =
         "unknown" -> FeederHealth.UNKNOWN
         else -> null
     }
+
+fun feederLineColor(
+    health: FeederHealth?,
+    lamp: FeederPower,
+): Color =
+    if (health == FeederHealth.NORMAL && lamp == FeederPower.OFF) {
+        MapMarkerColors.FeederOff
+    } else {
+        when (health) {
+            FeederHealth.NORMAL -> MapMarkerColors.FeederOn
+            FeederHealth.WARNING -> MapMarkerColors.FeederWarning
+            FeederHealth.INCIDENT, FeederHealth.OFFLINE -> MapMarkerColors.FeederIncident
+            FeederHealth.REPAIRING -> MapMarkerColors.FeederRepairing
+            FeederHealth.UNKNOWN, null -> MapMarkerColors.FeederUnknown
+        }
+    }
+
+fun Color.toHexRgb(): String = "#%06X".format(toArgb() and 0xFFFFFF)

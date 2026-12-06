@@ -1039,7 +1039,7 @@ internal fun applyLayerVisibility(
     showCommuneLayers(
         style,
         showCommunes,
-        belowLayerId = if (showRoadSegments) ROAD_SEGMENTS_GLOW_LINE_LAYER_ID else TOPOLOGY_LINE_LAYER_ID,
+        belowLayerId = if (showRoadSegments) ROAD_SEGMENTS_GLOW_LINE_LAYER_ID else TOPOLOGY_CASING_LAYER_ID,
     )
     showCabinetLayer(style, showCabinets)
 }
@@ -1069,8 +1069,8 @@ private fun removeFixtureLayers(style: Style) {
 }
 
 private fun addRoadSegmentLayers(style: Style) {
-    style.addLayerBelow(buildRoadSegmentsGlowLineLayer(), TOPOLOGY_LINE_LAYER_ID)
-    style.addLayerBelow(buildRoadSegmentsLineLayer(), TOPOLOGY_LINE_LAYER_ID)
+    style.addLayerBelow(buildRoadSegmentsGlowLineLayer(), TOPOLOGY_CASING_LAYER_ID)
+    style.addLayerBelow(buildRoadSegmentsLineLayer(), TOPOLOGY_CASING_LAYER_ID)
 }
 
 private fun removeRoadSegmentLayers(style: Style) {

@@ -30,8 +30,6 @@ data class CabinetMarker(
     val externalRef: String? = null,
 ) {
     val displayCode: String get() = externalRef?.takeIf { it.isNotBlank() } ?: cabinetId
-
-    val hasPowerOff: Boolean get() = feeders.any { it.power == FeederPower.OFF }
 }
 
 fun CabinetFeatureDto.toCabinetMarker(): CabinetMarker =

@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -79,13 +78,13 @@ fun MapLegend(modifier: Modifier = Modifier) {
                     RouteLegendRow(hasActiveSegmentFault = false, label = "Tuyến bình thường")
                     RouteLegendRow(hasActiveSegmentFault = true, label = "Tuyến đang có sự cố")
                     IconLegendRow(R.drawable.ic_cabinet_normal, "Tủ điện điều khiển")
-                    LineLegendRow(color = MapMarkerColors.FeederPowered, label = "Sơ đồ cấp nguồn (Tủ → Cột)")
-                    LineLegendRow(
-                        color = MapMarkerColors.FeederUnpowered,
-                        label = "Lộ ngắt điện / Mất nguồn",
-                        dashed = true,
-                    )
-                    LineLegendRow(color = MapMarkerColors.CommuneOutline, label = "Ranh giới xã")
+                    LineLegendRow(color = MapMarkerColors.FeederOn, label = "Mạch đang bật")
+                    LineLegendRow(color = MapMarkerColors.FeederOff, label = "Mạch đang tắt")
+                    LineLegendRow(color = MapMarkerColors.FeederWarning, label = "Mạch cảnh báo")
+                    LineLegendRow(color = MapMarkerColors.FeederIncident, label = "Mạch sự cố")
+                    LineLegendRow(color = MapMarkerColors.FeederRepairing, label = "Mạch đang sửa")
+                    LineLegendRow(color = MapMarkerColors.FeederUnknown, label = "Mạch chưa có IoT")
+                    LineLegendRow(color = MapMarkerColors.CommuneOutline, label = "Ranh giới xã", casing = false)
                 }
             }
         }
@@ -128,17 +127,21 @@ private fun RouteLegendRow(
 private fun LineLegendRow(
     color: Color,
     label: String,
-    dashed: Boolean = false,
+    casing: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Canvas(modifier = Modifier.size(LEGEND_ICON_SIZE)) {
-            drawLine(
-                color = color,
-                start = Offset(0f, size.height / 2),
-                end = Offset(size.width, size.height / 2),
-                strokeWidth = 3.dp.toPx(),
-                pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null,
-            )
+            val start = Offset(0f, size.height / 2)
+            val end = Offset(size.width, size.height / 2)
+            if (casing) {
+                drawLine(
+                    color = MapMarkerColors.FeederCasing.copy(alpha = 0.55f),
+                    start = start,
+                    end = end,
+                    strokeWidth = 5.dp.toPx(),
+                )
+            }
+            drawLine(color = color, start = start, end = end, strokeWidth = 3.dp.toPx())
         }
         Text(text = label, style = MaterialTheme.typography.labelMedium)
     }

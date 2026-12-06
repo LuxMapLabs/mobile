@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
+import com.luxmap.core.theme.FeederHealth
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.assertTouchTargetIsAtLeast
 import com.luxmap.feature.map.data.CabinetFeeder
@@ -110,8 +111,15 @@ class MapQuickViewTest {
             lng = 106.7,
             feeders =
                 listOf(
-                    CabinetFeeder("F-1", 1, FeederMode.AUTO, FeederPower.ON),
-                    CabinetFeeder("F-2", 2, FeederMode.OFF, FeederPower.OFF),
+                    CabinetFeeder(
+                        "F-1",
+                        1,
+                        FeederMode.AUTO,
+                        FeederPower.ON,
+                        externalRef = "L1",
+                        health = FeederHealth.NORMAL,
+                    ),
+                    CabinetFeeder("F-2", 2, FeederMode.OFF, FeederPower.OFF, health = FeederHealth.INCIDENT),
                 ),
             iotNodeCount = 2,
         )
@@ -147,16 +155,19 @@ class MapQuickViewTest {
         )
         listOf(
             "Tủ chợ Phước Hiệp",
-            "Lộ F-1",
+            "Lộ L1",
             "Rơ-le 1",
             "Tự động",
-            "Có nguồn",
+            "Đang bật",
+            "Bình thường",
             "Lộ F-2",
-            "Tắt",
-            "Mất nguồn",
+            "Đang tắt",
+            "Sự cố",
             "2 thiết bị IoT",
             "3 cột chưa có vị trí",
         ).forEach { composeRule.onNodeWithText(it, substring = true).assertExists() }
+        composeRule.onNodeWithText("Mất nguồn", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Có nguồn", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Phước Hiệp").assertExists()
         composeRule.onNodeWithText("cột chưa gắn tuyến", substring = true).assertDoesNotExist()
         composeRule.onNode(hasText("Đường đi") and hasClickAction()).assertTouchTargetIsAtLeast(48.dp).performClick()
