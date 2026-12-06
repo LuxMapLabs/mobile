@@ -1,5 +1,6 @@
 package com.luxmap.feature.map.data
 
+import com.luxmap.core.theme.FeederHealth
 import com.luxmap.feature.map.data.dto.CabinetFeatureDto
 import com.luxmap.feature.map.data.dto.CabinetFeederDto
 
@@ -12,7 +13,11 @@ data class CabinetFeeder(
     val relayNo: Int?,
     val mode: FeederMode,
     val power: FeederPower,
-)
+    val externalRef: String? = null,
+    val health: FeederHealth? = null,
+) {
+    val displayCode: String get() = externalRef?.takeIf { it.isNotBlank() } ?: feederId
+}
 
 data class CabinetMarker(
     val cabinetId: String,
@@ -22,7 +27,10 @@ data class CabinetMarker(
     val lng: Double,
     val feeders: List<CabinetFeeder>,
     val iotNodeCount: Int,
+    val externalRef: String? = null,
 ) {
+    val displayCode: String get() = externalRef?.takeIf { it.isNotBlank() } ?: cabinetId
+
     val hasPowerOff: Boolean get() = feeders.any { it.power == FeederPower.OFF }
 }
 

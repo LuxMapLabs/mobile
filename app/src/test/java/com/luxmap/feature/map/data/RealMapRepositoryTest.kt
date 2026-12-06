@@ -1,12 +1,18 @@
 package com.luxmap.feature.map.data
 
 import app.cash.turbine.test
+import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.MapApi
 import com.luxmap.core.network.UserApi
 import com.luxmap.feature.auth.data.CommuneBboxDto
 import com.luxmap.feature.auth.data.CurrentUserResponseDto
 import com.luxmap.feature.auth.data.MapBoundsDto
 import com.luxmap.feature.auth.data.MapCenterDto
+import com.luxmap.feature.map.data.dto.AssetCabinetPageDto
+import com.luxmap.feature.map.data.dto.AssetFeederPageDto
+import com.luxmap.feature.map.data.dto.AssetPoleItemDto
+import com.luxmap.feature.map.data.dto.AssetPolePageDto
+import com.luxmap.feature.map.data.dto.AssetSegmentPageDto
 import com.luxmap.feature.map.data.dto.CabinetFeatureCollectionDto
 import com.luxmap.feature.map.data.dto.CabinetFeatureDto
 import com.luxmap.feature.map.data.dto.CabinetPropertiesDto
@@ -45,6 +51,7 @@ class RealMapRepositoryTest {
             PoleFeatureCollectionDto(type = "FeatureCollection", features = emptyList()),
         segmentsResponse: RoadSegmentFeatureCollectionDto =
             RoadSegmentFeatureCollectionDto(type = "FeatureCollection", features = emptyList()),
+        assetsApi: AssetsApi = mockk(),
     ): Triple<RealMapRepository, UserApi, MapApi> {
         val userApi = mockk<UserApi>()
         coEvery { userApi.me() } returns
@@ -65,7 +72,7 @@ class RealMapRepositoryTest {
             mapApi.cabinets(bbox = "105.8,10.5,105.9,10.6")
         } returns CabinetFeatureCollectionDto("FeatureCollection", emptyList())
         coEvery { mapApi.communes() } returns CommuneFeatureCollectionDto(emptyList())
-        return Triple(RealMapRepository(userApi, mapApi), userApi, mapApi)
+        return Triple(RealMapRepository(userApi, mapApi, assetsApi), userApi, mapApi)
     }
 
     @Test
@@ -135,7 +142,7 @@ class RealMapRepositoryTest {
             coEvery { mapApi.poles(bbox = "105.8,10.5,105.9,10.6") } throws
                 HttpException(Response.error<Any>(413, errorBody.toResponseBody("application/json".toMediaType())))
 
-            val repository = RealMapRepository(userApi, mapApi)
+            val repository = RealMapRepository(userApi, mapApi, mockk())
 
             repository.observeGisMapDataset().test {
                 val error = awaitError()
@@ -245,5 +252,54 @@ class RealMapRepositoryTest {
             val (repository, _, mapApi) = repository()
             coEvery { mapApi.cabinetTopology("CAB-1") } returns CabinetTopologyDto(unlocatedPoleCount = 3)
             assertEquals(3, repository.cabinetTopology("CAB-1").unlocatedPoleCount)
+        }
+
+    @Test
+    fun `emits the map first, then the same map with field codes and feeder health`() =
+        runTest {
+            val assetsApi = mockk<AssetsApi>()
+            coEvery { assetsApi.poles(1, 200) } returns
+                AssetPolePageDto(total = 1, items = listOf(AssetPoleItemDto("POLE-1", "POLE-0002")))
+            coEvery { assetsApi.segments(1, 200) } returns AssetSegmentPageDto(total = 0, items = emptyList())
+            coEvery { assetsApi.cabinets(1, 200) } returns AssetCabinetPageDto(total = 0, items = emptyList())
+            coEvery { assetsApi.feeders(1, 200) } returns AssetFeederPageDto(total = 0, items = emptyList())
+            val pole =
+                PoleFeatureDto(
+                    type = "Feature",
+                    geometry = PoleGeometryDto(type = "Point", coordinates = listOf(105.85, 10.55)),
+                    properties =
+                        PolePropertiesDto(
+                            poleId = "POLE-1",
+                            segmentId = null,
+                            fixtureStatus = "normal",
+                            warrantyStatus = "unknown",
+                            communeId = "COM-001",
+                            openFaultCount = 0,
+                            hasIotNode = false,
+                            nearSensitivePoi = false,
+                        ),
+                )
+            val (repository, _, _) =
+                repository(
+                    polesResponse = PoleFeatureCollectionDto("FeatureCollection", listOf(pole)),
+                    assetsApi = assetsApi,
+                )
+
+            repository.observeGisMapDataset().test {
+                assertEquals("POLE-1", awaitItem().poles.single().displayCode)
+                assertEquals("POLE-0002", awaitItem().poles.single().displayCode)
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun `a failing assets call keeps the first map and completes`() =
+        runTest {
+            val (repository, _, _) = repository()
+
+            repository.observeGisMapDataset().test {
+                awaitItem()
+                awaitComplete()
+            }
         }
 }

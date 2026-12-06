@@ -1,5 +1,6 @@
 package com.luxmap.feature.map.data
 
+import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.MapApi
 import com.luxmap.core.network.UserApi
 import com.luxmap.core.network.errorMessageOrNull
@@ -31,6 +32,7 @@ class RealMapRepository
     constructor(
         private val userApi: UserApi,
         private val mapApi: MapApi,
+        private val assetsApi: AssetsApi,
     ) : MapRepository {
         override fun observeGisMapDataset(): Flow<GisMapDataset> =
             flow {
@@ -46,7 +48,7 @@ class RealMapRepository
                     val communes = optionalLayer { mapApi.communes().features.map { it.toCommuneOutline() } }
                     val center = mapBounds.center.lat to mapBounds.center.lng
                     val gisBbox = GisMapBbox(bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat)
-                    emit(
+                    val dataset =
                         GisMapDataset(
                             poles = poles,
                             segments = segments,
@@ -54,8 +56,9 @@ class RealMapRepository
                             bbox = gisBbox,
                             cabinets = cabinets,
                             communes = communes,
-                        ),
-                    )
+                        )
+                    emit(dataset)
+                    loadAssetIndex()?.let { emit(dataset.withAssets(it)) }
                 } catch (e: MapBoundsUnavailableException) {
                     throw e
                 } catch (e: HttpException) {
@@ -80,6 +83,35 @@ class RealMapRepository
                 throw MapNetworkException(e)
             }
 
+        private suspend fun loadAssetIndex(): AssetIndex? =
+            try {
+                val poles =
+                    fetchAllPages {
+                            page ->
+                        assetsApi.poles(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                    }
+                val segments =
+                    fetchAllPages { page -> assetsApi.segments(page, PAGE_SIZE).let { AssetPage(it.items, it.total) } }
+                val cabinets =
+                    fetchAllPages { page -> assetsApi.cabinets(page, PAGE_SIZE).let { AssetPage(it.items, it.total) } }
+                val feeders =
+                    fetchAllPages { page -> assetsApi.feeders(page, PAGE_SIZE).let { AssetPage(it.items, it.total) } }
+                AssetIndex(
+                    poleRefs = poles.mapNotNull { p -> p.externalRef?.let { p.poleId to it } }.toMap(),
+                    segmentRefs = segments.mapNotNull { s -> s.externalRef?.let { s.segmentId to it } }.toMap(),
+                    cabinetRefs = cabinets.mapNotNull { c -> c.externalRef?.let { c.cabinetId to it } }.toMap(),
+                    feeders =
+                        feeders.associate { feeder ->
+                            val health = feeder.healthState.toFeederHealth()
+                            feeder.feederId to FeederInfo(feeder.externalRef, health, feeder.lampState.toFeederPower())
+                        },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+
         private suspend fun <T> optionalLayer(load: suspend () -> List<T>): List<T> =
             try {
                 load()
@@ -89,3 +121,5 @@ class RealMapRepository
                 emptyList()
             }
     }
+
+private const val PAGE_SIZE = 200
