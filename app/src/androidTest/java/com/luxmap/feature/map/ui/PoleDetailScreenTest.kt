@@ -14,6 +14,7 @@ import com.luxmap.core.ui.components.assertTouchTargetIsAtLeast
 import com.luxmap.feature.map.data.FeederPower
 import com.luxmap.feature.map.data.PoleAssetPhoto
 import com.luxmap.feature.map.data.PoleDetail
+import com.luxmap.feature.map.data.PoleDetailFault
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +28,7 @@ private fun detail(
     lifetimeAlert: String? = null,
     nearSensitivePoi: Boolean = false,
     assetPhotos: List<PoleAssetPhoto> = emptyList(),
+    openFaults: List<PoleDetailFault> = emptyList(),
 ) = PoleDetail(
     poleId = "POLE-0047",
     segmentId = "SEG-1",
@@ -47,7 +49,7 @@ private fun detail(
     iotLastReportAt = "2026-11-17T01:00:00Z",
     luminanceHistory = emptyList(),
     runtimeHistory = emptyList(),
-    openFaults = emptyList(),
+    openFaults = openFaults,
     recentFrames = emptyList(),
     note = null,
     powerState = powerState,
@@ -169,15 +171,42 @@ class PoleDetailScreenTest {
         }
         composeRule.onNodeWithText("TB-2024-047").assertExists()
         listOf(
+            "Ảnh cột đèn",
+            "Thông số kỹ thuật",
+            "Nguồn cấp",
+            "Điện lưới",
             "Bộ đèn",
-            "Đèn LED, 60W × 2",
+            "Đèn LED đường phố (60W × 2)",
+            "Tọa độ GPS",
             "Lắp đặt",
+            "Hạn bảo hành",
             "Tuổi thọ",
             "Còn 4.000 giờ (8%)",
-            "Gần trường, cầu",
-            "Ảnh cột đèn",
+            "Gần trường học",
+            "Ghi chú vị trí",
+            "Sự cố đang ghi nhận",
         )
             .forEach { composeRule.onNodeWithText(it).performScrollTo().assertExists() }
         composeRule.onNodeWithText("Công suất").assertDoesNotExist()
+        composeRule.onNodeWithText("Xu hướng độ sáng").assertDoesNotExist()
+    }
+
+    @Test
+    fun an_open_fault_shows_its_id_severity_status_and_web_label() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleDetailScreen(
+                    uiState =
+                        PoleDetailUiState.Success(
+                            detail(
+                                openFaults = listOf(PoleDetailFault("FAULT-0002", "lamp_out", "medium", "confirmed")),
+                            ),
+                        ),
+                    onBack = {},
+                )
+            }
+        }
+        listOf("1 sự cố", "FAULT-0002", "Trung bình", "Đã xác nhận", "Đèn tắt hoàn toàn")
+            .forEach { composeRule.onNodeWithText(it).performScrollTo().assertExists() }
     }
 }
