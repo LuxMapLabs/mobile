@@ -25,6 +25,7 @@ import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.core.ui.components.Requirement
 import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import java.time.LocalDate
 
 internal data class WorkOrderCtaState(
@@ -143,9 +144,9 @@ internal fun workOrderCtaState(
             )
         }
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.POLE_GPS_UPDATE -> {
-            val measured = state.poleMeasurements.map { it.poleId }.toSet().size
-            val missing = state.poleReferences.size - measured
-            val missingPhotos = state.polesMissingPhoto().size
+            val summary = state.poleGpsReportSummary()
+            val measuredOnDevice =
+                state.poleMeasurements.any { it.poleId in detail.poleIds && it.source == MeasurementSource.DEVICE }
             WorkOrderCtaState(
                 text = "Nộp báo cáo",
                 icon = if (canSubmitNow) Icons.Rounded.Send else Icons.Rounded.Lock,
@@ -153,11 +154,19 @@ internal fun workOrderCtaState(
                 onClick = onSubmit,
                 hint =
                     submitLock?.first ?: when {
-                        missingPhotos > 0 -> "Còn $missingPhotos cột thiếu ảnh"
-                        missing > 0 -> "Còn $missing cột chưa chụp"
+                        summary.missingPhotoPoleIds.isNotEmpty() ->
+                            "Còn ${summary.missingPhotoPoleIds.size} cột thiếu ảnh"
+                        summary.unverifiedPhotoPoleIds.isNotEmpty() ->
+                            "Chưa xác minh ảnh của ${summary.unverifiedPhotoPoleIds.size} cột, cần có mạng"
+                        !measuredOnDevice -> "Cần đo ít nhất 1 cột"
+                        state.reportNote.trim().length < 10 -> "Cần ghi chú báo cáo tối thiểu 10 ký tự"
+                        summary.notIncludedPoleIds.isNotEmpty() ->
+                            "${summary.notIncludedPoleIds.size} cột chưa đo, vẫn nộp được"
                         else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
                     },
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
+                progressText = "${summary.includedCount}/${summary.assignedPoleIds.size} cột trong báo cáo",
+                progressSegments = summary.assignedPoleIds.map(summary::isReady),
                 requiresConfirmation = true,
             )
         }
