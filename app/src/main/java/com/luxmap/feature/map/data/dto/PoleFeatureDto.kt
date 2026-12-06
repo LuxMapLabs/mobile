@@ -31,6 +31,7 @@ data class PoleGeometryDto(
 @Serializable
 data class PolePropertiesDto(
     @SerialName("pole_id") val poleId: String,
+    @SerialName("power_state") val powerState: String? = null,
     @SerialName("segment_id") val segmentId: String?,
     @SerialName("fixture_status") val fixtureStatus: String,
     @SerialName("status_confidence") val statusConfidence: Double? = null,

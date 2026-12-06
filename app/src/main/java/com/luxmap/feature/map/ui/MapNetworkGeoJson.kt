@@ -4,6 +4,8 @@ import com.luxmap.feature.map.data.CabinetMarker
 import com.luxmap.feature.map.data.CabinetTopology
 import com.luxmap.feature.map.data.CommuneOutline
 import com.luxmap.feature.map.data.FeederPower
+import com.luxmap.feature.map.data.feederLineColor
+import com.luxmap.feature.map.data.toHexRgb
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,22 +20,25 @@ fun List<CabinetMarker>.toCabinetGeoJson(): String =
                 properties =
                     buildJsonObject {
                         put("cabinet_id", cabinet.cabinetId)
-                        put("has_power_off", cabinet.hasPowerOff)
                     },
             )
         },
     )
 
 fun CabinetTopology.toTopologyGeoJson(cabinet: CabinetMarker): String {
-    val powerByFeeder = cabinet.feeders.associate { it.feederId to it.power }
+    val feeders = cabinet.feeders.associateBy { it.feederId }
     return featureCollection(
         edges.map { edge ->
+            val feeder = feeders[edge.feederId]
             feature(
                 geometry = geometry("LineString", JsonArray(edge.coordinates.map(::position))),
                 properties =
                     buildJsonObject {
                         put("to_pole_id", edge.toPoleId)
-                        put("power", (powerByFeeder[edge.feederId] ?: FeederPower.UNKNOWN).name.lowercase())
+                        put(
+                            "line_color",
+                            feederLineColor(feeder?.health, feeder?.power ?: FeederPower.UNKNOWN).toHexRgb(),
+                        )
                     },
             )
         },

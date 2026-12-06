@@ -65,6 +65,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.luxmap.core.map.MapMarkerColors
 import com.luxmap.core.map.POI_BADGE_ICON_ID
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.map.VECTOR_STYLE_URL
 import com.luxmap.core.map.markerColorArgb
 import com.luxmap.core.map.markerIconId
@@ -838,7 +839,8 @@ fun MapScreen(
         }
     }
 
-    selectedPole?.let { pole ->
+    selectedPole?.let { picked ->
+        val pole = picked.refreshedFrom(uiState.allPolesOrEmpty(), isProposedSelection)
         PoleQuickViewBottomSheet(
             pole = pole,
             isProposedGps = isProposedSelection,
@@ -867,7 +869,8 @@ fun MapScreen(
         )
     }
 
-    selectedSegment?.let { segment ->
+    selectedSegment?.let { pickedSegment ->
+        val segment = pickedSegment.refreshedFrom(uiState.allRoadSegmentsOrEmpty())
         RoadSegmentQuickViewBottomSheet(
             segment = segment,
             visiblePoleCount = uiState.polesOrEmpty().count { it.segmentId == segment.segmentId },
@@ -1038,7 +1041,7 @@ internal fun applyLayerVisibility(
     showCommuneLayers(
         style,
         showCommunes,
-        belowLayerId = if (showRoadSegments) ROAD_SEGMENTS_GLOW_LINE_LAYER_ID else TOPOLOGY_LINE_LAYER_ID,
+        belowLayerId = if (showRoadSegments) ROAD_SEGMENTS_GLOW_LINE_LAYER_ID else TOPOLOGY_CASING_LAYER_ID,
     )
     showCabinetLayer(style, showCabinets)
 }
@@ -1068,8 +1071,8 @@ private fun removeFixtureLayers(style: Style) {
 }
 
 private fun addRoadSegmentLayers(style: Style) {
-    style.addLayerBelow(buildRoadSegmentsGlowLineLayer(), TOPOLOGY_LINE_LAYER_ID)
-    style.addLayerBelow(buildRoadSegmentsLineLayer(), TOPOLOGY_LINE_LAYER_ID)
+    style.addLayerBelow(buildRoadSegmentsGlowLineLayer(), TOPOLOGY_CASING_LAYER_ID)
+    style.addLayerBelow(buildRoadSegmentsLineLayer(), TOPOLOGY_CASING_LAYER_ID)
 }
 
 private fun removeRoadSegmentLayers(style: Style) {
@@ -1086,11 +1089,13 @@ private fun buildPoleIconLayer(): SymbolLayer =
         .withProperties(
             PropertyFactory.iconImage(
                 Expression.match(
-                    Expression.get("fixture_status"),
-                    Expression.literal(AssetCondition.UNKNOWN.markerIconId()),
-                    Expression.stop("normal", Expression.literal(AssetCondition.NORMAL.markerIconId())),
-                    Expression.stop("dim", Expression.literal(AssetCondition.DIM.markerIconId())),
-                    Expression.stop("out", Expression.literal(AssetCondition.OUT.markerIconId())),
+                    Expression.get("lamp_state"),
+                    Expression.literal(PoleLampState.UNKNOWN.markerIconId()),
+                    Expression.stop("on", Expression.literal(PoleLampState.ON.markerIconId())),
+                    Expression.stop("normal", Expression.literal(PoleLampState.NORMAL.markerIconId())),
+                    Expression.stop("off", Expression.literal(PoleLampState.OFF.markerIconId())),
+                    Expression.stop("dim", Expression.literal(PoleLampState.DIM.markerIconId())),
+                    Expression.stop("out", Expression.literal(PoleLampState.OUT.markerIconId())),
                 ),
             ),
             PropertyFactory.iconSize(selectedIconSizeExpression(NO_SELECTION_SENTINEL)),

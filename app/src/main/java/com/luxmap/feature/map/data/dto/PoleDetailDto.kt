@@ -26,6 +26,15 @@ data class PoleDetailDto(
     @SerialName("open_faults") val openFaults: List<PoleDetailFaultDto> = emptyList(),
     @SerialName("recent_frames") val recentFrames: List<PoleDetailFrameDto> = emptyList(),
     val note: String? = null,
+    @SerialName("power_state") val powerState: String? = null,
+    @SerialName("asset_photos") val assetPhotos: List<PoleAssetPhotoDto> = emptyList(),
+)
+
+@Serializable
+data class PoleAssetPhotoDto(
+    @SerialName("photo_id") val photoId: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("thumbnail_url") val thumbnailUrl: String,
 )
 
 @Serializable
@@ -41,6 +50,10 @@ data class PoleDetailFixtureDto(
     @SerialName("lamp_watt") val lampWatt: Int,
     @SerialName("install_date") val installDate: String,
     @SerialName("warranty_expiry") val warrantyExpiry: String? = null,
+    @SerialName("lamp_count") val lampCount: Int? = null,
+    @SerialName("rated_lifetime_hours") val ratedLifetimeHours: Double? = null,
+    @SerialName("total_on_hours") val totalOnHours: Double? = null,
+    @SerialName("remaining_lifetime_hours") val remainingLifetimeHours: Double? = null,
 )
 
 @Serializable

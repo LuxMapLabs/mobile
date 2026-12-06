@@ -3,8 +3,6 @@ package com.luxmap.feature.map.data
 import com.luxmap.feature.map.data.dto.CabinetFeatureCollectionDto
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CabinetMappingTest {
@@ -35,7 +33,6 @@ class CabinetMappingTest {
         assertEquals(listOf(FeederMode.AUTO, FeederMode.OFF), cabinet.feeders.map { it.mode })
         assertEquals(listOf(FeederPower.ON, FeederPower.OFF), cabinet.feeders.map { it.power })
         assertEquals(1, cabinet.iotNodeCount)
-        assertTrue(cabinet.hasPowerOff)
     }
 
     @Test
@@ -51,7 +48,6 @@ class CabinetMappingTest {
             ).single()
         assertEquals(FeederMode.UNKNOWN, cabinet.feeders.single().mode)
         assertEquals(FeederPower.UNKNOWN, cabinet.feeders.single().power)
-        assertFalse(cabinet.hasPowerOff)
         assertEquals(0, cabinet.iotNodeCount)
     }
 }

@@ -95,19 +95,25 @@ class MapChromeTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang đóng"))
             .performClick()
         listOf(
-            "Đạt chuẩn",
+            "Đang bật",
+            "Đang tắt",
             "Đèn mờ",
-            "Hỏng/Tắt",
+            "Hỏng",
             "Chưa quét",
             "Gần trường, cầu",
             "Tuyến bình thường",
             "Tuyến đang có sự cố",
             "Tủ điện điều khiển",
-            "Sơ đồ cấp nguồn (Tủ → Cột)",
-            "Lộ ngắt điện / Mất nguồn",
+            "Mạch đang bật",
+            "Mạch đang tắt",
+            "Mạch cảnh báo",
+            "Mạch sự cố",
+            "Mạch đang sửa",
+            "Mạch chưa có IoT",
             "Ranh giới xã",
         ).forEach { composeRule.onNodeWithText(it).assertExists() }
         composeRule.onNodeWithText("Có thiết bị IoT").assertDoesNotExist()
+        composeRule.onNodeWithText("Lộ ngắt điện / Mất nguồn").assertDoesNotExist()
         composeRule
             .onNode(hasText("Chú giải") and hasClickAction())
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang mở"))
@@ -161,8 +167,8 @@ class MapChromeTest {
                 )
             }
         }
-        composeRule.onNode(hasText("Đạt chuẩn", substring = true) and hasClickAction()).assertIsSelected()
-        composeRule.onNode(hasText("Hỏng/Tắt", substring = true) and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Bình thường", substring = true) and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Hỏng", substring = true) and hasClickAction()).assertIsSelected()
         composeRule.onNode(hasText("Đèn mờ", substring = true) and hasClickAction()).assertIsNotSelected()
         composeRule.onNode(hasText("Chưa quét", substring = true) and hasClickAction()).assertIsNotSelected()
     }

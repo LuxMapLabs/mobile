@@ -148,7 +148,7 @@ class MapLargeFontTest {
             )
         }
         composeRule.onNodeWithText("Lộ FEEDER-02").assertExists()
-        composeRule.onNodeWithText("Mất nguồn").assertExists()
+        composeRule.onNodeWithText("Đang tắt", substring = true).assertExists()
         composeRule.onNode(hasText("Đường đi") and hasClickAction()).performScrollTo().assertTouchTargetIsAtLeast(48.dp)
         composeRule.onNodeWithContentDescription("Đóng").assertTouchTargetIsAtLeast(48.dp)
     }

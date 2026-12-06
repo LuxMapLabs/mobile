@@ -1,5 +1,6 @@
 package com.luxmap.feature.map.data
 
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.feature.map.data.dto.PoleFeatureDto
 import com.luxmap.feature.map.data.dto.PoleGeometryDto
@@ -56,5 +57,18 @@ class PoleMarkerTest {
         val countForSeg1 = poles.count { it.segmentId == "SEG-1" }
 
         assertEquals(1, countForSeg1)
+    }
+
+    @Test
+    fun `power_state of the circuit reaches the marker`() {
+        val dto = poleFeature()
+        val withPower = dto.copy(properties = dto.properties.copy(powerState = "off"))
+
+        val marker = withPower.toPoleMarker()
+
+        assertEquals(FeederPower.OFF, marker.powerState)
+        assertEquals(PoleLampState.OFF, marker.lampState)
+        assertEquals("POLE-1", marker.displayCode)
+        assertEquals("TB-047", marker.copy(externalRef = "TB-047").displayCode)
     }
 }

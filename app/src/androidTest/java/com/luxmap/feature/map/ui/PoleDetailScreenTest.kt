@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.ui.components.assertTouchTargetIsAtLeast
+import com.luxmap.feature.map.data.FeederPower
+import com.luxmap.feature.map.data.PoleAssetPhoto
 import com.luxmap.feature.map.data.PoleDetail
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -19,18 +21,24 @@ import org.junit.Test
 private fun detail(
     iotStatus: String? = "online",
     lat: Double? = 10.8,
+    fixtureStatus: AssetCondition = AssetCondition.OUT,
+    powerState: FeederPower = FeederPower.UNKNOWN,
+    externalRef: String? = null,
+    lifetimeAlert: String? = null,
+    nearSensitivePoi: Boolean = false,
+    assetPhotos: List<PoleAssetPhoto> = emptyList(),
 ) = PoleDetail(
     poleId = "POLE-0047",
     segmentId = "SEG-1",
     segmentName = "Đường liên xã",
     lat = lat,
     lng = 106.7,
-    fixtureType = "led",
+    fixtureType = "led_road_lamp",
     powerSource = "grid",
     lampWatt = 60,
-    installDate = null,
+    installDate = "2024-03-18",
     warrantyExpiry = "2027-01-01",
-    fixtureStatus = AssetCondition.OUT,
+    fixtureStatus = fixtureStatus,
     statusConfidence = 0.9,
     determinedAt = "2026-11-10T03:00:00Z",
     sourceChannel = "cv",
@@ -42,6 +50,12 @@ private fun detail(
     openFaults = emptyList(),
     recentFrames = emptyList(),
     note = null,
+    powerState = powerState,
+    lampCount = 2,
+    lifetimeAlert = lifetimeAlert,
+    assetPhotos = assetPhotos,
+    externalRef = externalRef,
+    nearSensitivePoi = nearSensitivePoi,
 )
 
 class PoleDetailScreenTest {
@@ -88,7 +102,7 @@ class PoleDetailScreenTest {
     }
 
     @Test
-    fun iot_status_is_vietnamese_and_navigate_keeps_a_48dp_target() {
+    fun there_is_no_iot_row_and_navigate_keeps_a_48dp_target() {
         var navigated = 0
         composeRule.setContent {
             LuxMapTheme {
@@ -99,13 +113,71 @@ class PoleDetailScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Trực tuyến", substring = true).performScrollTo().assertExists()
-        composeRule.onNodeWithText("Online", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Trực tuyến", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("IoT").assertDoesNotExist()
         composeRule
             .onNode(hasText("Đường đi") and hasClickAction())
             .performScrollTo()
             .assertTouchTargetIsAtLeast(48.dp)
             .performClick()
         assertEquals(1, navigated)
+    }
+
+    @Test
+    fun a_broken_lamp_uses_the_web_label_and_alert() {
+        composeRule.setContent {
+            LuxMapTheme { PoleDetailScreen(uiState = PoleDetailUiState.Success(detail()), onBack = {}) }
+        }
+        composeRule.onNodeWithText("Hỏng").assertExists()
+        composeRule.onNodeWithText("Cần xử lý ngay — đèn hỏng").assertExists()
+        composeRule.onNodeWithText("đèn đang tắt", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_normal_lamp_on_a_switched_off_circuit_says_it_is_off() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleDetailScreen(
+                    uiState =
+                        PoleDetailUiState.Success(
+                            detail(fixtureStatus = AssetCondition.NORMAL, powerState = FeederPower.OFF),
+                        ),
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đang tắt").assertExists()
+    }
+
+    @Test
+    fun the_detail_shows_the_web_fixture_facts() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleDetailScreen(
+                    uiState =
+                        PoleDetailUiState.Success(
+                            detail(
+                                externalRef = "TB-2024-047",
+                                lifetimeAlert = "Còn 4.000 giờ (8%)",
+                                nearSensitivePoi = true,
+                                assetPhotos = listOf(PoleAssetPhoto("APH-1", "2026-11-25T10:00:00Z", "http://x/thumb")),
+                            ),
+                        ),
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("TB-2024-047").assertExists()
+        listOf(
+            "Bộ đèn",
+            "Đèn LED, 60W × 2",
+            "Lắp đặt",
+            "Tuổi thọ",
+            "Còn 4.000 giờ (8%)",
+            "Gần trường, cầu",
+            "Ảnh cột đèn",
+        )
+            .forEach { composeRule.onNodeWithText(it).performScrollTo().assertExists() }
+        composeRule.onNodeWithText("Công suất").assertDoesNotExist()
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.Color
 
 enum class IotStatus { ONLINE, OFFLINE, NONE }
 
+enum class FeederHealth { NORMAL, WARNING, INCIDENT, OFFLINE, REPAIRING, UNKNOWN }
+
 @Immutable
 data class LuxExtendedColors(
     val success: Color,
@@ -41,6 +43,8 @@ data class LuxStatusColors(
     val sync: Map<SyncStatus, BadgeColors>,
     val iot: Map<IotStatus, BadgeColors>,
     val kind: BadgeColors,
+    val lampOff: BadgeColors,
+    val feeder: Map<FeederHealth, BadgeColors>,
 )
 
 private val OverlayOnMedia = Color.Black.copy(alpha = 0.6f)
@@ -162,6 +166,16 @@ internal val LightStatusColors =
                 IotStatus.NONE to LightSlate,
             ),
         kind = pair(0xFFF1F5F9, 0xFF334155),
+        lampOff = LightSlate,
+        feeder =
+            mapOf(
+                FeederHealth.NORMAL to LightGreen,
+                FeederHealth.WARNING to LightAmber,
+                FeederHealth.INCIDENT to LightRed,
+                FeederHealth.OFFLINE to LightRed,
+                FeederHealth.REPAIRING to LightNavy,
+                FeederHealth.UNKNOWN to LightNeutral,
+            ),
     )
 
 internal val NightFieldStatusColors =
@@ -205,6 +219,16 @@ internal val NightFieldStatusColors =
                 IotStatus.NONE to NightSlate,
             ),
         kind = pair(0xFF262626, 0xFFD4D4D4),
+        lampOff = NightSlate,
+        feeder =
+            mapOf(
+                FeederHealth.NORMAL to pair(0xFF123D34, 0xFF8CE3D1),
+                FeederHealth.WARNING to NightAmber,
+                FeederHealth.INCIDENT to NightRed,
+                FeederHealth.OFFLINE to NightRed,
+                FeederHealth.REPAIRING to NightNavy,
+                FeederHealth.UNKNOWN to NightNeutral,
+            ),
     )
 
 val LocalLuxExtendedColors = staticCompositionLocalOf { LightExtendedColors }

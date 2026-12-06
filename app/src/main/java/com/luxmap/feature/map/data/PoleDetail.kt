@@ -1,6 +1,8 @@
 package com.luxmap.feature.map.data
 
 import com.luxmap.BuildConfig
+import com.luxmap.core.common.poleDisplayCode
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.feature.map.data.dto.PoleDetailDto
 import com.luxmap.feature.map.data.dto.PoleDetailFaultDto
@@ -35,6 +37,21 @@ data class PoleDetail(
     val recentFrames: List<PoleDetailFrame>,
     val note: String?,
     val dimThresholdRatio: Double? = null,
+    val powerState: FeederPower = FeederPower.UNKNOWN,
+    val lampCount: Int? = null,
+    val lifetimeAlert: String? = null,
+    val assetPhotos: List<PoleAssetPhoto> = emptyList(),
+    val externalRef: String? = null,
+    val nearSensitivePoi: Boolean = false,
+) {
+    val lampState: PoleLampState get() = poleLampState(fixtureStatus, powerState)
+    val displayCode: String get() = poleDisplayCode(poleId, externalRef)
+}
+
+data class PoleAssetPhoto(
+    val photoId: String,
+    val createdAt: String,
+    val thumbnailUrl: String,
 )
 
 data class PoleLuminancePoint(
@@ -86,6 +103,11 @@ fun PoleDetailDto.toPoleDetail(): PoleDetail =
         recentFrames = recentFrames.map { it.toPoleDetailFrame() },
         note = note,
         dimThresholdRatio = luminanceBaseline?.dimThresholdRatio,
+        powerState = powerState.toFeederPower(),
+        lampCount = fixture?.lampCount,
+        lifetimeAlert =
+            fixture?.let { fixtureLifetimeAlert(it.ratedLifetimeHours, it.totalOnHours, it.remainingLifetimeHours) },
+        assetPhotos = assetPhotos.map { PoleAssetPhoto(it.photoId, it.createdAt, it.thumbnailUrl.toAbsoluteUrl()) },
     )
 
 private fun PoleDetailLuminancePointDto.toPoleLuminancePoint() =

@@ -68,6 +68,7 @@ class MapViewModel
                                     isNetworkError = e is IOException,
                                 )
                         }.collect { (dataset, filter) ->
+                            refreshSelectedCabinet(dataset)
                             _uiState.value =
                                 if (dataset.poles.isEmpty() &&
                                     dataset.segments.isEmpty() &&
@@ -133,8 +134,15 @@ class MapViewModel
                         } catch (e: Exception) {
                             TopologyState.Error(e.topologyErrorText())
                         }
-                    _cabinetSelection.value = CabinetSelection(cabinet, topology)
+                    val current = _cabinetSelection.value?.cabinet?.takeIf { it.cabinetId == cabinet.cabinetId }
+                    _cabinetSelection.value = CabinetSelection(current ?: cabinet, topology)
                 }
+        }
+
+        private fun refreshSelectedCabinet(dataset: GisMapDataset) {
+            val selection = _cabinetSelection.value ?: return
+            val latest = dataset.cabinets.firstOrNull { it.cabinetId == selection.cabinet.cabinetId } ?: return
+            if (latest != selection.cabinet) _cabinetSelection.value = selection.copy(cabinet = latest)
         }
 
         fun clearCabinet() {
@@ -152,14 +160,14 @@ class MapViewModel
 // (poles before segments) is handled by MapSearchResultsList, not here.
 private fun GisMapDataset.matching(query: String): MapSearchResults =
     MapSearchResults(
-        poles = poles.filter { it.poleId.contains(query, ignoreCase = true) },
+        poles = poles.filter { it.displayCode.contains(query, ignoreCase = true) },
         segments =
             segments.filter {
-                it.name.contains(query, ignoreCase = true) || it.segmentId.contains(query, ignoreCase = true)
+                it.name.contains(query, ignoreCase = true) || it.displayCode.contains(query, ignoreCase = true)
             },
         cabinets =
             cabinets.filter {
-                it.name.contains(query, ignoreCase = true) || it.cabinetId.contains(query, ignoreCase = true)
+                it.name.contains(query, ignoreCase = true) || it.displayCode.contains(query, ignoreCase = true)
             },
     )
 

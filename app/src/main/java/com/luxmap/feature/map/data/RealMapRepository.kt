@@ -1,9 +1,12 @@
 package com.luxmap.feature.map.data
 
+import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.MapApi
 import com.luxmap.core.network.UserApi
 import com.luxmap.core.network.errorMessageOrNull
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import retrofit2.HttpException
@@ -31,6 +34,7 @@ class RealMapRepository
     constructor(
         private val userApi: UserApi,
         private val mapApi: MapApi,
+        private val assetsApi: AssetsApi,
     ) : MapRepository {
         override fun observeGisMapDataset(): Flow<GisMapDataset> =
             flow {
@@ -46,7 +50,7 @@ class RealMapRepository
                     val communes = optionalLayer { mapApi.communes().features.map { it.toCommuneOutline() } }
                     val center = mapBounds.center.lat to mapBounds.center.lng
                     val gisBbox = GisMapBbox(bbox.minLng, bbox.minLat, bbox.maxLng, bbox.maxLat)
-                    emit(
+                    val dataset =
                         GisMapDataset(
                             poles = poles,
                             segments = segments,
@@ -54,9 +58,12 @@ class RealMapRepository
                             bbox = gisBbox,
                             cabinets = cabinets,
                             communes = communes,
-                        ),
-                    )
+                        )
+                    emit(dataset)
+                    loadAssetIndex()?.let { emit(dataset.withAssets(it)) }
                 } catch (e: MapBoundsUnavailableException) {
+                    throw e
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: HttpException) {
                     throw Exception(e.errorMessageOrNull() ?: "Không tải được dữ liệu bản đồ", e)
@@ -80,6 +87,75 @@ class RealMapRepository
                 throw MapNetworkException(e)
             }
 
+        private suspend fun loadAssetIndex(): AssetIndex? =
+            coroutineScope {
+                val poles =
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.poles(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
+                val segments =
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.segments(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
+                val cabinets =
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.cabinets(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
+                val feeders =
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.feeders(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
+                val loaded = listOf(poles.await(), segments.await(), cabinets.await(), feeders.await())
+                if (loaded.all { it == null }) {
+                    null
+                } else {
+                    AssetIndex(
+                        poleRefs =
+                            poles.await().orEmpty().mapNotNull {
+                                    p ->
+                                p.externalRef?.let { p.poleId to it }
+                            }.toMap(),
+                        segmentRefs =
+                            segments.await().orEmpty().mapNotNull {
+                                    s ->
+                                s.externalRef?.let { s.segmentId to it }
+                            }.toMap(),
+                        cabinetRefs =
+                            cabinets.await().orEmpty().mapNotNull {
+                                    c ->
+                                c.externalRef?.let { c.cabinetId to it }
+                            }.toMap(),
+                        feeders =
+                            feeders.await().orEmpty().associate { feeder ->
+                                val health = feeder.healthState.toFeederHealth()
+                                val lamp = feeder.lampState.toFeederPower()
+                                feeder.feederId to FeederInfo(feeder.externalRef, health, lamp)
+                            },
+                    )
+                }
+            }
+
+        private suspend fun <T> assetList(fetch: suspend (Int) -> AssetPage<T>): List<T>? =
+            try {
+                fetchAllPages(fetch)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+
         private suspend fun <T> optionalLayer(load: suspend () -> List<T>): List<T> =
             try {
                 load()
@@ -89,3 +165,5 @@ class RealMapRepository
                 emptyList()
             }
     }
+
+private const val PAGE_SIZE = 200

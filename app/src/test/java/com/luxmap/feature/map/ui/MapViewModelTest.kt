@@ -3,10 +3,14 @@ package com.luxmap.feature.map.ui
 import app.cash.turbine.test
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.core.theme.AssetCondition
+import com.luxmap.core.theme.FeederHealth
+import com.luxmap.feature.map.data.CabinetFeeder
 import com.luxmap.feature.map.data.CabinetMarker
 import com.luxmap.feature.map.data.CabinetTopology
 import com.luxmap.feature.map.data.CabinetTopologyException
 import com.luxmap.feature.map.data.CommuneOutline
+import com.luxmap.feature.map.data.FeederMode
+import com.luxmap.feature.map.data.FeederPower
 import com.luxmap.feature.map.data.GisMapDataset
 import com.luxmap.feature.map.data.MapRepository
 import com.luxmap.feature.map.data.PoleMarker
@@ -89,6 +93,24 @@ class MapViewModelTest {
             viewModel.uiState.test {
                 assertEquals(MapUiState.Loading, awaitItem())
                 assertEquals(MapUiState.Empty, awaitItem())
+            }
+        }
+
+    @Test
+    fun `search matches the field code, not the internal id, once codes are known`() =
+        runTest {
+            val coded = pole("POLE-0056").copy(externalRef = "POLE-0002")
+            val dataset = GisMapDataset(poles = listOf(coded), segments = emptyList())
+            val repository = mockk<MapRepository>()
+            every { repository.observeGisMapDataset() } returns flowOf(dataset)
+            val viewModel = MapViewModel(repository, fakeConnectivityObserver())
+
+            viewModel.searchResults.test {
+                awaitItem()
+                viewModel.setSearchQuery("0002")
+                assertEquals(listOf(coded), awaitItem().poles)
+                viewModel.setSearchQuery("0056")
+                assertEquals(emptyList<PoleMarker>(), awaitItem().poles)
             }
         }
 
@@ -219,6 +241,83 @@ class MapViewModelTest {
             dispatcher.scheduler.advanceUntilIdle()
             assertEquals("CAB-A", viewModel.cabinetSelection.value?.cabinet?.cabinetId)
             assertEquals(TopologyState.Loaded(topology(2)), viewModel.cabinetSelection.value?.topology)
+        }
+
+    @Test
+    fun `an open cabinet picks up the merged field data when the second map load arrives`() =
+        runTest {
+            val first = GisMapDataset(poles = emptyList(), segments = emptyList(), cabinets = listOf(cabinet("CAB-A")))
+            val merged =
+                first.copy(
+                    cabinets =
+                        listOf(
+                            cabinet("CAB-A").copy(
+                                externalRef = "TĐ-01",
+                                feeders =
+                                    listOf(
+                                        CabinetFeeder(
+                                            "F-1",
+                                            1,
+                                            FeederMode.AUTO,
+                                            FeederPower.ON,
+                                            health = FeederHealth.NORMAL,
+                                        ),
+                                    ),
+                            ),
+                        ),
+                )
+            val secondLoad = CompletableDeferred<Unit>()
+            val repository = mockk<MapRepository>()
+            every { repository.observeGisMapDataset() } returns
+                flow {
+                    emit(first)
+                    secondLoad.await()
+                    emit(merged)
+                }
+            coEvery { repository.cabinetTopology("CAB-A") } returns topology(1)
+            val viewModel = MapViewModel(repository, fakeConnectivityObserver())
+            dispatcher.scheduler.advanceUntilIdle()
+            viewModel.selectCabinet("CAB-A")
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(null, viewModel.cabinetSelection.value?.cabinet?.externalRef)
+
+            secondLoad.complete(Unit)
+            dispatcher.scheduler.advanceUntilIdle()
+
+            val selection = checkNotNull(viewModel.cabinetSelection.value)
+            assertEquals("TĐ-01", selection.cabinet.externalRef)
+            assertEquals(FeederHealth.NORMAL, selection.cabinet.feeders.single().health)
+            assertEquals(TopologyState.Loaded(topology(1)), selection.topology)
+        }
+
+    @Test
+    fun `merged field data that arrives while the diagram loads is not overwritten by the diagram`() =
+        runTest {
+            val first = GisMapDataset(poles = emptyList(), segments = emptyList(), cabinets = listOf(cabinet("CAB-A")))
+            val merged = first.copy(cabinets = listOf(cabinet("CAB-A").copy(externalRef = "TĐ-01")))
+            val secondLoad = CompletableDeferred<Unit>()
+            val slowDiagram = CompletableDeferred<CabinetTopology>()
+            val repository = mockk<MapRepository>()
+            every { repository.observeGisMapDataset() } returns
+                flow {
+                    emit(first)
+                    secondLoad.await()
+                    emit(merged)
+                }
+            coEvery { repository.cabinetTopology("CAB-A") } coAnswers { slowDiagram.await() }
+            val viewModel = MapViewModel(repository, fakeConnectivityObserver())
+            dispatcher.scheduler.advanceUntilIdle()
+            viewModel.selectCabinet("CAB-A")
+            dispatcher.scheduler.advanceUntilIdle()
+
+            secondLoad.complete(Unit)
+            dispatcher.scheduler.advanceUntilIdle()
+            slowDiagram.complete(topology(1))
+            dispatcher.scheduler.advanceUntilIdle()
+
+            val selection = checkNotNull(viewModel.cabinetSelection.value)
+            assertEquals("TĐ-01", selection.cabinet.externalRef)
+            assertEquals(TopologyState.Loaded(topology(1)), selection.topology)
         }
 
     @Test

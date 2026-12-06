@@ -1,7 +1,10 @@
 package com.luxmap.feature.map.data
 
 import app.cash.turbine.test
+import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.MapApi
+import com.luxmap.feature.map.data.dto.AssetPoleDetailDto
+import com.luxmap.feature.map.data.dto.AssetPoleSummaryDto
 import com.luxmap.feature.map.data.dto.PoleDetailCurrentStatusDto
 import com.luxmap.feature.map.data.dto.PoleDetailDto
 import io.mockk.coEvery
@@ -40,7 +43,7 @@ class RealPoleDetailRepositoryTest {
         runTest {
             val mapApi = mockk<MapApi>()
             coEvery { mapApi.poleDetail(POLE_ID) } returns detailDto()
-            val repository = RealPoleDetailRepository(mapApi)
+            val repository = RealPoleDetailRepository(mapApi, mockk())
 
             repository.observePoleDetail(POLE_ID).test {
                 val detail = awaitItem()
@@ -54,7 +57,7 @@ class RealPoleDetailRepositoryTest {
         runTest {
             val mapApi = mockk<MapApi>()
             coEvery { mapApi.poleDetail(POLE_ID) } throws httpException(404)
-            val repository = RealPoleDetailRepository(mapApi)
+            val repository = RealPoleDetailRepository(mapApi, mockk())
 
             repository.observePoleDetail(POLE_ID).test {
                 assertNull(awaitItem())
@@ -67,11 +70,41 @@ class RealPoleDetailRepositoryTest {
         runTest {
             val mapApi = mockk<MapApi>()
             coEvery { mapApi.poleDetail(POLE_ID) } throws httpException(500)
-            val repository = RealPoleDetailRepository(mapApi)
+            val repository = RealPoleDetailRepository(mapApi, mockk())
 
             repository.observePoleDetail(POLE_ID).test {
                 val error = awaitError()
                 assertTrue(error is HttpException)
+            }
+        }
+
+    @Test
+    fun `the field code and sensitive flag come from the asset inventory`() =
+        runTest {
+            val mapApi = mockk<MapApi>()
+            coEvery { mapApi.poleDetail(POLE_ID) } returns detailDto()
+            val assetsApi = mockk<AssetsApi>()
+            coEvery { assetsApi.pole(POLE_ID) } returns
+                AssetPoleDetailDto(AssetPoleSummaryDto(externalRef = "TB-047", nearSensitivePoi = true))
+
+            RealPoleDetailRepository(mapApi, assetsApi).observePoleDetail(POLE_ID).test {
+                assertEquals(POLE_ID, awaitItem()?.displayCode)
+                val detail = awaitItem()
+                assertEquals("TB-047", detail?.displayCode)
+                assertEquals(true, detail?.nearSensitivePoi)
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun `a failing inventory call still shows the map detail`() =
+        runTest {
+            val mapApi = mockk<MapApi>()
+            coEvery { mapApi.poleDetail(POLE_ID) } returns detailDto()
+
+            RealPoleDetailRepository(mapApi, mockk()).observePoleDetail(POLE_ID).test {
+                assertEquals(POLE_ID, awaitItem()?.displayCode)
+                awaitComplete()
             }
         }
 }

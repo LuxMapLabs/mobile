@@ -1,6 +1,8 @@
 package com.luxmap.feature.map.data
 
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.theme.AssetCondition
+import com.luxmap.feature.map.data.dto.PoleAssetPhotoDto
 import com.luxmap.feature.map.data.dto.PoleDetailCurrentStatusDto
 import com.luxmap.feature.map.data.dto.PoleDetailDto
 import com.luxmap.feature.map.data.dto.PoleDetailFixtureDto
@@ -156,5 +158,43 @@ class PoleDetailMappingTest {
 
         assertNull(withNull.toPoleDetail().dimThresholdRatio)
         assertNull(missing.toPoleDetail().dimThresholdRatio)
+    }
+
+    @Test
+    fun `circuit, lamp count, lifetime and asset photos are mapped`() {
+        val dto =
+            minimalDto().copy(
+                powerState = "off",
+                fixture =
+                    PoleDetailFixtureDto(
+                        fixtureType = "led_road_lamp",
+                        powerSource = "grid",
+                        lampWatt = 60,
+                        installDate = "2024-03-18",
+                        lampCount = 2,
+                        ratedLifetimeHours = 50_000.0,
+                        totalOnHours = 51_250.0,
+                        remainingLifetimeHours = -1_250.0,
+                    ),
+                currentStatus = PoleDetailCurrentStatusDto(fixtureStatus = "normal"),
+                assetPhotos =
+                    listOf(
+                        PoleAssetPhotoDto(
+                            photoId = "APH-1",
+                            createdAt = "2026-11-25T10:00:00Z",
+                            thumbnailUrl = "/api/v1/assets/poles/POLE-1/photos/APH-1/thumbnail",
+                        ),
+                    ),
+            )
+
+        val detail = dto.toPoleDetail()
+
+        assertEquals(PoleLampState.OFF, detail.lampState)
+        assertEquals(2, detail.lampCount)
+        assertEquals("Quá tuổi thọ 1.250 giờ", detail.lifetimeAlert)
+        assertEquals("APH-1", detail.assetPhotos.single().photoId)
+        assertTrue(
+            detail.assetPhotos.single().thumbnailUrl.endsWith("/api/v1/assets/poles/POLE-1/photos/APH-1/thumbnail"),
+        )
     }
 }

@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
-import com.luxmap.core.theme.label
 import com.luxmap.feature.map.data.CabinetMarker
 import com.luxmap.feature.map.data.PoleMarker
 import com.luxmap.feature.map.data.RoadSegmentLine
@@ -76,8 +75,8 @@ fun MapSearchResultsList(
             items(results.poles, key = { it.poleId }) { pole ->
                 ResultRow(
                     icon = Icons.Rounded.Lightbulb,
-                    title = pole.poleId,
-                    subtitle = pole.fixtureStatus.label(),
+                    title = pole.displayCode,
+                    subtitle = pole.lampState.label(),
                     onClick = { onPoleClick(pole) },
                 )
             }
@@ -88,7 +87,7 @@ fun MapSearchResultsList(
                 ResultRow(
                     icon = Icons.Rounded.Route,
                     title = segment.name,
-                    subtitle = segment.segmentId,
+                    subtitle = segment.displayCode,
                     onClick = { onSegmentClick(segment) },
                 )
             }
@@ -99,7 +98,7 @@ fun MapSearchResultsList(
                 ResultRow(
                     icon = Icons.Rounded.ElectricBolt,
                     title = cabinet.name,
-                    subtitle = cabinet.cabinetId,
+                    subtitle = cabinet.displayCode,
                     onClick = { onCabinetClick(cabinet) },
                 )
             }

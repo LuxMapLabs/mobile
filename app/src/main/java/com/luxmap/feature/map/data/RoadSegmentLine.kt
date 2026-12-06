@@ -15,7 +15,10 @@ data class RoadSegmentLine(
     val poleCount: Int,
     // [lng, lat] per point, in GeoJSON order
     val coordinates: List<Pair<Double, Double>>,
-)
+    val externalRef: String? = null,
+) {
+    val displayCode: String get() = externalRef?.takeIf { it.isNotBlank() } ?: segmentId
+}
 
 fun RoadSegmentFeatureDto.toRoadSegmentLine(): RoadSegmentLine =
     RoadSegmentLine(

@@ -9,9 +9,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Power
-import androidx.compose.material.icons.rounded.PowerOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -21,10 +23,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import com.luxmap.core.common.openInMaps
-import com.luxmap.core.theme.IotStatus
-import com.luxmap.core.theme.LuxTheme
+import com.luxmap.core.theme.FeederHealth
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -33,7 +35,6 @@ import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.map.data.CabinetFeeder
 import com.luxmap.feature.map.data.FeederMode
-import com.luxmap.feature.map.data.FeederPower
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +60,7 @@ fun CabinetQuickViewBottomSheet(
         ) {
             QuickViewHeader(title = cabinet.name, subtitle = communeName, onClose = onDismiss)
             Column {
+                cabinet.externalRef?.takeIf { it.isNotBlank() }?.let { QuickViewFactRow(label = "Mã tủ", value = it) }
                 cabinet.feeders.forEach { FeederRow(it) }
                 QuickViewFactRow(label = "Thiết bị IoT", value = "${cabinet.iotNodeCount} thiết bị IoT")
             }
@@ -103,24 +105,32 @@ private fun FeederRow(feeder: CabinetFeeder) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Lộ ${feeder.feederId}", style = MaterialTheme.typography.bodyLarge)
+            Text(text = "Lộ ${feeder.displayCode}", style = MaterialTheme.typography.bodyLarge)
             Text(
                 text =
-                    listOfNotNull(feeder.relayNo?.let { "Rơ-le $it" }, "Chế độ: ${feeder.mode.label()}")
-                        .joinToString(", "),
+                    listOfNotNull(
+                        feeder.relayNo?.let { "Rơ-le $it" },
+                        "Chế độ: ${feeder.mode.label()}",
+                        feeder.power.lampLabel(),
+                    ).joinToString(", "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val (iotStatus, icon) =
-            when (feeder.power) {
-                FeederPower.ON -> IotStatus.ONLINE to Icons.Rounded.Power
-                FeederPower.OFF -> IotStatus.OFFLINE to Icons.Rounded.PowerOff
-                FeederPower.UNKNOWN -> IotStatus.NONE to Icons.AutoMirrored.Rounded.HelpOutline
-            }
-        StatusBadge(text = feeder.power.label(), colors = LuxTheme.status.iot.getValue(iotStatus), icon = icon)
+        feeder.health?.let { health ->
+            StatusBadge(text = health.label(), colors = health.badgeColors(), icon = health.icon())
+        }
     }
 }
+
+private fun FeederHealth.icon(): ImageVector =
+    when (this) {
+        FeederHealth.NORMAL -> Icons.Rounded.CheckCircle
+        FeederHealth.WARNING -> Icons.Rounded.Warning
+        FeederHealth.INCIDENT, FeederHealth.OFFLINE -> Icons.Rounded.Error
+        FeederHealth.REPAIRING -> Icons.Rounded.Build
+        FeederHealth.UNKNOWN -> Icons.AutoMirrored.Rounded.HelpOutline
+    }
 
 private fun FeederMode.label(): String =
     when (this) {
@@ -128,11 +138,4 @@ private fun FeederMode.label(): String =
         FeederMode.OFF -> "Tắt"
         FeederMode.AUTO -> "Tự động"
         FeederMode.UNKNOWN -> "Chưa rõ"
-    }
-
-private fun FeederPower.label(): String =
-    when (this) {
-        FeederPower.ON -> "Có nguồn"
-        FeederPower.OFF -> "Mất nguồn"
-        FeederPower.UNKNOWN -> "Chưa rõ"
     }

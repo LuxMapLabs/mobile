@@ -1,7 +1,6 @@
 package com.luxmap.feature.map.ui
 
 import androidx.compose.ui.graphics.toArgb
-import com.luxmap.core.map.CABINET_FAULT_ICON_ID
 import com.luxmap.core.map.CABINET_NORMAL_ICON_ID
 import com.luxmap.core.map.MapMarkerColors
 import org.maplibre.android.maps.Style
@@ -19,6 +18,7 @@ private const val COMMUNES_FILL_LAYER_ID = "communes-fill-layer"
 private const val COMMUNES_LINE_LAYER_ID = "communes-line-layer"
 private const val TOPOLOGY_SOURCE_ID = "topology-source"
 internal const val TOPOLOGY_LINE_LAYER_ID = "topology-line-layer"
+internal const val TOPOLOGY_CASING_LAYER_ID = "topology-line-layer-casing"
 private const val EMPTY_FEATURE_COLLECTION = """{"type":"FeatureCollection","features":[]}"""
 private const val DIMMED_POLE_OPACITY = 0.35f
 
@@ -49,21 +49,19 @@ internal fun setTopologyGeoJson(
 }
 
 internal fun addTopologyLayers(style: Style) {
-    val layer =
+    style.addLayer(
+        LineLayer(TOPOLOGY_CASING_LAYER_ID, TOPOLOGY_SOURCE_ID).withProperties(
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineColor(MapMarkerColors.FeederCasing.toArgb()),
+            PropertyFactory.lineOpacity(0.55f),
+        ),
+    )
+    style.addLayer(
         LineLayer(TOPOLOGY_LINE_LAYER_ID, TOPOLOGY_SOURCE_ID).withProperties(
             PropertyFactory.lineWidth(3f),
-            PropertyFactory.lineColor(MapMarkerColors.FeederPowered.toArgb()),
-        )
-    val dashed =
-        LineLayer("$TOPOLOGY_LINE_LAYER_ID-off", TOPOLOGY_SOURCE_ID)
-            .withProperties(
-                PropertyFactory.lineWidth(3f),
-                PropertyFactory.lineColor(MapMarkerColors.FeederUnpowered.toArgb()),
-                PropertyFactory.lineDasharray(arrayOf(2f, 2f)),
-            ).apply { setFilter(Expression.eq(Expression.get("power"), Expression.literal("off"))) }
-    layer.setFilter(Expression.neq(Expression.get("power"), Expression.literal("off")))
-    style.addLayer(layer)
-    style.addLayer(dashed)
+            PropertyFactory.lineColor(Expression.toColor(Expression.get("line_color"))),
+        ),
+    )
 }
 
 internal fun showCommuneLayers(
@@ -99,13 +97,7 @@ internal fun showCabinetLayer(
     if (show && !present) {
         style.addLayer(
             SymbolLayer(CABINETS_LAYER_ID, CABINETS_SOURCE_ID).withProperties(
-                PropertyFactory.iconImage(
-                    Expression.switchCase(
-                        Expression.get("has_power_off"),
-                        Expression.literal(CABINET_FAULT_ICON_ID),
-                        Expression.literal(CABINET_NORMAL_ICON_ID),
-                    ),
-                ),
+                PropertyFactory.iconImage(CABINET_NORMAL_ICON_ID),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
