@@ -13,7 +13,7 @@ fun completionRecoveryActions(
 ): List<CompletionRecovery> {
     val rejected = "replaceable_error" in photoStatuses
     val kind = workOrderTaskKindFromWire(taskKind)
-    if (kind in setOf(WorkOrderTaskKind.INSPECTION, WorkOrderTaskKind.REPAIR) &&
+    if (kind in setOf(WorkOrderTaskKind.INSPECTION, WorkOrderTaskKind.REPAIR, WorkOrderTaskKind.POLE_GPS_UPDATE) &&
         (submissionStatus == "conflict" || "conflict" in photoStatuses)
     ) {
         return listOf(CompletionRecovery.RECONCILE)

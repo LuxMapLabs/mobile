@@ -31,7 +31,6 @@ class GpsCompletionSnapshotTest {
         """{"work_order_id":"WO-GPS","evidence_client_op_ids":["PHOTO-1"],
         "pole_locations":[{"pole_id":"P-1","lat":10.0,"lng":106.0,"accuracy_m":3.0,
         "captured_at":"2026-11-18T02:00:00Z"}]}"""
-    private val startedPayload = payload.replace("""]}""", """],"post_started":true}""")
 
     private fun prepare(status: String?) {
         coEvery { dao.completionByWorkOrderId("WO-GPS") } returns
@@ -150,10 +149,22 @@ class GpsCompletionSnapshotTest {
     fun `an accepted GPS report returned by manager is not automatically submitted again after restart`() =
         runTest {
             prepare("done")
-            coEvery { api.detail("WO-GPS") } returns returnedIdenticalReport()
-            assertEquals(SyncOpResult.Done, handler.handle(startedPayload))
+            coEvery { api.detail("WO-GPS") } returns returnedIdenticalReport().copy(updatedAt = "2026-11-18T05:00:00Z")
+            assertEquals(SyncOpResult.Done, handler.handle(startedPayloadAt("2026-11-18T03:00:00Z")))
             coVerify(exactly = 0) { api.complete(any(), any()) }
         }
+
+    @Test
+    fun `a first send that never reached the server is sent again when the order has not changed`() =
+        runTest {
+            prepare("done")
+            coEvery { api.detail("WO-GPS") } returns returnedIdenticalReport().copy(updatedAt = "2026-11-18T03:00:00Z")
+            assertEquals(SyncOpResult.Done, handler.handle(startedPayloadAt("2026-11-18T03:00:00Z")))
+            coVerify(exactly = 1) { api.complete("WO-GPS", any()) }
+        }
+
+    private fun startedPayloadAt(baseline: String) =
+        payload.replace("""]}""", """],"post_started":true,"baseline_updated_at":"$baseline"}""")
 
     @Test
     fun `an identical report the engineer submits again after a return is sent`() =
@@ -216,6 +227,26 @@ class GpsCompletionSnapshotTest {
             rejectWith("""{"error":{"code":"WORK_ORDER_NOT_IN_PROGRESS","message":"x"}}""")
             assertEquals(SyncOpResult.Conflict("WORK_ORDER_NOT_IN_PROGRESS"), handler.handle(payload))
             coVerify { dao.updateCompletionSubmitStatus("WO-GPS", "conflict") }
+        }
+
+    @Test
+    fun `a 409 followed by an accepted different GPS report with the same note remains a conflict`() =
+        runTest {
+            prepare("done")
+            coEvery { api.detail("WO-GPS") } returnsMany
+                listOf(
+                    returnedIdenticalReport(),
+                    returnedIdenticalReport().copy(
+                        woStatus = "done",
+                        poleLocations =
+                            listOf(
+                                WorkOrderPoleLocationDto("P-1", 11.0, 106.0, 3.0, "2026-11-18T02:00:00Z"),
+                            ),
+                    ),
+                )
+            rejectWith("""{"error":{"code":"WORK_ORDER_NOT_IN_PROGRESS","message":"x"}}""")
+            assertTrue(handler.handle(payload) is SyncOpResult.Conflict)
+            coVerify(exactly = 0) { dao.updateCompletionSubmitStatus("WO-GPS", "synced") }
         }
 
     private fun returnedIdenticalReport() =

@@ -7,7 +7,9 @@ import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultLocationDto
+import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLocationDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -53,6 +55,7 @@ class EvidenceReconciliationTest {
         coEvery { tokens.cachedUserId() } returns "U-1"
         coEvery { dao.completionByWorkOrderId("WO-1") } returns report
         coEvery { dao.submissionOperation("C-1", "complete_work_order") } returns operation
+        coEvery { dao.submissionOperation("E-1", "upload_work_order_evidence") } returns null
         coEvery { api.detail("WO-1") } returns remote()
     }
 
@@ -148,6 +151,118 @@ class EvidenceReconciliationTest {
                 operation.copy(ownerUserId = "U-2")
             assertEquals(EvidenceReconciliation.Unavailable, repository.reconcileEvidenceSubmission("WO-1"))
             coVerify(exactly = 0) { dao.resolveEvidenceSubmission(any(), any(), any(), any()) }
+        }
+
+    private val gpsLocation =
+        WorkOrderPoleLocationDto("P-1", 10.0, 106.0, 3.0, "2026-11-18T09:00:00.1234569+07:00", "off")
+
+    private val gpsSnapshot =
+        """{"work_order_id":"WO-1","evidence_client_op_ids":["E-1"],"pole_locations":[
+        {"pole_id":"P-1","lat":10.0,"lng":106.0,"accuracy_m":3.0,
+        "captured_at":"2026-11-18T02:00:00.123456Z","observed_lamp_state":"off"}]}"""
+
+    private fun prepareGps(
+        remote: WorkOrderDetailDto,
+        payload: String = gpsSnapshot,
+    ) {
+        coEvery { dao.submissionOperation("C-1", "complete_work_order") } returns operation.copy(payloadJson = payload)
+        coEvery { api.detail("WO-1") } returns remote
+    }
+
+    @Test
+    fun `accepted GPS matches the exact frozen membership and UTC microseconds`() =
+        runTest {
+            val server = remote("done").copy(taskKind = "pole_gps_update", poleLocations = listOf(gpsLocation))
+            prepareGps(server)
+            coEvery { dao.resolveEvidenceSubmission("WO-1", "C-1", true, "U-1", gpsSnapshot) } returns true
+            assertEquals(EvidenceReconciliation.Accepted, repository.reconcileEvidenceSubmission("WO-1"))
+
+            for (locations in listOf(
+                emptyList(),
+                listOf(gpsLocation.copy(lat = 11.0)),
+                listOf(gpsLocation.copy(observedLampState = "on")),
+                listOf(gpsLocation, gpsLocation),
+            )) {
+                prepareGps(server.copy(poleLocations = locations))
+                assertTrue(repository.reconcileEvidenceSubmission("WO-1") is EvidenceReconciliation.Blocked)
+            }
+            val duplicate =
+                gpsSnapshot.substringAfter("pole_locations\":[")
+                    .substringBeforeLast("]}")
+            prepareGps(
+                server.copy(poleLocations = listOf(gpsLocation, gpsLocation.copy(poleId = "P-2"))),
+                gpsSnapshot.replace("]}", ",$duplicate]}"),
+            )
+            assertTrue(repository.reconcileEvidenceSubmission("WO-1") is EvidenceReconciliation.Blocked)
+            prepareGps(server, gpsSnapshot.replace("WO-1", "WO-2"))
+            assertEquals(EvidenceReconciliation.Unavailable, repository.reconcileEvidenceSubmission("WO-1"))
+            coVerify(exactly = 1) { dao.resolveEvidenceSubmission(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `malformed GPS measurements block both acceptance and reopening`() =
+        runTest {
+            val invalid =
+                listOf(
+                    gpsSnapshot.replace("10.0", "91.0") to gpsLocation.copy(lat = 91.0),
+                    gpsSnapshot.replace("106.0", "181.0") to gpsLocation.copy(lng = 181.0),
+                    gpsSnapshot.replace("3.0", "-1.0") to gpsLocation.copy(accuracyM = -1.0),
+                    gpsSnapshot.replace("02:00:00.123456Z", "missing") to gpsLocation.copy(capturedAt = "invalid"),
+                    gpsSnapshot.replace("off", "unknown") to gpsLocation.copy(observedLampState = "unknown"),
+                )
+            for ((snapshot, location) in invalid) {
+                for (status in listOf("done", "in_progress")) {
+                    prepareGps(
+                        remote(status).copy(taskKind = "pole_gps_update", poleLocations = listOf(location)),
+                        snapshot,
+                    )
+                    assertTrue(repository.reconcileEvidenceSubmission("WO-1") is EvidenceReconciliation.Blocked)
+                }
+            }
+            coVerify(exactly = 0) { dao.resolveEvidenceSubmission(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `pending uploads and another owners linked upload block reopening before confirmation`() =
+        runTest {
+            prepareGps(remote().copy(taskKind = "pole_gps_update"))
+            for ((status, owner) in listOf("queued" to "U-1", "syncing" to "U-1", "conflict" to "U-2")) {
+                coEvery { dao.submissionOperation("E-1", "upload_work_order_evidence") } returns
+                    operation.copy(
+                        clientOpId = "E-1",
+                        opType = "upload_work_order_evidence",
+                        status = status,
+                        ownerUserId = owner,
+                    )
+                val outcome = repository.reconcileEvidenceSubmission("WO-1")
+                assertTrue("$status / $owner", outcome is EvidenceReconciliation.Blocked)
+            }
+            coVerify(exactly = 0) { dao.resolveEvidenceSubmission(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a writable GPS conflict identifies its replacement pole and revalidates before reopening`() =
+        runTest {
+            prepareGps(remote().copy(taskKind = "pole_gps_update"))
+            assertEquals(EvidenceReconciliation.CanReopen("C-1"), repository.reconcileEvidenceSubmission("WO-1"))
+            coEvery { dao.submissionOperation("E-1", "upload_work_order_evidence") } returns
+                operation.copy(clientOpId = "E-1", opType = "upload_work_order_evidence")
+            coEvery { dao.evidenceByClientOpId("E-1") } returns
+                LocalWorkOrderEvidenceEntity(
+                    "E-1", "WO-1", "observation", "/x.jpg", Instant.EPOCH, 10.0, 106.0, "conflict", "P-1",
+                )
+            assertEquals(
+                EvidenceReconciliation.NeedsPhotoReplacement("C-1", setOf("P-1")),
+                repository.reconcileEvidenceSubmission("WO-1"),
+            )
+            coEvery { dao.resolveEvidenceSubmission("WO-1", "C-1", false, "U-1", gpsSnapshot) } returns true
+            assertTrue(repository.reopenConflictedEvidenceSubmission("WO-1", "C-1"))
+
+            prepareGps(remote().copy(taskKind = "pole_gps_update", allowedActions = emptyList()))
+            assertFalse(repository.reopenConflictedEvidenceSubmission("WO-1", "C-1"))
+            coEvery { api.detail("WO-1") } throws IOException("offline")
+            assertFalse(repository.reopenConflictedEvidenceSubmission("WO-1", "C-1"))
+            coVerify(exactly = 1) { dao.resolveEvidenceSubmission(any(), any(), any(), any(), any()) }
         }
 
     @Test
