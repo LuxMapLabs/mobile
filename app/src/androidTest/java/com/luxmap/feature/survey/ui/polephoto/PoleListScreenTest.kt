@@ -830,6 +830,7 @@ class PoleListScreenTest {
                 )
             }
         }
+        composeRule.onNodeWithText("Đổi cách khảo sát").assertDoesNotExist()
         composeRule.onNodeWithTag("capture_next_pole").performClick()
         composeRule.onNodeWithText("Chụp ảnh").performClick()
         assertEquals(1, captures)
@@ -837,6 +838,8 @@ class PoleListScreenTest {
         composeRule.onNodeWithTag("capture_next_pole").performClick()
         assertEquals(2, captures)
         composeRule.onNodeWithTag("report_method_sheet").assertDoesNotExist()
+        composeRule.onNodeWithText("Đổi cách khảo sát").performClick()
+        composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
     }
 
     @Test
