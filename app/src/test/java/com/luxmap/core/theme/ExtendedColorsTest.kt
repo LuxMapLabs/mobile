@@ -89,6 +89,23 @@ class ExtendedColorsTest {
     }
 
     @Test
+    fun `lamp off and feeder health badges cover every value and reach AA`() {
+        listOf("light" to LightStatusColors, "night" to NightFieldStatusColors).forEach { (name, status) ->
+            assertEquals("$name feeder", FeederHealth.entries.toSet(), status.feeder.keys)
+            assertContrast("$name lampOff", status.lampOff.text, status.lampOff.background, 4.5)
+            status.feeder.forEach { (health, colors) ->
+                assertContrast("$name feeder.$health", colors.text, colors.background, 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun `lamp off uses the slate pair`() {
+        assertEquals(BadgeColors(Color(0xFFF1F5F9), Color(0xFF475569)), LightStatusColors.lampOff)
+        assertEquals(BadgeColors(Color(0xFF262626), Color(0xFFBDBDBD)), NightFieldStatusColors.lampOff)
+    }
+
+    @Test
     fun `every badge reaches AA in both themes`() {
         listOf("light" to LightStatusColors, "night" to NightFieldStatusColors).forEach { (name, status) ->
             val badges =
