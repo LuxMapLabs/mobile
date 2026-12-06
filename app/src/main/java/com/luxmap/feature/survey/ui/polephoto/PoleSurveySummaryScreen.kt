@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -47,6 +49,7 @@ import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 
 @Composable
@@ -76,6 +79,7 @@ fun PoleSurveySummaryRoute(
             onSubmit = viewModel::onComplete,
             onConfirmStatus = viewModel::onConfirmStatus,
             onChangeStatus = viewModel::onChangeStatus,
+            onWaiveLux = viewModel::onWaiveLux,
             onRequestAuthorizationHeader = viewModel::currentAuthorizationHeader,
             snackbarHostState = snackbarHostState,
             onSubmittedAcknowledged = onSurveyCompleted,
@@ -97,6 +101,7 @@ fun PoleSurveySummaryScreen(
     onRequestAuthorizationHeader: suspend () -> String? = { null },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onSubmittedAcknowledged: () -> Unit = {},
+    onWaiveLux: (localMediaId: String, reason: String) -> Unit = { _, _ -> },
 ) {
     var submittedAcknowledged by rememberSaveable { mutableStateOf(false) }
     val isSubmitted =
@@ -117,9 +122,14 @@ fun PoleSurveySummaryScreen(
     var showConfirm by rememberSaveable { mutableStateOf(false) }
     var showMatching by rememberSaveable { mutableStateOf(false) }
     val disputed = state.needsConfirmation
+    var expandedPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    val activePoleId = expandedPoleId ?: disputed.firstOrNull { it.confirmedStatus == null }?.poleId
     val matching = state.poles.filter { it.reviewGroup() == SurveyReviewGroup.MATCHES_AI }
     val canReopen = state.submissionStatus.canRequestReopen
     val rejected = state.poles.filter { it.isUploadRejected && it.skipReason == null }
+    val failedLux = state.poles.filter { it.skipReason == null && it.lux?.isSyncFailed == true }
+    var waivingMediaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var waiverReason by rememberSaveable { mutableStateOf("") }
     val notes =
         listOfNotNull(
             rejected.takeIf { it.isNotEmpty() }?.let { poles ->
@@ -131,12 +141,15 @@ fun PoleSurveySummaryScreen(
             },
         )
     val listState = rememberLazyListState()
-    val firstDisputedIndex = (if (canReopen) 1 else 0) + 1 + (if (notes.isNotEmpty()) 1 else 0) + 1
+    val firstDisputedIndex = (if (canReopen) 1 else 0) + (if (notes.isNotEmpty()) 1 else 0) + failedLux.size + 1
     var lastUnconfirmed by remember { mutableIntStateOf(state.unconfirmedCount) }
     LaunchedEffect(state.unconfirmedCount) {
         if (state.unconfirmedCount < lastUnconfirmed) {
             val next = disputed.indexOfFirst { it.confirmedStatus == null }
-            if (next >= 0) listState.animateScrollToItem(firstDisputedIndex + next)
+            if (next >= 0) {
+                expandedPoleId = disputed[next].poleId
+                listState.animateScrollToItem(firstDisputedIndex + next)
+            }
         }
         lastUnconfirmed = state.unconfirmedCount
     }
@@ -145,7 +158,13 @@ fun PoleSurveySummaryScreen(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         bottomBar = {
             SummaryBottomBar(
-                text = if (canReopen) "Về danh sách cột" else "Gửi khảo sát",
+                text =
+                    when {
+                        canReopen -> "Về danh sách cột"
+                        state.submissionStatus == SurveySubmissionStatus.PENDING -> "Đang chờ đồng bộ"
+                        state.submissionStatus == SurveySubmissionStatus.SYNCED -> "Đã gửi Quản lý"
+                        else -> "Gửi khảo sát"
+                    },
                 hint =
                     "Còn ${state.unconfirmedCount} cột cần chốt"
                         .takeIf { !canReopen && !state.isCompleted && state.unconfirmedCount > 0 },
@@ -174,10 +193,6 @@ fun PoleSurveySummaryScreen(
                     )
                 }
             }
-            item {
-                LuxSectionHeader(title = "Toàn tuyến · ${state.poles.size} cột")
-                PoleListOverview(state)
-            }
             if (notes.isNotEmpty()) {
                 item {
                     LuxBanner(
@@ -188,10 +203,27 @@ fun PoleSurveySummaryScreen(
                     )
                 }
             }
+            items(failedLux, key = { "lux_${it.poleId}" }) { row ->
+                LuxCard {
+                    Text("${row.displayCode} · Số lux chưa gửi được", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Bạn có thể thử đồng bộ lại hoặc ghi lý do gửi báo cáo thiếu số đo này.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    LuxTextButton(
+                        text = "Gửi thiếu số đo",
+                        enabled = row.localMediaId != null,
+                        onClick = {
+                            waiverReason = ""
+                            waivingMediaId = row.localMediaId
+                        },
+                    )
+                }
+            }
             if (disputed.isNotEmpty()) {
                 item {
                     val settled = disputed.size - state.unconfirmedCount
-                    LuxSectionHeader(title = "Cần chốt · đã chốt $settled/${disputed.size}")
+                    LuxSectionHeader(title = "Cần xử lý · đã chốt $settled/${disputed.size}")
                     Text(
                         text = "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Chốt.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -203,11 +235,20 @@ fun PoleSurveySummaryScreen(
                         row = row,
                         canEdit = !state.isCompleted,
                         onConfirm = { status, note -> row.localMediaId?.let { onConfirmStatus(it, status, note) } },
-                        onChange = { row.localMediaId?.let(onChangeStatus) },
+                        onChange = {
+                            expandedPoleId = row.poleId
+                            row.localMediaId?.let(onChangeStatus)
+                        },
                         onRetake = { onRetake(row.poleId, row.mediaType) },
                         onRequestAuthorizationHeader = onRequestAuthorizationHeader,
+                        expanded = row.poleId == activePoleId,
+                        onExpand = { expandedPoleId = row.poleId },
                     )
                 }
+            }
+            item {
+                LuxSectionHeader(title = "Toàn tuyến · ${state.poles.size} cột")
+                PoleListOverview(state)
             }
             if (matching.isNotEmpty()) {
                 item {
@@ -231,6 +272,32 @@ fun PoleSurveySummaryScreen(
                 }
             }
         }
+    }
+
+    waivingMediaId?.let { mediaId ->
+        AlertDialog(
+            onDismissRequest = { waivingMediaId = null },
+            title = { Text("Gửi thiếu số đo lux?") },
+            text = {
+                OutlinedTextField(
+                    value = waiverReason,
+                    onValueChange = { waiverReason = it.take(500) },
+                    label = { Text("Lý do (ít nhất 10 ký tự)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                LuxTextButton(
+                    text = "Xác nhận lý do",
+                    enabled = waiverReason.trim().length >= 10,
+                    onClick = {
+                        onWaiveLux(mediaId, waiverReason.trim())
+                        waivingMediaId = null
+                    },
+                )
+            },
+            dismissButton = { LuxTextButton(text = "Quay lại", onClick = { waivingMediaId = null }) },
+        )
     }
 
     if (showConfirm && state.canComplete) {

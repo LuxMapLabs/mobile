@@ -45,6 +45,11 @@ internal fun surveyReportNote(
     if (afterAi.isNotEmpty()) {
         sections += "Chọn lại sau khi xem kết quả AI ${afterAi.size} cột: ${afterAi.joinToString(", ") { it.poleId }}."
     }
+    val waived = answered.filter { it.lux?.waiverReason != null }
+    if (waived.isNotEmpty()) {
+        sections += "Gửi thiếu số đo lux: " +
+            waived.joinToString("; ") { "${it.poleId} (${it.lux?.waiverReason})" } + "."
+    }
     return sections.joinToString(" ")
 }
 

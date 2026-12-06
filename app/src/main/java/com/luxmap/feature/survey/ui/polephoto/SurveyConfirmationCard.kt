@@ -1,5 +1,6 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,12 +8,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.WbIncandescent
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +47,7 @@ import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
+import java.io.File
 import kotlin.math.roundToInt
 
 private val STATUS_CHOICES = listOf(Observation.ON, Observation.OFF).map { LuxSegment(it, it.label, it.icon) }
@@ -55,9 +60,12 @@ internal fun SurveyConfirmationCard(
     onChange: () -> Unit,
     onRetake: () -> Unit,
     onRequestAuthorizationHeader: suspend () -> String? = { null },
+    expanded: Boolean = true,
+    onExpand: () -> Unit = {},
 ) {
     val seen = row.observation ?: return
     val confirmed = row.confirmedStatus
+    val choiceState = rememberSaveableStateHolder()
     LuxCard(modifier = Modifier.testTag("confirm_card_${row.poleId}")) {
         if (confirmed != null) {
             ConfirmedRow(row, confirmed, canEdit, onChange, onRequestAuthorizationHeader)
@@ -65,15 +73,22 @@ internal fun SurveyConfirmationCard(
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             SurveyPoleHeader(row, seen, canPlayVideo = true, onRequestAuthorizationHeader)
+            if (!expanded) {
+                LuxTextButton(text = "Kiểm tra cột này", onClick = onExpand)
+                return@Column
+            }
+            SurveyEvidencePreview(row, onRequestAuthorizationHeader)
             when {
                 canEdit ->
-                    StatusChoice(
-                        key = row.localMediaId ?: row.poleId,
-                        initial = (row.chosenStatus ?: seen).takeIf { it != Observation.UNSURE },
-                        retakeLabel = retakeLabel(row),
-                        onConfirm = onConfirm,
-                        onRetake = onRetake,
-                    )
+                    choiceState.SaveableStateProvider(row.localMediaId ?: row.poleId) {
+                        StatusChoice(
+                            key = row.localMediaId ?: row.poleId,
+                            initial = (row.chosenStatus ?: seen).takeIf { it != Observation.UNSURE },
+                            retakeLabel = retakeLabel(row),
+                            onConfirm = onConfirm,
+                            onRetake = onRetake,
+                        )
+                    }
             }
         }
     }
@@ -211,12 +226,16 @@ private fun MediaThumbnail(
             )
         }
     } else {
+        var viewing by rememberSaveable(row.localMediaId) { mutableStateOf(false) }
         AsyncImage(
             model = row.filePath,
             contentDescription = "Ảnh cột ${row.displayCode}",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size).clip(MaterialTheme.shapes.small),
+            modifier = Modifier.size(size).clip(MaterialTheme.shapes.small).clickable { viewing = true },
         )
+        if (viewing && row.filePath != null) {
+            PhotoViewerDialog(filePath = row.filePath, onDismiss = { viewing = false })
+        }
     }
 }
 
@@ -241,3 +260,66 @@ private fun aiLook(cvState: String?): Pair<AssetCondition, ImageVector> =
         "off" -> AssetCondition.OUT to Icons.Outlined.Lightbulb
         else -> AssetCondition.UNKNOWN to Icons.Rounded.Help
     }
+
+@Composable
+internal fun SurveyEvidencePreview(
+    row: PoleListRowState,
+    onRequestAuthorizationHeader: suspend () -> String?,
+) {
+    var viewing by rememberSaveable(row.localMediaId ?: row.poleId) { mutableStateOf(false) }
+    if (row.mediaType == "video") {
+        VideoFrameThumbnail(
+            path = row.filePath,
+            remoteFrameUrl = row.remoteFrameUrl,
+            contentDescription = "Xem video cột ${row.displayCode}",
+            modifier = Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium),
+            onClick = { viewing = true },
+        )
+        if (viewing) {
+            PoleVideoPlayerDialog(
+                path = row.filePath.orEmpty(),
+                videoUrl = row.videoUrl,
+                title = row.displayCode,
+                onRequestAuthorizationHeader = onRequestAuthorizationHeader,
+                onDismiss = { viewing = false },
+            )
+        }
+    } else {
+        AsyncImage(
+            model = row.filePath?.let(::File),
+            contentDescription = "Xem ảnh cột ${row.displayCode}",
+            contentScale = ContentScale.Fit,
+            modifier =
+                Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium)
+                    .clickable(onClickLabel = "Phóng to ảnh") { viewing = true },
+        )
+        if (viewing && row.filePath != null) {
+            PhotoViewerDialog(filePath = row.filePath, onDismiss = { viewing = false })
+        }
+    }
+}
+
+@Composable
+internal fun SurveyEvidenceDialog(
+    row: PoleListRowState,
+    canRetake: Boolean,
+    onDismiss: () -> Unit,
+    onRetake: () -> Unit,
+    onRequestAuthorizationHeader: suspend () -> String?,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Bằng chứng · ${row.displayCode}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                row.observation?.let { Text("Lúc chụp · ${it.label}") }
+                SurveyEvidencePreview(row, onRequestAuthorizationHeader)
+                row.lux?.let { Text("${com.luxmap.feature.survey.ui.polephoto.lux.formatLux(it.luxValue)} lux") }
+            }
+        },
+        confirmButton = { LuxTextButton(text = "Đóng", onClick = onDismiss) },
+        dismissButton = {
+            if (canRetake) LuxTextButton(text = retakeLabel(row), onClick = onRetake)
+        },
+    )
+}
