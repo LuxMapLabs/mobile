@@ -68,6 +68,7 @@ class MapViewModel
                                     isNetworkError = e is IOException,
                                 )
                         }.collect { (dataset, filter) ->
+                            refreshSelectedCabinet(dataset)
                             _uiState.value =
                                 if (dataset.poles.isEmpty() &&
                                     dataset.segments.isEmpty() &&
@@ -133,8 +134,15 @@ class MapViewModel
                         } catch (e: Exception) {
                             TopologyState.Error(e.topologyErrorText())
                         }
-                    _cabinetSelection.value = CabinetSelection(cabinet, topology)
+                    val current = _cabinetSelection.value?.cabinet?.takeIf { it.cabinetId == cabinet.cabinetId }
+                    _cabinetSelection.value = CabinetSelection(current ?: cabinet, topology)
                 }
+        }
+
+        private fun refreshSelectedCabinet(dataset: GisMapDataset) {
+            val selection = _cabinetSelection.value ?: return
+            val latest = dataset.cabinets.firstOrNull { it.cabinetId == selection.cabinet.cabinetId } ?: return
+            if (latest != selection.cabinet) _cabinetSelection.value = selection.copy(cabinet = latest)
         }
 
         fun clearCabinet() {
