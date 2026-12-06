@@ -73,6 +73,7 @@ class UploadPoleVideoSyncHandlerTest {
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
                 api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
@@ -131,6 +132,7 @@ class UploadPoleVideoSyncHandlerTest {
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
                 api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
@@ -150,6 +152,7 @@ class UploadPoleVideoSyncHandlerTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
@@ -175,6 +178,7 @@ class UploadPoleVideoSyncHandlerTest {
                 api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
             } returns PolePhotoUploadResponseDto(photoId = "PPH-000002")
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coJustRun { dao.updateServerPhotoId("PHOTO-1", "PPH-000002") }
@@ -191,6 +195,7 @@ class UploadPoleVideoSyncHandlerTest {
         runTest {
             val api = mockk<WorkOrdersApi>()
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity("gone/pole-video.mp4")
             val handler = UploadPoleVideoSyncHandler(api, dao)
 
@@ -209,6 +214,7 @@ class UploadPoleVideoSyncHandlerTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } throws httpException(503)
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns
                 videoEntity(tempFile.absolutePath).copy(serverPhotoId = "PPH-000002")
             val handler = UploadPoleVideoSyncHandler(api, dao)
@@ -226,6 +232,7 @@ class UploadPoleVideoSyncHandlerTest {
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns null
             val handler = UploadPoleVideoSyncHandler(api, dao)
 
@@ -241,6 +248,7 @@ class UploadPoleVideoSyncHandlerTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
@@ -261,6 +269,7 @@ class UploadPoleVideoSyncHandlerTest {
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
                 api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
@@ -279,6 +288,7 @@ class UploadPoleVideoSyncHandlerTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
@@ -299,6 +309,7 @@ class UploadPoleVideoSyncHandlerTest {
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery {
                 api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any())
@@ -317,6 +328,7 @@ class UploadPoleVideoSyncHandlerTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery { api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any()) } returns
@@ -354,6 +366,7 @@ class UploadPoleVideoSyncHandlerTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.listPolePhotos(any(), any(), any(), any()) } returns PagedResultDto(1, 100, 0, emptyList())
             val dao = mockk<PolePhotoDao>()
+            coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byPole("WO-1", "POLE-1") } returns emptyList()
             coEvery { dao.byId("PHOTO-1") } returns videoEntity(tempFile.absolutePath)
             coEvery { api.uploadPoleVideo(any(), any(), any(), any(), any(), any(), any(), any()) } returns

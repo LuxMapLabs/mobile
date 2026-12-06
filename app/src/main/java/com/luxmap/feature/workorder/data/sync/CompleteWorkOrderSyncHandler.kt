@@ -101,6 +101,18 @@ class CompleteWorkOrderSyncHandler
                 return SyncOpResult.Failed("Pole review failed: ${blockedReview.key}")
             }
             if (reviewStates.values.any { it != "done" }) return SyncOpResult.WaitingForDependency
+            // Lux remains optional. A reading already recorded for selected evidence must finish
+            // uploading or be explicitly waived before completing the existing survey report.
+            for (localId in payload.poleMediaClientOpIds.orEmpty() - skippedMedia) {
+                val lux = dao.surveyLux(localId) ?: continue
+                if (lux.serverLuxId != null || lux.waiverReason != null) continue
+                val operation = dao.submissionOperation(lux.clientOpId, "upload_lux_reading")
+                if (operation == null || operation.status in terminalReviewErrors) {
+                    dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
+                    return SyncOpResult.Failed("Số đo lux gửi lỗi. Hãy mở lại và kiểm tra số đo.")
+                }
+                return SyncOpResult.WaitingForDependency
+            }
             val outcomes = completion.faultOutcomesJson?.let { Json.decodeFromString<List<FaultOutcome>>(it) }
 
             return try {

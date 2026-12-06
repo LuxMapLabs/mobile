@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import com.luxmap.core.sync.SyncQueueEntity
 import com.luxmap.feature.survey.data.entity.LocalLuxReadingEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -11,6 +13,24 @@ import kotlinx.coroutines.flow.Flow
 interface LuxReadingDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(reading: LocalLuxReadingEntity)
+
+    @Insert
+    suspend fun insertOperation(operation: SyncQueueEntity)
+
+    @Transaction
+    suspend fun stage(
+        reading: LocalLuxReadingEntity,
+        operation: SyncQueueEntity,
+    ) {
+        insert(reading)
+        insertOperation(operation)
+    }
+
+    @Query("UPDATE local_lux_reading SET waiverReason = :reason WHERE photoId = :photoId")
+    suspend fun waive(
+        photoId: String,
+        reason: String,
+    )
 
     @Query("SELECT * FROM local_lux_reading WHERE clientOpId = :clientOpId LIMIT 1")
     suspend fun byId(clientOpId: String): LocalLuxReadingEntity?

@@ -33,6 +33,8 @@ class UploadPolePhotoSyncHandler
             withdrawal.mediaMutex.withLock {
                 val payload = Json.decodeFromString<PolePhotoSyncPayload>(payloadJson)
                 val photo = dao.byId(payload.photoId) ?: return@withLock SyncOpResult.Done
+                val latest = dao.byPole(photo.workOrderId, photo.poleId).firstOrNull()
+                if (latest != null && latest.photoId != photo.photoId) return@withLock SyncOpResult.Done
                 val file = File(photo.filePath)
                 if (photo.serverPhotoId == null && !file.isFile) {
                     return@withLock SyncOpResult.Failed(POLE_MEDIA_FILE_MISSING)
@@ -89,6 +91,12 @@ class UploadPolePhotoSyncHandler
                     }
                 } catch (e: IOException) {
                     return@withLock e.toSyncResult()
+                }
+                if (dao.byPole(photo.workOrderId, photo.poleId).firstOrNull()?.let {
+                        it.photoId != photo.photoId
+                    } == true
+                ) {
+                    return@withLock SyncOpResult.Done
                 }
                 withdrawal.withdrawAfterUpload(photo.workOrderId, photo.poleId, checkNotNull(serverPhotoId))
             }

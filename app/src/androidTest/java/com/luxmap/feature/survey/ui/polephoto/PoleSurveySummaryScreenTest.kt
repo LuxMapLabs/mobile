@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,6 +52,7 @@ class PoleSurveySummaryScreenTest {
         onSubmit: () -> Unit = {},
         onSubmittedAcknowledged: () -> Unit = {},
         submissionStatus: SurveySubmissionStatus = SurveySubmissionStatus.EDITING,
+        onWaiveLux: (String, String) -> Unit = { _, _ -> },
     ) {
         val confirmed = mutableStateOf(emptyMap<String, Observation>())
         composeRule.setContent {
@@ -74,6 +76,7 @@ class PoleSurveySummaryScreenTest {
                     },
                     onChangeStatus = { id -> confirmed.value = confirmed.value - id },
                     onSubmittedAcknowledged = onSubmittedAcknowledged,
+                    onWaiveLux = onWaiveLux,
                 )
             }
         }
@@ -184,7 +187,7 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Còn 1 cột cần chốt").assertExists()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsNotEnabled()
         composeRule.onNodeWithTag("confirm_card_POLE-2").assertDoesNotExist()
-        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần chốt · đã chốt 0/1"))
+        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần xử lý · đã chốt 0/1"))
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("confirm_card_POLE-1"))
         composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()
@@ -284,7 +287,7 @@ class PoleSurveySummaryScreenTest {
                 ),
             ),
         )
-        composeRule.onNodeWithText("Cần chốt", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Cần xử lý", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Khớp AI", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Gửi khảo sát").assertExists()
     }
@@ -328,5 +331,44 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Lưu ý").assertExists()
         composeRule.onNodeWithText("Máy chủ chưa nhận", substring = true).assertExists()
         composeRule.onNodeWithText("Chờ AI · 1 cột", substring = true).assertExists()
+    }
+
+    @Test
+    fun only_one_disputed_pole_exposes_choices_until_the_next_is_confirmed() {
+        show(
+            listOf(
+                labelled("POLE-1", Observation.OFF, cvState = "on"),
+                labelled("POLE-2", Observation.OFF, cvState = "on"),
+            ),
+        )
+        composeRule.onNodeWithText("Chốt").assertExists()
+        composeRule.onNodeWithText("Chốt").performScrollTo().performClick()
+        composeRule.onNodeWithTag("pole_survey_summary")
+            .performScrollToNode(hasTestTag("confirm_card_POLE-2"))
+        composeRule.onNodeWithContentDescription("Xem ảnh cột POLE-2").assertExists()
+        composeRule.onNodeWithText("Chốt").assertExists()
+    }
+
+    @Test
+    fun the_photo_can_be_opened_at_full_size_before_confirming() {
+        show(listOf(labelled("POLE-1", Observation.OFF, cvState = "on")))
+        composeRule.onNodeWithContentDescription("Xem ảnh cột POLE-1").performScrollTo().performClick()
+        composeRule.onNodeWithTag("photo_viewer").assertExists()
+        composeRule.onNodeWithContentDescription("Đóng ảnh").performClick()
+        composeRule.onNodeWithText("Chốt").assertExists()
+    }
+
+    @Test
+    fun a_failed_lux_requires_a_reason_before_sending_without_the_reading() {
+        var waived: Pair<String, String>? = null
+        show(
+            listOf(labelled("POLE-1", Observation.ON, cvState = "on").copy(lux = PoleLuxInfo(12.0, true))),
+            onWaiveLux = { id, reason -> waived = id to reason },
+        )
+        composeRule.onNodeWithText("Gửi thiếu số đo").performScrollTo().performClick()
+        composeRule.onNodeWithText("Xác nhận lý do").assertIsNotEnabled()
+        composeRule.onNodeWithText("Lý do (ít nhất 10 ký tự)").performTextInput("Máy đo lỗi khi đồng bộ")
+        composeRule.onNodeWithText("Xác nhận lý do").performClick()
+        assertEquals("POLE-1" to "Máy đo lỗi khi đồng bộ", waived)
     }
 }

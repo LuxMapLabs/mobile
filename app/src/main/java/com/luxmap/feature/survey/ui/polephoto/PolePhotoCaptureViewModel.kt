@@ -53,6 +53,7 @@ class PolePhotoCaptureViewModel
         // the engineer can retry instead of the photo being silently dropped.
         private val _saveFailed = MutableStateFlow(false)
         val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+        private var savedCapture: com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity? = null
         private var galleryOrigin: MediaOrigin? = null
         private val _galleryLocationMissing = MutableStateFlow(false)
         val galleryLocationMissing: StateFlow<Boolean> = _galleryLocationMissing.asStateFlow()
@@ -75,6 +76,12 @@ class PolePhotoCaptureViewModel
             _galleryTimeNotice.value = galleryTimeNotice(origin, Instant.now())
         }
 
+        fun hasSavedCapture(): Boolean = savedCapture != null
+
+        fun resetSavedCapture() {
+            savedCapture = null
+        }
+
         fun outputFile(filesDir: File): File {
             val dir = File(filesDir, "pole-photos/$workOrderId")
             dir.mkdirs()
@@ -92,6 +99,10 @@ class PolePhotoCaptureViewModel
             _saveFailed.value = false
             viewModelScope.launch {
                 val origin = galleryOrigin
+                if (source.equals("gallery", ignoreCase = true) && origin?.capturedAt == null) {
+                    _saveFailed.value = true
+                    return@launch
+                }
                 val lat: Double
                 val lng: Double
                 if (origin?.hasLocation == true) {
@@ -107,7 +118,9 @@ class PolePhotoCaptureViewModel
                     lng = location.longitude
                 }
                 val saved =
-                    runCatching {
+                    savedCapture?.takeIf {
+                        it.filePath == file.absolutePath && it.engineerObservation == observation
+                    } ?: runCatching {
                         repository.capture(
                             workOrderId = workOrderId,
                             poleId = poleId,
@@ -125,6 +138,7 @@ class PolePhotoCaptureViewModel
                     _saveFailed.value = true
                     return@launch
                 }
+                savedCapture = saved
                 if (lux != null) {
                     runCatching {
                         luxReadingRepository.record(
@@ -136,7 +150,10 @@ class PolePhotoCaptureViewModel
                             lux.samples,
                             lux.moduleId,
                         )
+                    }.onFailure {
+                        _saveFailed.value = true
                     }
+                    if (_saveFailed.value) return@launch
                 }
                 onDone()
             }

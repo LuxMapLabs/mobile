@@ -10,6 +10,7 @@ data class LuxReading(
     val luxValue: Double,
     val measuredAt: Instant,
     val syncStatus: String?,
+    val waiverReason: String? = null,
 )
 
 interface LuxReadingRepository {
@@ -22,6 +23,11 @@ interface LuxReadingRepository {
         samples: List<Double> = emptyList(),
         moduleId: String? = null,
     ): LuxReading
+
+    suspend fun waive(
+        photoId: String,
+        reason: String,
+    )
 
     fun observeReadings(workOrderId: String): Flow<List<LuxReading>>
 }

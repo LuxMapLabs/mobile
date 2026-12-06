@@ -816,4 +816,48 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Chụp POLE-2").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
     }
+
+    @Test
+    fun next_capture_reuses_the_method_only_after_an_explicit_tap() {
+        var captures = 0
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole())),
+                    onCapturePole = { _, _ -> captures++ },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        composeRule.onNodeWithText("Chụp ảnh").performClick()
+        assertEquals(1, captures)
+        composeRule.onNodeWithTag("report_method_sheet").assertDoesNotExist()
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        assertEquals(2, captures)
+        composeRule.onNodeWithTag("report_method_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun tapping_existing_evidence_opens_it_before_offering_a_retake() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state =
+                        PoleListUiState.Success(
+                            listOf(pole().copy(filePath = "/data/photo.jpg", observation = Observation.ON)),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNode(hasText("POLE-1") and hasClickAction()).performClick()
+        composeRule.onNodeWithText("Bằng chứng · POLE-1").assertExists()
+        composeRule.onNodeWithText("Lúc chụp · Sáng").assertExists()
+        composeRule.onNodeWithText("Chụp lại ảnh").performClick()
+        composeRule.onNodeWithTag("report_method_sheet").assertExists()
+    }
 }

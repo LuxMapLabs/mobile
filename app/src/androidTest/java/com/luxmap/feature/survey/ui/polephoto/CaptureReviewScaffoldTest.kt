@@ -2,10 +2,14 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,6 +18,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -137,5 +144,39 @@ class CaptureReviewScaffoldTest {
         composeRule.onNodeWithTag("capture_step_1", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag("capture_step_2", useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag("observe_on").assertExists()
+    }
+
+    @Test
+    fun a_short_screen_with_large_text_keeps_evidence_visible_and_choices_reachable() {
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 1.3f)) {
+                LuxMapTheme(forceDark = true) {
+                    Box(Modifier.fillMaxWidth().height(420.dp)) {
+                        CaptureReviewScaffold(
+                            poleLabel = "LB-008",
+                            overline = "Cột 5/11",
+                            progress = 0.4f,
+                            chip = null,
+                            isSaving = false,
+                            retakeLabel = "Chụp lại ảnh",
+                            onRetake = {},
+                            onClose = {},
+                            media = { Box(Modifier.fillMaxSize()) },
+                            panel = {
+                                CaptureReviewPanel(
+                                    luxStep = { Text("Đang đo lux. Giữ máy đo đứng yên dưới đầu đèn.") },
+                                    notices = null,
+                                    choices = { step -> ObservationActions(false, {}, stepNumber = step) },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        assertTrue(composeRule.onNodeWithTag("capture_stage").fetchSemanticsNode().size.height > 0)
+        composeRule.onNodeWithTag("observe_unsure").performScrollTo().assertExists()
+        assertTrue(composeRule.onNodeWithTag("capture_stage").fetchSemanticsNode().size.height > 0)
     }
 }

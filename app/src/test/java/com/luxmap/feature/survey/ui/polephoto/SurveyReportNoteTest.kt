@@ -36,6 +36,17 @@ class SurveyReportNoteTest {
     )
 
     @Test
+    fun `a waived lux reason reaches the manager through the existing report note`() {
+        val pole =
+            row("P1", Observation.ON).copy(
+                lux = PoleLuxInfo(12.0, false, waiverReason = "Mất kết nối máy đo"),
+            )
+        org.junit.Assert.assertTrue(
+            surveyReportNote(listOf(pole), ZoneOffset.UTC).contains("P1 (Mất kết nối máy đo)"),
+        )
+    }
+
+    @Test
     fun `a plain survey lists only the counts`() {
         val note =
             surveyReportNote(

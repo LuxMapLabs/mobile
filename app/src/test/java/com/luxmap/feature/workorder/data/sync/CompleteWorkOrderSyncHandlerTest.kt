@@ -76,6 +76,34 @@ private fun orderApi() = mockk<WorkOrdersApi> { coEvery { detail("WO-1") } retur
 
 class CompleteWorkOrderSyncHandlerTest {
     @Test
+    fun `survey waits for its recorded lux before posting completion`() =
+        runTest {
+            val api = orderApi()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { dao.surveyMediaStatus("WO-1", "PH-1") } returns "done"
+            coEvery { dao.surveyLux("PH-1") } returns
+                com.luxmap.feature.survey.data.entity.LocalLuxReadingEntity(
+                    clientOpId = "L-1", workOrderId = "WO-1", poleId = "P-1",
+                    photoId = "PH-1", measuredAt = java.time.Instant.EPOCH,
+                    luxValue = 10.0, meterModel = "ESP32C3_LUX", dataSource = "field",
+                    createdAt = java.time.Instant.EPOCH,
+                )
+            coEvery { dao.submissionOperation("L-1", "upload_lux_reading") } returns
+                mockk { every { status } returns "queued" }
+            val payload =
+                CompletionSyncPayload(
+                    "WO-1",
+                    poleMediaClientOpIds = listOf("PH-1"),
+                )
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true))
+                    .handle(Json.encodeToString(payload))
+            assertEquals(SyncOpResult.WaitingForDependency, result)
+            coVerify(exactly = 0) { api.complete(any(), any()) }
+        }
+
+    @Test
     fun `survey completion waits for the latest pole review to sync`() =
         runTest {
             val api = orderApi()

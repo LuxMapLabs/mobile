@@ -20,6 +20,9 @@ import java.time.Instant
 
 @Dao
 interface WorkOrderCompletionDao {
+    @Query("SELECT * FROM local_lux_reading WHERE photoId = :photoId ORDER BY rowid DESC LIMIT 1")
+    suspend fun surveyLux(photoId: String): com.luxmap.feature.survey.data.entity.LocalLuxReadingEntity?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertEvidence(evidence: LocalWorkOrderEvidenceEntity)
 

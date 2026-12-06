@@ -53,14 +53,30 @@ class RealLuxReadingRepository
                     moduleId = if (protocol) moduleId else null,
                     sensorHeightM = if (protocol) LuxProtocol.SENSOR_HEIGHT_M else null,
                 )
-            dao.insert(entity)
-            syncQueueManager.enqueue(
-                opType = UploadLuxReadingSyncHandler.OP_TYPE,
-                payloadJson = Json.encodeToString(LuxReadingSyncPayload(entity.clientOpId)),
-                clientOpId = entity.clientOpId,
-                dependsOnClientOpId = syncQueueManager.pendingStartOf(workOrderId),
-            )
+            val operation =
+                syncQueueManager.queuedOperation(
+                    opType = UploadLuxReadingSyncHandler.OP_TYPE,
+                    payloadJson = Json.encodeToString(LuxReadingSyncPayload(entity.clientOpId)),
+                    clientOpId = entity.clientOpId,
+                    dependsOnClientOpId = syncQueueManager.pendingStartOf(workOrderId),
+                )
+            dao.stage(entity, operation)
+            try {
+                syncQueueManager.triggerSync()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The durable queue is picked up on the next connectivity event.
+            }
             return entity.toLuxReading(syncStatus = "queued")
+        }
+
+        override suspend fun waive(
+            photoId: String,
+            reason: String,
+        ) {
+            require(reason.trim().length in 10..500)
+            dao.waive(photoId, reason.trim())
         }
 
         @OptIn(ExperimentalCoroutinesApi::class)
@@ -71,7 +87,11 @@ class RealLuxReadingRepository
                 } else {
                     syncQueueDao.observeStatusesFor(entities.map { it.clientOpId }).map { rows ->
                         val statuses = rows.associate { it.clientOpId to it.status }
-                        entities.map { it.toLuxReading(statuses[it.clientOpId]) }
+                        entities.map {
+                            it.toLuxReading(
+                                if (it.waiverReason != null) "waived" else statuses[it.clientOpId],
+                            )
+                        }
                     }
                 }
             }
@@ -84,6 +104,7 @@ class RealLuxReadingRepository
                 luxValue = luxValue,
                 measuredAt = measuredAt,
                 syncStatus = syncStatus,
+                waiverReason = waiverReason,
             )
 
         private companion object {

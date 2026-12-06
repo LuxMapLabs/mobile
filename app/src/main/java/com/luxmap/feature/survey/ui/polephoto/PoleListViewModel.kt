@@ -214,6 +214,29 @@ class PoleListViewModel
             }
         }
 
+        fun onWaiveLux(
+            localMediaId: String,
+            reason: String,
+        ) {
+            if (reason.trim().length !in 10..500) return
+            val state = _uiState.value as? PoleListUiState.Success ?: return
+            if (state.poles.none { it.localMediaId == localMediaId && it.lux?.isSyncFailed == true }) return
+            viewModelScope.launch {
+                try {
+                    if (state.submissionStatus.canRequestReopen &&
+                        !completionRepository.reopenFailedSurvey(workOrderId)
+                    ) {
+                        return@launch
+                    }
+                    luxReadingRepository.waive(localMediaId, reason)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _aiComparisonFailed.tryEmit(Unit)
+                }
+            }
+        }
+
         fun onSkipPole(
             poleId: String,
             reason: String,
@@ -342,7 +365,12 @@ class PoleListViewModel
                                             isConfirmed = info?.isConfirmed == true && syncStatus == SyncStatus.DONE,
                                             lux =
                                                 info?.let { luxReadings.latestForPhoto(it.photoId) }?.let { reading ->
-                                                    PoleLuxInfo(reading.luxValue, reading.syncStatus == "failed")
+                                                    PoleLuxInfo(
+                                                        reading.luxValue,
+                                                        reading.syncStatus == null ||
+                                                            reading.syncStatus in setOf("failed", "conflict"),
+                                                        waiverReason = reading.waiverReason,
+                                                    )
                                                 },
                                             observation = info?.observation,
                                             skipReason = skipReasonByPole[pole.poleId],
