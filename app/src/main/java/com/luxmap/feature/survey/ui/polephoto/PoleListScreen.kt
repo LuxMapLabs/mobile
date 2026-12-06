@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -75,6 +75,7 @@ import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
@@ -120,6 +121,7 @@ fun PoleListRoute(
         onViewAiResult = onViewAiResult,
         justSavedPoleId = justSavedPoleId,
         onJustSavedShown = onJustSavedShown,
+        onRequestAuthorizationHeader = viewModel::currentAuthorizationHeader,
     )
 }
 
@@ -139,6 +141,7 @@ fun PoleListScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     justSavedPoleId: String? = null,
     onJustSavedShown: () -> Unit = {},
+    onRequestAuthorizationHeader: suspend () -> String? = { null },
 ) {
     // Which pole's "Bao loi" method chooser (Chup anh / Quay video) is open, if any - matches
     // the design mock's sheet trigger, but only offers the choice itself here.
@@ -148,6 +151,16 @@ fun PoleListScreen(
     var reportMethodSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var skipReasonPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var savedPoleToAnnounce by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewingPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastCaptureMethod by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
+
+    fun captureNext(pole: PoleListRowState) {
+        when {
+            pole.isMissingLocation || lastCaptureMethod == null -> reportMethodSheetPoleId = pole.poleId
+            lastCaptureMethod == "video" -> onCaptureVideo(pole.poleId, PoleVideoCaptureSource.CAMERA)
+            else -> onCapturePole(pole.poleId, PolePhotoCaptureSource.CAMERA)
+        }
+    }
     LaunchedEffect(justSavedPoleId) {
         if (justSavedPoleId != null) {
             savedPoleToAnnounce = justSavedPoleId
@@ -167,7 +180,7 @@ fun PoleListScreen(
                 duration = SnackbarDuration.Long,
             )
         savedPoleToAnnounce = null
-        if (result == SnackbarResult.ActionPerformed && next != null) reportMethodSheetPoleId = next.poleId
+        if (result == SnackbarResult.ActionPerformed && next != null) captureNext(next)
     }
     val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
     Scaffold(
@@ -186,7 +199,8 @@ fun PoleListScreen(
                     nextPole = state.nextRemainingPole,
                     status = state.submissionStatus,
                     onReopen = onReopen,
-                    onCaptureNext = { reportMethodSheetPoleId = it.poleId },
+                    onCaptureNext = ::captureNext,
+                    onChangeMethod = { reportMethodSheetPoleId = it.poleId },
                     onTapComplete = onOpenSummary,
                 )
             }
@@ -242,33 +256,26 @@ fun PoleListScreen(
                                     }
                                 }
                                 item { LuxSectionHeader(title = "Danh sách cột") }
-                                item {
+                                itemsIndexed(state.poles, key = { _, pole -> pole.poleId }) { index, pole ->
+                                    val action = poleRowAction(pole, state.isCompleted)
                                     LuxCard(contentPadding = PaddingValues(0.dp)) {
-                                        Column {
-                                            state.poles.forEachIndexed { index, pole ->
-                                                if (index > 0) {
-                                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        PoleRow(
+                                            pole = pole,
+                                            isNext = index == nextIndex,
+                                            action = action,
+                                            onOpenMap = onOpenMap,
+                                            onClick = {
+                                                when {
+                                                    pole.filePath != null -> viewingPoleId = pole.poleId
+                                                    action is PoleRowAction.OpenAiResult ->
+                                                        onViewAiResult(
+                                                            action.serverPhotoId,
+                                                        )
+                                                    action == PoleRowAction.OpenReportSheet ->
+                                                        reportMethodSheetPoleId = pole.poleId
                                                 }
-                                                val action = poleRowAction(pole, state.isCompleted)
-                                                PoleRow(
-                                                    pole = pole,
-                                                    isNext = index == nextIndex,
-                                                    action = action,
-                                                    onOpenMap = onOpenMap,
-                                                    onClick = {
-                                                        when (action) {
-                                                            is PoleRowAction.OpenAiResult ->
-                                                                onViewAiResult(
-                                                                    action.serverPhotoId,
-                                                                )
-                                                            PoleRowAction.OpenReportSheet ->
-                                                                reportMethodSheetPoleId = pole.poleId
-                                                            PoleRowAction.None -> Unit
-                                                        }
-                                                    },
-                                                )
-                                            }
-                                        }
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -313,6 +320,7 @@ fun PoleListScreen(
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
+                lastCaptureMethod = "photo"
                 reportMethodSheetPoleId = null
                 onCapturePole(methodSheetPoleId, PolePhotoCaptureSource.CAMERA)
             },
@@ -321,6 +329,7 @@ fun PoleListScreen(
                 onCapturePole(methodSheetPoleId, PolePhotoCaptureSource.GALLERY)
             },
             onChooseVideo = {
+                lastCaptureMethod = "video"
                 reportMethodSheetPoleId = null
                 onCaptureVideo(methodSheetPoleId, PoleVideoCaptureSource.CAMERA)
             },
@@ -332,6 +341,19 @@ fun PoleListScreen(
                 reportMethodSheetPoleId = null
                 skipReasonPoleId = methodSheetPoleId
             },
+        )
+    }
+
+    listState?.poles?.firstOrNull { it.poleId == viewingPoleId }?.let { pole ->
+        SurveyEvidenceDialog(
+            row = pole,
+            canRetake = !listState.isCompleted,
+            onDismiss = { viewingPoleId = null },
+            onRetake = {
+                viewingPoleId = null
+                reportMethodSheetPoleId = pole.poleId
+            },
+            onRequestAuthorizationHeader = onRequestAuthorizationHeader,
         )
     }
 
@@ -356,6 +378,7 @@ private fun PoleListBottomBar(
     status: SurveySubmissionStatus,
     onReopen: () -> Unit,
     onCaptureNext: (PoleListRowState) -> Unit,
+    onChangeMethod: (PoleListRowState) -> Unit,
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -398,6 +421,11 @@ private fun PoleListBottomBar(
                             branded = true,
                             modifier = Modifier.fillMaxWidth().testTag("capture_next_pole"),
                         )
+                        LuxTextButton(
+                            text = "Đổi cách khảo sát",
+                            onClick = { onChangeMethod(nextPole) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     } else {
                         PrimaryButton(
                             text = "Kiểm tra & gửi",
@@ -421,16 +449,25 @@ private fun PoleRow(
     onOpenMap: (String, Double?, Double?) -> Unit,
 ) {
     val click =
-        when (action) {
-            is PoleRowAction.OpenAiResult ->
-                Modifier.clickable(onClickLabel = "Xem kết quả AI", role = Role.Button, onClick = onClick)
-            PoleRowAction.OpenReportSheet ->
+        when {
+            pole.filePath != null ->
                 Modifier.clickable(
-                    onClickLabel = if (pole.syncStatus == null) "Chụp ảnh cột" else "Chụp lại cột",
+                    onClickLabel = "Xem bằng chứng cột",
                     role = Role.Button,
                     onClick = onClick,
                 )
-            PoleRowAction.None -> Modifier
+            else ->
+                when (action) {
+                    is PoleRowAction.OpenAiResult ->
+                        Modifier.clickable(onClickLabel = "Xem kết quả AI", role = Role.Button, onClick = onClick)
+                    PoleRowAction.OpenReportSheet ->
+                        Modifier.clickable(
+                            onClickLabel = if (pole.syncStatus == null) "Chụp ảnh cột" else "Chụp lại cột",
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+                    PoleRowAction.None -> Modifier
+                }
         }
     Row(
         modifier =
@@ -472,7 +509,7 @@ private fun PoleRow(
                 showSummary = false,
             )
         }
-        if (action != PoleRowAction.None) {
+        if (pole.filePath != null || action != PoleRowAction.None) {
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
@@ -559,7 +596,12 @@ private fun PoleRowMeta(pole: PoleListRowState) {
             val value = "${formatLux(lux.luxValue)} lux"
             RowMetaItem(
                 icon = Icons.Rounded.WbSunny,
-                text = if (lux.isSyncFailed) "$value, chưa gửi được" else value,
+                text =
+                    when {
+                        lux.waiverReason != null -> "Không gửi số đo · ${lux.waiverReason}"
+                        lux.isSyncFailed -> "$value, chưa gửi được"
+                        else -> value
+                    },
                 color =
                     if (lux.isSyncFailed) {
                         SyncStatus.FAILED.badgeColors().text

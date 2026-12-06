@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +48,12 @@ import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LightStatusBarIcons
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+internal val CaptureFileSaver = Saver<File?, String>(save = { it?.absolutePath }, restore = { File(it) })
 
 private val MIN_STAGE_HEIGHT = 200.dp
 
@@ -74,74 +79,83 @@ fun CaptureReviewScaffold(
 ) {
     LightStatusBarIcons()
     BackHandler { if (!isSaving) onClose() }
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        CaptureReviewTopBar(
-            poleLabel = poleLabel,
-            overline = overline,
-            progress = progress,
-            isSaving = isSaving,
-            retakeLabel = retakeLabel,
-            onRetake = onRetake,
-            onClose = onClose,
-        )
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .heightIn(min = MIN_STAGE_HEIGHT)
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-        ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val panelMaxHeight = maxHeight * 0.5f
+        Column(modifier = Modifier.fillMaxSize()) {
+            CaptureReviewTopBar(
+                poleLabel = poleLabel,
+                overline = overline,
+                progress = progress,
+                isSaving = isSaving,
+                retakeLabel = retakeLabel,
+                onRetake = onRetake,
+                onClose = onClose,
+            )
             Box(
                 modifier =
                     Modifier
-                        .fillMaxSize()
-                        .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                        .testTag("capture_stage"),
-                contentAlignment = Alignment.Center,
-                content = media,
-            )
-            Column(
-                modifier = Modifier.fillMaxWidth().align(Alignment.TopStart).padding(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .heightIn(min = MIN_STAGE_HEIGHT)
+                        .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (chip != null) StageChip(chip)
-                    Box(Modifier.weight(1f))
-                    if (onExpand != null) {
-                        IconButton(
-                            onClick = onExpand,
-                            colors =
-                                IconButtonDefaults.iconButtonColors(
-                                    containerColor =
-                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                                            alpha = 0.85f,
-                                        ),
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                ),
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                            .testTag("capture_stage"),
+                    contentAlignment = Alignment.Center,
+                    content = media,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopStart).padding(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (chip != null) StageChip(chip)
+                        Box(Modifier.weight(1f))
+                        if (onExpand != null) {
+                            IconButton(
+                                onClick = onExpand,
+                                colors =
+                                    IconButtonDefaults.iconButtonColors(
+                                        containerColor =
+                                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                                alpha = 0.85f,
+                                            ),
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInFull,
+                                    contentDescription = "Xem ảnh toàn màn hình",
+                                )
+                            }
+                        }
+                    }
+                    if (stageWarning != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth().testTag("capture_stage_warning"),
                         ) {
-                            Icon(imageVector = Icons.Rounded.OpenInFull, contentDescription = "Xem ảnh toàn màn hình")
+                            Text(
+                                text = stageWarning,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                            )
                         }
                     }
                 }
-                if (stageWarning != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth().testTag("capture_stage_warning"),
-                    ) {
-                        Text(
-                            text = stageWarning,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                        )
-                    }
-                }
             }
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = panelMaxHeight).verticalScroll(rememberScrollState()),
+                content = panel,
+            )
         }
-        Column(modifier = Modifier.fillMaxWidth(), content = panel)
     }
 }
 
@@ -260,12 +274,12 @@ fun CaptureReviewPanel(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             if (luxStep != null) {
-                Column(Modifier.heightIn(max = MAX_FOOTER_HEIGHT).verticalScroll(rememberScrollState())) {
+                Column {
                     CaptureStep(number = 1, title = null, done = luxDone) { luxStep() }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             } else if (notices != null) {
-                Column(Modifier.heightIn(max = MAX_FOOTER_HEIGHT).verticalScroll(rememberScrollState())) { notices() }
+                Column { notices() }
             }
             choices(if (luxStep != null) 2 else null)
         }
@@ -337,7 +351,6 @@ private fun StepMarker(
     }
 }
 
-private val MAX_FOOTER_HEIGHT = 280.dp
 private val CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm")
 
 fun formatClockTime(epochMillis: Long): String =

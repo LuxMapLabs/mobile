@@ -10,6 +10,7 @@ fun com.luxmap.feature.survey.data.PoleListItem.isMissingLocation(): Boolean = l
 data class PoleLuxInfo(
     val luxValue: Double,
     val isSyncFailed: Boolean,
+    val waiverReason: String? = null,
 )
 
 data class PoleListRowState(
