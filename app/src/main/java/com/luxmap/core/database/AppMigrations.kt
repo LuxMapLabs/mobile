@@ -249,3 +249,10 @@ val MIGRATION_39_40: Migration =
             db.execSQL("ALTER TABLE local_pole_photo ADD COLUMN aiComparisonAcknowledged INTEGER NOT NULL DEFAULT 0")
         }
     }
+
+val MIGRATION_40_41: Migration =
+    object : Migration(40, 41) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_lux_reading ADD COLUMN waiverReason TEXT")
+        }
+    }

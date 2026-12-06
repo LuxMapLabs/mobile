@@ -210,7 +210,7 @@ class UploadLuxReadingSyncHandlerTest {
         }
 
     @Test
-    fun `resends without a photo id when the server rejects the photo link`() =
+    fun `reports a rejected photo link without detaching the reading`() =
         runTest {
             coEvery { dao.byId("L1") } returns reading()
             coEvery { photoDao.byId("PHOTO-1") } returns photo(serverPhotoId = "PPH-000123")
@@ -218,9 +218,9 @@ class UploadLuxReadingSyncHandlerTest {
             coEvery { api.create(capture(requests)) } throws
                 httpException(409, "PHOTO_LUX_ALREADY_LINKED") andThen response()
 
-            assertEquals(SyncOpResult.Done, handler.handle(payload))
-            assertEquals(listOf("PPH-000123", null), requests.map { it.photoId })
-            coVerify { dao.updateServerLuxId("L1", "LUX-0001") }
+            assertEquals(SyncOpResult.Failed("PHOTO_LUX_ALREADY_LINKED"), handler.handle(payload))
+            assertEquals(listOf("PPH-000123"), requests.map { it.photoId })
+            coVerify(exactly = 0) { dao.updateServerLuxId(any(), any()) }
         }
 
     @Test
@@ -261,7 +261,7 @@ class UploadLuxReadingSyncHandlerTest {
         }
 
     @Test
-    fun `resends without a photo id when the photo was decided before the reading arrived`() =
+    fun `reports a decided photo without detaching the reading`() =
         runTest {
             coEvery { dao.byId("L1") } returns reading()
             coEvery { photoDao.byId("PHOTO-1") } returns photo(serverPhotoId = "PPH-000123")
@@ -269,7 +269,7 @@ class UploadLuxReadingSyncHandlerTest {
             coEvery { api.create(capture(requests)) } throws
                 httpException(409, "POLE_PHOTO_ALREADY_DECIDED") andThen response()
 
-            assertEquals(SyncOpResult.Done, handler.handle(payload))
-            assertEquals(listOf("PPH-000123", null), requests.map { it.photoId })
+            assertEquals(SyncOpResult.Failed("POLE_PHOTO_ALREADY_DECIDED"), handler.handle(payload))
+            assertEquals(listOf("PPH-000123"), requests.map { it.photoId })
         }
 }

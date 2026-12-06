@@ -70,13 +70,13 @@ class RealLuxReadingRepositoryTest {
 
             val result = repository.record("WO-1", "POLE-1", "PHOTO-1", 12.3, measuredAt)
 
-            coVerify { dao.insert(capture(saved)) }
+            coVerify { dao.stage(capture(saved), any()) }
             assertEquals("ESP32C3_LUX", saved.captured.meterModel)
             assertEquals("field", saved.captured.dataSource)
             assertEquals(measuredAt, saved.captured.measuredAt)
             assertEquals("PHOTO-1", saved.captured.photoId)
             coVerify {
-                syncQueueManager.enqueue(
+                syncQueueManager.queuedOperation(
                     opType = "upload_lux_reading",
                     payloadJson = """{"client_op_id":"${saved.captured.clientOpId}"}""",
                     clientOpId = saved.captured.clientOpId,
@@ -150,7 +150,7 @@ class RealLuxReadingRepositoryTest {
                 moduleId = "AA:BB:CC:DD:EE:FF",
             )
 
-            coVerify { dao.insert(capture(saved)) }
+            coVerify { dao.stage(capture(saved), any()) }
             assertEquals(12.35, saved.captured.luxValue, 0.0)
             assertEquals("[12.3,12.4,12.31,12.39,12.35]", saved.captured.samplesJson)
             assertEquals("AA:BB:CC:DD:EE:FF", saved.captured.moduleId)
@@ -164,7 +164,7 @@ class RealLuxReadingRepositoryTest {
 
             repository.record("WO-1", "POLE-1", "PHOTO-1", 12.3, Instant.parse("2026-11-23T12:42:00Z"))
 
-            coVerify { dao.insert(capture(saved)) }
+            coVerify { dao.stage(capture(saved), any()) }
             assertNull(saved.captured.samplesJson)
             assertNull(saved.captured.moduleId)
             assertNull(saved.captured.sensorHeightM)

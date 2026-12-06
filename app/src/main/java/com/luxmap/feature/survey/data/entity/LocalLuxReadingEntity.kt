@@ -20,4 +20,5 @@ data class LocalLuxReadingEntity(
     val samplesJson: String? = null,
     val moduleId: String? = null,
     val sensorHeightM: Double? = null,
+    val waiverReason: String? = null,
 )

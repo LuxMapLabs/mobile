@@ -36,25 +36,14 @@ class UploadLuxReadingSyncHandler
         override suspend fun handle(payloadJson: String): SyncOpResult {
             val payload = Json.decodeFromString<LuxReadingSyncPayload>(payloadJson)
             val reading = dao.byId(payload.clientOpId) ?: return SyncOpResult.Done
-            if (reading.serverLuxId != null) return SyncOpResult.Done
+            if (reading.serverLuxId != null || reading.waiverReason != null) return SyncOpResult.Done
             val photoLink = photoLinkFor(reading)
             if (photoLink is PhotoLink.Pending) return SyncOpResult.WaitingForDependency
             val serverPhotoId = (photoLink as? PhotoLink.Linked)?.serverPhotoId
             return try {
                 send(reading, serverPhotoId)
             } catch (e: HttpException) {
-                val errorCode = e.errorCodeOrNull()
-                if (serverPhotoId != null && errorCode in PHOTO_LINK_ERRORS) {
-                    try {
-                        send(reading, serverPhotoId = null)
-                    } catch (retry: HttpException) {
-                        failureFor(retry)
-                    } catch (retry: IOException) {
-                        retry.toSyncResult()
-                    }
-                } else {
-                    failureFor(e, errorCode)
-                }
+                failureFor(e)
             } catch (e: IOException) {
                 e.toSyncResult()
             }
@@ -116,12 +105,5 @@ class UploadLuxReadingSyncHandler
 
         companion object {
             const val OP_TYPE = "upload_lux_reading"
-            private val PHOTO_LINK_ERRORS =
-                setOf(
-                    "POLE_PHOTO_NOT_FOUND",
-                    "PHOTO_POLE_MISMATCH",
-                    "PHOTO_LUX_ALREADY_LINKED",
-                    "POLE_PHOTO_ALREADY_DECIDED",
-                )
         }
     }
