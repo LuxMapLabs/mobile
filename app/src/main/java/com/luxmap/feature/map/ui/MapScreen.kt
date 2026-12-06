@@ -839,7 +839,8 @@ fun MapScreen(
         }
     }
 
-    selectedPole?.let { pole ->
+    selectedPole?.let { picked ->
+        val pole = picked.refreshedFrom(uiState.allPolesOrEmpty(), isProposedSelection)
         PoleQuickViewBottomSheet(
             pole = pole,
             isProposedGps = isProposedSelection,
@@ -868,7 +869,8 @@ fun MapScreen(
         )
     }
 
-    selectedSegment?.let { segment ->
+    selectedSegment?.let { pickedSegment ->
+        val segment = pickedSegment.refreshedFrom(uiState.allRoadSegmentsOrEmpty())
         RoadSegmentQuickViewBottomSheet(
             segment = segment,
             visiblePoleCount = uiState.polesOrEmpty().count { it.segmentId == segment.segmentId },

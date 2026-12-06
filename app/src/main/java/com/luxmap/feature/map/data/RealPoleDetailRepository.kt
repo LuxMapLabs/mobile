@@ -28,6 +28,7 @@ class RealPoleDetailRepository
                     emit(null)
                     return@flow
                 }
+                emit(detail)
                 val asset =
                     try {
                         assetsApi.pole(poleId).pole
@@ -36,12 +37,8 @@ class RealPoleDetailRepository
                     } catch (e: Exception) {
                         null
                     }
-                emit(
-                    if (asset == null) {
-                        detail
-                    } else {
-                        detail.copy(externalRef = asset.externalRef, nearSensitivePoi = asset.nearSensitivePoi)
-                    },
-                )
+                if (asset != null) {
+                    emit(detail.copy(externalRef = asset.externalRef, nearSensitivePoi = asset.nearSensitivePoi))
+                }
             }
     }

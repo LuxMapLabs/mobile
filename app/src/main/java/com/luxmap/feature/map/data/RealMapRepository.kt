@@ -5,6 +5,8 @@ import com.luxmap.core.network.MapApi
 import com.luxmap.core.network.UserApi
 import com.luxmap.core.network.errorMessageOrNull
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import retrofit2.HttpException
@@ -61,6 +63,8 @@ class RealMapRepository
                     loadAssetIndex()?.let { emit(dataset.withAssets(it)) }
                 } catch (e: MapBoundsUnavailableException) {
                     throw e
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: HttpException) {
                     throw Exception(e.errorMessageOrNull() ?: "Không tải được dữ liệu bản đồ", e)
                 } catch (e: IOException) {
@@ -84,28 +88,68 @@ class RealMapRepository
             }
 
         private suspend fun loadAssetIndex(): AssetIndex? =
-            try {
+            coroutineScope {
                 val poles =
-                    fetchAllPages {
-                            page ->
-                        assetsApi.poles(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.poles(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
                     }
                 val segments =
-                    fetchAllPages { page -> assetsApi.segments(page, PAGE_SIZE).let { AssetPage(it.items, it.total) } }
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.segments(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
                 val cabinets =
-                    fetchAllPages { page -> assetsApi.cabinets(page, PAGE_SIZE).let { AssetPage(it.items, it.total) } }
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.cabinets(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
                 val feeders =
-                    fetchAllPages { page -> assetsApi.feeders(page, PAGE_SIZE).let { AssetPage(it.items, it.total) } }
-                AssetIndex(
-                    poleRefs = poles.mapNotNull { p -> p.externalRef?.let { p.poleId to it } }.toMap(),
-                    segmentRefs = segments.mapNotNull { s -> s.externalRef?.let { s.segmentId to it } }.toMap(),
-                    cabinetRefs = cabinets.mapNotNull { c -> c.externalRef?.let { c.cabinetId to it } }.toMap(),
-                    feeders =
-                        feeders.associate { feeder ->
-                            val health = feeder.healthState.toFeederHealth()
-                            feeder.feederId to FeederInfo(feeder.externalRef, health, feeder.lampState.toFeederPower())
-                        },
-                )
+                    async {
+                        assetList {
+                                page ->
+                            assetsApi.feeders(page, PAGE_SIZE).let { AssetPage(it.items, it.total) }
+                        }
+                    }
+                val loaded = listOf(poles.await(), segments.await(), cabinets.await(), feeders.await())
+                if (loaded.all { it == null }) {
+                    null
+                } else {
+                    AssetIndex(
+                        poleRefs =
+                            poles.await().orEmpty().mapNotNull {
+                                    p ->
+                                p.externalRef?.let { p.poleId to it }
+                            }.toMap(),
+                        segmentRefs =
+                            segments.await().orEmpty().mapNotNull {
+                                    s ->
+                                s.externalRef?.let { s.segmentId to it }
+                            }.toMap(),
+                        cabinetRefs =
+                            cabinets.await().orEmpty().mapNotNull {
+                                    c ->
+                                c.externalRef?.let { c.cabinetId to it }
+                            }.toMap(),
+                        feeders =
+                            feeders.await().orEmpty().associate { feeder ->
+                                val health = feeder.healthState.toFeederHealth()
+                                val lamp = feeder.lampState.toFeederPower()
+                                feeder.feederId to FeederInfo(feeder.externalRef, health, lamp)
+                            },
+                    )
+                }
+            }
+
+        private suspend fun <T> assetList(fetch: suspend (Int) -> AssetPage<T>): List<T>? =
+            try {
+                fetchAllPages(fetch)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

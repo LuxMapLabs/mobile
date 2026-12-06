@@ -60,7 +60,7 @@ fun CabinetQuickViewBottomSheet(
         ) {
             QuickViewHeader(title = cabinet.name, subtitle = communeName, onClose = onDismiss)
             Column {
-                cabinet.externalRef?.let { QuickViewFactRow(label = "Mã tủ", value = it) }
+                cabinet.externalRef?.takeIf { it.isNotBlank() }?.let { QuickViewFactRow(label = "Mã tủ", value = it) }
                 cabinet.feeders.forEach { FeederRow(it) }
                 QuickViewFactRow(label = "Thiết bị IoT", value = "${cabinet.iotNodeCount} thiết bị IoT")
             }

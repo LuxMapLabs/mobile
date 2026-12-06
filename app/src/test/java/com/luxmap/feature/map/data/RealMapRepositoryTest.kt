@@ -4,17 +4,20 @@ import app.cash.turbine.test
 import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.MapApi
 import com.luxmap.core.network.UserApi
+import com.luxmap.core.theme.FeederHealth
 import com.luxmap.feature.auth.data.CommuneBboxDto
 import com.luxmap.feature.auth.data.CurrentUserResponseDto
 import com.luxmap.feature.auth.data.MapBoundsDto
 import com.luxmap.feature.auth.data.MapCenterDto
 import com.luxmap.feature.map.data.dto.AssetCabinetPageDto
+import com.luxmap.feature.map.data.dto.AssetFeederItemDto
 import com.luxmap.feature.map.data.dto.AssetFeederPageDto
 import com.luxmap.feature.map.data.dto.AssetPoleItemDto
 import com.luxmap.feature.map.data.dto.AssetPolePageDto
 import com.luxmap.feature.map.data.dto.AssetSegmentPageDto
 import com.luxmap.feature.map.data.dto.CabinetFeatureCollectionDto
 import com.luxmap.feature.map.data.dto.CabinetFeatureDto
+import com.luxmap.feature.map.data.dto.CabinetFeederDto
 import com.luxmap.feature.map.data.dto.CabinetPropertiesDto
 import com.luxmap.feature.map.data.dto.CabinetTopologyDto
 import com.luxmap.feature.map.data.dto.CommuneFeatureCollectionDto
@@ -299,6 +302,43 @@ class RealMapRepositoryTest {
 
             repository.observeGisMapDataset().test {
                 awaitItem()
+                awaitComplete()
+            }
+        }
+
+    @Test
+    fun `one failing asset list does not cost the others`() =
+        runTest {
+            val assetsApi = mockk<AssetsApi>()
+            coEvery { assetsApi.poles(any(), any()) } throws java.io.IOException("timeout")
+            coEvery { assetsApi.segments(1, 200) } returns AssetSegmentPageDto(total = 0, items = emptyList())
+            coEvery { assetsApi.cabinets(1, 200) } returns AssetCabinetPageDto(total = 0, items = emptyList())
+            coEvery { assetsApi.feeders(1, 200) } returns
+                AssetFeederPageDto(
+                    total = 1,
+                    items = listOf(AssetFeederItemDto("FDR-1", "L1", healthState = "warning", lampState = "on")),
+                )
+            val cabinet =
+                CabinetFeatureDto(
+                    type = "Feature",
+                    geometry = PoleGeometryDto(type = "Point", coordinates = listOf(105.85, 10.55)),
+                    properties =
+                        CabinetPropertiesDto(
+                            cabinetId = "CAB-1",
+                            cabinetName = "Tủ chợ",
+                            communeId = "COM-001",
+                            feeders = listOf(CabinetFeederDto(feederId = "FDR-1", powerState = "off")),
+                        ),
+                )
+            val (repository, _, mapApi) = repository(assetsApi = assetsApi)
+            coEvery { mapApi.cabinets(bbox = "105.8,10.5,105.9,10.6") } returns
+                CabinetFeatureCollectionDto("FeatureCollection", listOf(cabinet))
+
+            repository.observeGisMapDataset().test {
+                awaitItem()
+                val feeder = awaitItem().cabinets.single().feeders.single()
+                assertEquals(FeederHealth.WARNING, feeder.health)
+                assertEquals(FeederPower.ON, feeder.power)
                 awaitComplete()
             }
         }

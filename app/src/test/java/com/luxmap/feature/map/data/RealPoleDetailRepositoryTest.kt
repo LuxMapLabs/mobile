@@ -88,6 +88,7 @@ class RealPoleDetailRepositoryTest {
                 AssetPoleDetailDto(AssetPoleSummaryDto(externalRef = "TB-047", nearSensitivePoi = true))
 
             RealPoleDetailRepository(mapApi, assetsApi).observePoleDetail(POLE_ID).test {
+                assertEquals(POLE_ID, awaitItem()?.displayCode)
                 val detail = awaitItem()
                 assertEquals("TB-047", detail?.displayCode)
                 assertEquals(true, detail?.nearSensitivePoi)
