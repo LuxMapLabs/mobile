@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,18 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Directions
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Power
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,19 +34,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.common.openInMaps
-import com.luxmap.core.common.poleLampLabel
 import com.luxmap.core.theme.AssetCondition
-import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.label
@@ -70,7 +63,6 @@ import com.luxmap.feature.map.data.PoleDetailFault
 import com.luxmap.feature.map.data.PoleDetailFrame
 import com.luxmap.feature.map.data.PoleLuminancePoint
 import com.luxmap.feature.map.data.PoleRuntimePoint
-import com.luxmap.feature.workorder.ui.detail.faultTypeLabel
 import java.util.Locale
 
 @Composable
@@ -162,16 +154,10 @@ private fun PoleDetailContent(
     ) {
         PoleHeaderSection(detail)
         PriorityAlertCard(detail)
-        NavigateToPoleButton(detail = detail, onNavigateToPole = onNavigateToPole)
-        LuminanceTrendCard(detail = detail)
-        FixtureInfoSection(detail)
-        if (detail.openFaults.isNotEmpty()) {
-            OpenFaultsSection(faults = detail.openFaults)
-        }
-        // Always shown, even when empty — a small empty state instead of skipping the
-        // section entirely (Design System v3.0.1: "không để khoảng trống lớn").
         AssetPhotosSection(photos = detail.assetPhotos)
-        RecentFramesSection(frames = detail.recentFrames)
+        NavigateToPoleButton(detail = detail, onNavigateToPole = onNavigateToPole)
+        FixtureInfoSection(detail)
+        OpenFaultsSection(faults = detail.openFaults)
     }
 }
 
@@ -267,11 +253,53 @@ private fun NavigateToPoleButton(
     )
 }
 
-// Design System v3.0.1 "Thông tin nhanh" — exactly these 5 rows (no fixture_type/"Loại đèn"
-// row, unlike the previous version). Card container matches LuminanceTrendCard's style
-// (surface + outline border) for consistency between the two cards on this screen.
 @Composable
 private fun FixtureInfoSection(detail: PoleDetail) {
+    SectionCard {
+        Text(text = "Thông số kỹ thuật", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(Spacing.sm))
+        SpecRow(label = "Tuyến", value = detail.segmentName ?: "Chưa gán")
+        SpecRow(label = "Nguồn cấp", value = powerSourceLabel(detail.powerSource))
+        SpecRow(label = "Bộ đèn", value = fixtureLabel(detail))
+        SpecRow(
+            label = "Tọa độ GPS",
+            value =
+                if (detail.lat != null && detail.lng != null) {
+                    "%.5f° N\n%.5f° E".format(Locale.US, detail.lat, detail.lng)
+                } else {
+                    "Chưa có toạ độ"
+                },
+        )
+        SpecRow(label = "Lắp đặt", value = detail.installDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "—")
+        SpecRow(
+            label = "Hạn bảo hành",
+            value = detail.warrantyExpiry?.let { DateFormatUtils.formatPlainDate(it) } ?: "—",
+        )
+        detail.lifetimeAlert?.let { SpecRow(label = "Tuổi thọ", value = it) }
+        if (detail.nearSensitivePoi) {
+            SpecRow(label = "Vị trí nhạy cảm", value = "Gần trường học")
+        }
+        SpecRow(label = "Ghi chú vị trí", value = detail.note?.takeIf { it.isNotBlank() } ?: "-")
+    }
+}
+
+private fun powerSourceLabel(source: String?): String =
+    when (source) {
+        "grid" -> "Điện lưới"
+        "solar" -> "Năng lượng mặt trời"
+        else -> "-"
+    }
+
+private fun fixtureLabel(detail: PoleDetail): String {
+    val type = detail.fixtureType ?: return "Chưa lắp đèn"
+    val name = if (type == "led_road_lamp") "Đèn LED đường phố" else type
+    val watt = detail.lampWatt ?: return name
+    val count = detail.lampCount?.takeIf { it > 1 }?.let { " × $it" }.orEmpty()
+    return "$name (${watt}W$count)"
+}
+
+@Composable
+private fun SectionCard(content: @Composable () -> Unit) {
     Column(
         modifier =
             Modifier
@@ -280,162 +308,167 @@ private fun FixtureInfoSection(detail: PoleDetail) {
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .padding(Spacing.lg),
     ) {
-        Text(text = "Thông tin nhanh", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(Spacing.sm))
-        if (detail.fixtureType == null) {
-            InfoRow(icon = Icons.Rounded.Lightbulb, label = "Bộ đèn", value = "Chưa lắp đèn")
-        } else {
-            InfoRow(
-                icon = Icons.Rounded.Lightbulb,
-                label = "Bộ đèn",
-                value = poleLampLabel(detail.fixtureType, detail.lampWatt, detail.lampCount, null) ?: "—",
-            )
-            InfoRow(
-                icon = if (detail.powerSource == "solar") Icons.Rounded.WbSunny else Icons.Rounded.Power,
-                label = "Nguồn điện",
-                value = if (detail.powerSource == "solar") "Năng lượng mặt trời" else "Lưới điện",
-            )
-            InfoRow(
-                icon = Icons.Rounded.Event,
-                label = "Lắp đặt",
-                value = detail.installDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "—",
-            )
-            InfoRow(
-                icon = Icons.Rounded.VerifiedUser,
-                label = "Bảo hành",
-                value = detail.warrantyExpiry?.let { "Đến ${DateFormatUtils.formatPlainDate(it)}" } ?: "—",
-            )
-            detail.lifetimeAlert?.let {
-                InfoRow(icon = Icons.Rounded.HourglassBottom, label = "Tuổi thọ", value = it)
-            }
-        }
-        InfoRow(
-            icon = Icons.Rounded.LocationOn,
-            label = "Vị trí",
-            value =
-                if (detail.lat != null && detail.lng != null) {
-                    "%.4f, %.4f".format(Locale.US, detail.lat, detail.lng)
-                } else {
-                    "Chưa có toạ độ"
-                },
-        )
-        if (detail.nearSensitivePoi) {
-            InfoRow(icon = Icons.Rounded.Warning, label = "Vị trí nhạy cảm", value = "Gần trường, cầu")
-        }
-        if (detail.note != null) {
-            Spacer(Modifier.height(Spacing.sm))
-            Text(
-                text = detail.note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        content()
     }
 }
 
-// Icon (left) + label (small, secondary) above value (bold) — matches the "Thông tin nhanh"
-// mockup, different from the label/value-on-one-line style used elsewhere on this screen.
 @Composable
-private fun InfoRow(
-    icon: ImageVector,
+private fun SpecRow(
     label: String,
     value: String,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.Top,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(Spacing.sm))
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(text = value, style = MaterialTheme.typography.labelLarge)
-        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
 @Composable
 private fun OpenFaultsSection(faults: List<PoleDetailFault>) {
-    Column {
-        Text(text = "Sự cố đang mở (${faults.size})", style = MaterialTheme.typography.titleMedium)
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(
+                text = "Sự cố đang ghi nhận",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (faults.isNotEmpty()) {
+                StatusBadge(text = "${faults.size} sự cố", colors = AssetCondition.OUT.badgeColors())
+            }
+        }
         Spacer(Modifier.height(Spacing.sm))
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            faults.forEach { fault ->
-                FaultCard(fault = fault)
+        if (faults.isEmpty()) {
+            Text(
+                text = "Không có sự cố nào đang ghi nhận",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                faults.forEach { fault -> FaultCard(fault = fault) }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FaultCard(fault: PoleDetailFault) {
-    // Reuse OUT's badge colors for the icon circle — a fault card is always in the "something's
-    // wrong" tone regardless of the pole's overall fixture_status.
-    val iconBackground = MaterialTheme.colorScheme.errorContainer
-    val iconTint = MaterialTheme.colorScheme.error
-    Row(
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                .padding(Spacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+                .padding(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Box(
-            modifier = Modifier.size(FAULT_ICON_SIZE).background(iconBackground, CircleShape),
-            contentAlignment = Alignment.Center,
+        Text(
+            text = fault.faultId,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Warning,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(18.dp),
-            )
+            severityColors(fault.severity)?.let { colors ->
+                StatusBadge(text = severityLabel(fault.severity), colors = colors)
+            }
+            StatusBadge(text = faultStatusLabel(fault.faultStatus), colors = AssetCondition.UNKNOWN.badgeColors())
         }
-        Spacer(Modifier.width(Spacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = faultTypeLabel(fault.faultType), style = MaterialTheme.typography.labelLarge)
-            val severityLabel = fault.severity.toSeverityLabel()
-            val statusLabel = fault.faultStatus.toFaultStatusLabel()
-            Text(
-                text = "$severityLabel ($statusLabel)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(text = poleFaultTypeLabel(fault.faultType), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-private fun String.toSeverityLabel(): String =
-    when (this) {
-        "low" -> "Mức thấp"
-        "medium" -> "Mức trung bình"
-        "high" -> "Mức cao"
-        else -> this
+@Composable
+private fun severityColors(severity: String) =
+    when (severity) {
+        "critical", "high" -> AssetCondition.OUT.badgeColors()
+        "medium" -> AssetCondition.DIM.badgeColors()
+        "low" -> AssetCondition.UNKNOWN.badgeColors()
+        else -> null
     }
 
-private fun String.toFaultStatusLabel(): String =
-    when (this) {
-        "detected" -> "Đã phát hiện"
+private fun severityLabel(severity: String): String =
+    when (severity) {
+        "critical" -> "Khẩn cấp"
+        "high" -> "Cao"
+        "medium" -> "Trung bình"
+        "low" -> "Thấp"
+        else -> severity
+    }
+
+private fun faultStatusLabel(status: String): String =
+    when (status) {
+        "detected" -> "Mới phát hiện"
         "confirmed" -> "Đã xác nhận"
-        "in_progress" -> "Đang xử lý"
-        "resolved" -> "Đã xử lý"
-        else -> this
+        "in_progress" -> "Đang sửa chữa"
+        "resolved" -> "Đã khắc phục"
+        "verified" -> "Đã nghiệm thu"
+        "rejected" -> "Đã từ chối"
+        else -> status
+    }
+
+private fun poleFaultTypeLabel(type: String): String =
+    when (type) {
+        "lamp_out" -> "Đèn tắt hoàn toàn"
+        "lamp_dim" -> "Đèn mờ / Sụt quang thông"
+        "segment_outage" -> "Mất điện toàn tuyến"
+        "node_offline" -> "Cảm biến IoT mất tín hiệu"
+        "runtime_decline" -> "Suy giảm thời gian chiếu sáng"
+        "voltage_anomaly" -> "Bất thường điện áp"
+        "current_anomaly" -> "Bất thường dòng điện"
+        "iot_hardware_fault" -> "Lỗi phần cứng IoT"
+        else -> type
     }
 
 @Composable
 private fun AssetPhotosSection(photos: List<PoleAssetPhoto>) {
-    if (photos.isEmpty()) return
+    if (photos.isEmpty()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(PHOTO_PLACEHOLDER_HEIGHT)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.HideImage,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.xs))
+            Text(
+                text = "Chưa có ảnh cột đèn",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(text = "Ảnh cột đèn", style = MaterialTheme.typography.titleMedium)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -453,57 +486,8 @@ private fun AssetPhotosSection(photos: List<PoleAssetPhoto>) {
     }
 }
 
-// Always rendered, even with 0 frames — shows a small empty state instead of the section
-// disappearing entirely (Design System v3.0.1: "không để khoảng trống lớn").
-@Composable
-private fun RecentFramesSection(frames: List<PoleDetailFrame>) {
-    Column {
-        Text(text = "Ảnh khảo sát gần đây", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(Spacing.sm))
-        if (frames.isEmpty()) {
-            Text(
-                text = "Chưa có ảnh khảo sát",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                items(frames) { frame -> FrameThumbnail(frame) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FrameThumbnail(frame: PoleDetailFrame) {
-    Box(modifier = Modifier.size(FRAME_THUMBNAIL_SIZE).clip(MaterialTheme.shapes.small)) {
-        // Not tappable yet — whether tapping should open a full-size image needs BE-20's real
-        // thumbnail_url behavior confirmed first (see FM-27 note).
-        AsyncImage(
-            model = frame.thumbnailUrl,
-            contentDescription = "Ảnh khảo sát ${frame.capturedAt}",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(LuxTheme.colors.overlayOnMedia)
-                    .padding(horizontal = Spacing.xs, vertical = 4.dp),
-        ) {
-            Text(
-                text = DateFormatUtils.formatIsoDateOnly(frame.capturedAt),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White,
-            )
-        }
-    }
-}
-
 private val FRAME_THUMBNAIL_SIZE = 96.dp
-private val FAULT_ICON_SIZE = 36.dp
+private val PHOTO_PLACEHOLDER_HEIGHT = 140.dp
 
 private fun sampleDetailDim() =
     PoleDetail(
