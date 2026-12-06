@@ -37,6 +37,21 @@ class MapQuickViewTest {
         )
 
     @Test
+    fun a_normal_pole_on_a_switched_off_circuit_says_it_is_off() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleQuickViewBottomSheet(
+                    pole = pole.copy(fixtureStatus = AssetCondition.NORMAL, powerState = FeederPower.OFF),
+                    onDismiss = {},
+                    onOpenDetail = {},
+                    onNavigate = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Đang tắt").assertExists()
+    }
+
+    @Test
     fun the_pole_sheet_has_close_navigate_and_detail_actions() {
         var dismissed = 0
         var navigated = 0
@@ -52,7 +67,8 @@ class MapQuickViewTest {
             }
         }
         composeRule.onNodeWithText("POLE-0047").assertExists()
-        composeRule.onNodeWithText("Hỏng/Tắt", substring = true).assertExists()
+        composeRule.onNodeWithText("Hỏng").assertExists()
+        composeRule.onNodeWithText("Thiết bị IoT").assertDoesNotExist()
         composeRule.onNode(hasText("Đường đi") and hasClickAction()).assertTouchTargetIsAtLeast(48.dp).performClick()
         composeRule.onNode(hasText("Chi tiết") and hasClickAction()).assertTouchTargetIsAtLeast(48.dp).performClick()
         composeRule.onNodeWithContentDescription("Đóng").assertTouchTargetIsAtLeast(48.dp).performClick()

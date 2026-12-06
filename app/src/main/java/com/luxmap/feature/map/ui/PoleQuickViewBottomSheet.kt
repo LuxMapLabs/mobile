@@ -30,9 +30,7 @@ import java.util.Locale
 
 // Xem nhanh khi chạm marker (F12) — chỉ hiển thị field cần cho quyết định "có đáng ghé qua
 // không". Panel chi tiết đầy đủ (lịch sử luminance/runtime, ảnh khảo sát) là FM-27, mở qua
-// onOpenDetail. No "lux gần nhất" stat here (the real screen mockup shows one) - F07 removed
-// lux_reading from the app entirely, there is no real recent-lux value to show; the IoT presence
-// stat below uses the real hasIotNode field instead.
+// onOpenDetail.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PoleQuickViewBottomSheet(
@@ -87,7 +85,6 @@ fun PoleQuickViewBottomSheet(
                             else -> "Chưa xác định"
                         },
                 )
-                QuickViewFactRow(label = "Thiết bị IoT", value = if (pole.hasIotNode) "Có" else "Không")
             }
             if (pole.nearSensitivePoi) {
                 LuxBanner(

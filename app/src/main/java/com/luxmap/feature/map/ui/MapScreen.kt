@@ -65,6 +65,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.luxmap.core.map.MapMarkerColors
 import com.luxmap.core.map.POI_BADGE_ICON_ID
+import com.luxmap.core.map.PoleLampState
 import com.luxmap.core.map.VECTOR_STYLE_URL
 import com.luxmap.core.map.markerColorArgb
 import com.luxmap.core.map.markerIconId
@@ -1086,11 +1087,13 @@ private fun buildPoleIconLayer(): SymbolLayer =
         .withProperties(
             PropertyFactory.iconImage(
                 Expression.match(
-                    Expression.get("fixture_status"),
-                    Expression.literal(AssetCondition.UNKNOWN.markerIconId()),
-                    Expression.stop("normal", Expression.literal(AssetCondition.NORMAL.markerIconId())),
-                    Expression.stop("dim", Expression.literal(AssetCondition.DIM.markerIconId())),
-                    Expression.stop("out", Expression.literal(AssetCondition.OUT.markerIconId())),
+                    Expression.get("lamp_state"),
+                    Expression.literal(PoleLampState.UNKNOWN.markerIconId()),
+                    Expression.stop("on", Expression.literal(PoleLampState.ON.markerIconId())),
+                    Expression.stop("normal", Expression.literal(PoleLampState.NORMAL.markerIconId())),
+                    Expression.stop("off", Expression.literal(PoleLampState.OFF.markerIconId())),
+                    Expression.stop("dim", Expression.literal(PoleLampState.DIM.markerIconId())),
+                    Expression.stop("out", Expression.literal(PoleLampState.OUT.markerIconId())),
                 ),
             ),
             PropertyFactory.iconSize(selectedIconSizeExpression(NO_SELECTION_SENTINEL)),

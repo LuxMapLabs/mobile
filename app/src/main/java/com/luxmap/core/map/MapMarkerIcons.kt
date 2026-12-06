@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.core.content.ContextCompat
 import com.luxmap.R
-import com.luxmap.core.theme.AssetCondition
 import org.maplibre.android.maps.Style
 
 const val POI_BADGE_ICON_ID = "poi_badge_icon"
@@ -20,13 +19,15 @@ const val MARKER_NORMAL_ICON_ID = "marker_icon_normal"
 const val MARKER_DIM_ICON_ID = "marker_icon_dim"
 const val MARKER_OUT_ICON_ID = "marker_icon_out"
 const val MARKER_UNKNOWN_ICON_ID = "marker_icon_unknown"
+const val MARKER_OFF_ICON_ID = "marker_icon_off"
 
-fun AssetCondition.markerIconId(): String =
+fun PoleLampState.markerIconId(): String =
     when (this) {
-        AssetCondition.NORMAL -> MARKER_NORMAL_ICON_ID
-        AssetCondition.DIM -> MARKER_DIM_ICON_ID
-        AssetCondition.OUT -> MARKER_OUT_ICON_ID
-        AssetCondition.UNKNOWN -> MARKER_UNKNOWN_ICON_ID
+        PoleLampState.ON, PoleLampState.NORMAL -> MARKER_NORMAL_ICON_ID
+        PoleLampState.OFF -> MARKER_OFF_ICON_ID
+        PoleLampState.DIM -> MARKER_DIM_ICON_ID
+        PoleLampState.OUT -> MARKER_OUT_ICON_ID
+        PoleLampState.UNKNOWN -> MARKER_UNKNOWN_ICON_ID
     }
 
 // SymbolLayer icon-image needs a Bitmap already registered on the Style (style.addImage) — it
@@ -56,6 +57,9 @@ fun registerMarkerBadgeIcons(
     }
     if (style.getImage(MARKER_UNKNOWN_ICON_ID) == null) {
         style.addImage(MARKER_UNKNOWN_ICON_ID, context.drawableToBitmap(R.drawable.ic_marker_unknown))
+    }
+    if (style.getImage(MARKER_OFF_ICON_ID) == null) {
+        style.addImage(MARKER_OFF_ICON_ID, context.drawableToBitmap(R.drawable.ic_marker_off))
     }
 }
 

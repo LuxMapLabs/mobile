@@ -25,6 +25,7 @@ private fun PoleMarker.toRenderFeature() =
             RenderProperties(
                 poleId = poleId,
                 fixtureStatus = fixtureStatus.toGeoJsonValue(),
+                lampState = lampState.wire,
                 hasIotNode = hasIotNode,
                 nearSensitivePoi = nearSensitivePoi,
             ),
@@ -61,6 +62,7 @@ private data class RenderGeometry(
 private data class RenderProperties(
     @SerialName("pole_id") val poleId: String,
     @SerialName("fixture_status") val fixtureStatus: String,
+    @SerialName("lamp_state") val lampState: String,
     @SerialName("has_iot_node") val hasIotNode: Boolean,
     @SerialName("near_sensitive_poi") val nearSensitivePoi: Boolean,
 )

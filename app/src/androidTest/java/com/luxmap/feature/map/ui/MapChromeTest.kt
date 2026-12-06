@@ -95,9 +95,10 @@ class MapChromeTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Đang đóng"))
             .performClick()
         listOf(
-            "Đạt chuẩn",
+            "Đang bật",
+            "Đang tắt",
             "Đèn mờ",
-            "Hỏng/Tắt",
+            "Hỏng",
             "Chưa quét",
             "Gần trường, cầu",
             "Tuyến bình thường",
@@ -161,8 +162,8 @@ class MapChromeTest {
                 )
             }
         }
-        composeRule.onNode(hasText("Đạt chuẩn", substring = true) and hasClickAction()).assertIsSelected()
-        composeRule.onNode(hasText("Hỏng/Tắt", substring = true) and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Bình thường", substring = true) and hasClickAction()).assertIsSelected()
+        composeRule.onNode(hasText("Hỏng", substring = true) and hasClickAction()).assertIsSelected()
         composeRule.onNode(hasText("Đèn mờ", substring = true) and hasClickAction()).assertIsNotSelected()
         composeRule.onNode(hasText("Chưa quét", substring = true) and hasClickAction()).assertIsNotSelected()
     }
