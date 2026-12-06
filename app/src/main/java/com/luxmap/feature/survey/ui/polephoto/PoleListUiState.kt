@@ -66,6 +66,9 @@ data class PoleListRowState(
 
     val confirmedStatus: Observation?
         get() = chosenStatus?.takeIf { isAiComparisonAcknowledged && it != Observation.UNSURE }
+
+    val settledStatus: Observation?
+        get() = confirmedStatus ?: observation
 }
 
 enum class SurveyReviewGroup { NEEDS_CONFIRMATION, MATCHES_AI, AWAITING_AI }
@@ -132,7 +135,7 @@ sealed interface PoleListUiState {
         val segmentLabel: String?
             get() = poles.mapNotNull { it.identification?.segmentLabel }.distinct().singleOrNull()
 
-        fun countOf(observation: Observation) = poles.count { it.skipReason == null && it.observation == observation }
+        fun countOf(observation: Observation) = poles.count { it.skipReason == null && it.settledStatus == observation }
 
         private companion object {
             val PENDING_UPLOAD = setOf(SyncStatus.QUEUED_OFFLINE, SyncStatus.QUEUED_ONLINE, SyncStatus.SYNCING)
