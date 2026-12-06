@@ -50,6 +50,7 @@ class RealWorkOrderDetailRepository
         override suspend fun start(workOrderId: String): Result<WorkOrderDetail> =
             runCatching {
                 val dto = workOrdersApi.start(workOrderId)
+                poleGpsDetailSync.store(dto)
                 save(dto)
                 syncQueueManager.confirmStart(workOrderId)
                 dto.toWorkOrderDetail()
