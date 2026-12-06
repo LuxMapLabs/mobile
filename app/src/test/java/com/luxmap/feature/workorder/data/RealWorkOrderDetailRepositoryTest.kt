@@ -242,4 +242,28 @@ class RealWorkOrderDetailRepositoryTest {
 
             coVerify(exactly = 2) { queue.confirmStart(WORK_ORDER_ID) }
         }
+
+    @Test
+    fun `a pole GPS order started online still shows as started when it is reopened offline`() =
+        runTest {
+            val workOrdersApi = mockk<WorkOrdersApi>()
+            var stored: WorkOrderDetailDto? = null
+            val sync =
+                mockk<PoleGpsDetailSync> {
+                    coEvery { store(any()) } answers { stored = firstArg() }
+                    coEvery { cached(WORK_ORDER_ID) } answers { stored }
+                }
+            val assigned = detailDto().copy(taskKind = "pole_gps_update", allowedActions = listOf("start"))
+            coEvery { workOrdersApi.detail(WORK_ORDER_ID) } returns assigned andThenThrows IOException("offline")
+            coEvery { workOrdersApi.start(WORK_ORDER_ID) } returns
+                assigned.copy(woStatus = "in_progress", allowedActions = listOf("complete"))
+            val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
+
+            repository.observeWorkOrderDetail(WORK_ORDER_ID).first()
+            repository.start(WORK_ORDER_ID)
+            val reopened = repository.observeWorkOrderDetail(WORK_ORDER_ID).first()
+
+            assertEquals("in_progress", reopened?.woStatus)
+            assertEquals(false, "start" in reopened!!.allowedActions)
+        }
 }

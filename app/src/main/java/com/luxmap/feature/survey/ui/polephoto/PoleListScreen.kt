@@ -1,5 +1,6 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,11 +18,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Help
@@ -31,11 +36,10 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +55,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -80,6 +87,7 @@ import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
+import kotlinx.coroutines.delay
 
 @Composable
 fun PoleListRoute(
@@ -170,19 +178,24 @@ fun PoleListScreen(
         }
     }
     val listState = state as? PoleListUiState.Success
+    var savedNotice by remember { mutableStateOf<SavedPoleNotice?>(null) }
     LaunchedEffect(savedPoleToAnnounce, listState != null) {
         val savedId = savedPoleToAnnounce ?: return@LaunchedEffect
         val poles = listState?.poles ?: return@LaunchedEffect
-        val savedLabel = poles.firstOrNull { it.poleId == savedId }?.displayCode ?: savedId
-        val next = poles.firstOrNull { !it.isCovered && it.poleId != savedId }
-        val result =
-            snackbarHostState.showSnackbar(
-                message = "Đã lưu $savedLabel",
-                actionLabel = next?.let { "Chụp ${it.displayCode}" },
-                duration = SnackbarDuration.Long,
+        val saved = poles.firstOrNull { it.poleId == savedId }
+        savedNotice =
+            SavedPoleNotice(
+                label = saved?.displayCode ?: savedId,
+                observation = saved?.observation,
+                next = poles.firstOrNull { !it.isCovered && it.poleId != savedId },
             )
         savedPoleToAnnounce = null
-        if (result == SnackbarResult.ActionPerformed && next != null) captureNext(next)
+    }
+    LaunchedEffect(savedNotice) {
+        if (savedNotice != null) {
+            delay(SAVED_NOTICE_MILLIS)
+            savedNotice = null
+        }
     }
     val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
     Scaffold(
@@ -197,16 +210,28 @@ fun PoleListScreen(
         bottomBar = {
             if (state is PoleListUiState.Success) {
                 val nextPole = state.nextRemainingPole
-                PoleListBottomBar(
-                    remaining = state.remainingCount,
-                    nextPole = nextPole,
-                    showChangeMethod = nextPole != null && canReuseCaptureMethod(nextPole),
-                    status = state.submissionStatus,
-                    onReopen = onReopen,
-                    onCaptureNext = ::captureNext,
-                    onChangeMethod = { reportMethodSheetPoleId = it.poleId },
-                    onTapComplete = onOpenSummary,
-                )
+                Column {
+                    savedNotice?.let { notice ->
+                        SavedPoleNoticeCard(
+                            notice = notice,
+                            onCaptureNext = {
+                                savedNotice = null
+                                notice.next?.let(::captureNext)
+                            },
+                            onDismiss = { savedNotice = null },
+                        )
+                    }
+                    PoleListBottomBar(
+                        remaining = state.remainingCount,
+                        nextPole = nextPole,
+                        showChangeMethod = nextPole != null && canReuseCaptureMethod(nextPole),
+                        status = state.submissionStatus,
+                        onReopen = onReopen,
+                        onCaptureNext = ::captureNext,
+                        onChangeMethod = { reportMethodSheetPoleId = it.poleId },
+                        onTapComplete = onOpenSummary,
+                    )
+                }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -372,6 +397,81 @@ fun PoleListScreen(
                 onSkipPole(skipPoleId, reason)
             },
         )
+    }
+}
+
+private const val SAVED_NOTICE_MILLIS = 6_000L
+
+private data class SavedPoleNotice(
+    val label: String,
+    val observation: Observation?,
+    val next: PoleListRowState?,
+)
+
+@Composable
+private fun SavedPoleNoticeCard(
+    notice: SavedPoleNotice,
+    onCaptureNext: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val success = LuxTheme.colors.success
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+    ) {
+        Surface(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .testTag("saved_pole_notice")
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, success),
+            shadowElevation = 4.dp,
+        ) {
+            Column(Modifier.padding(start = Spacing.md, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.xs)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = success,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text(
+                        text = "Đã lưu ${notice.label}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    notice.observation?.let { observation ->
+                        val colors = observation.condition.badgeColors()
+                        Spacer(Modifier.width(Spacing.sm))
+                        Surface(shape = MaterialTheme.shapes.extraSmall, color = colors.background) {
+                            Text(
+                                text = observation.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.text,
+                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                            )
+                        }
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Đóng thông báo")
+                    }
+                }
+                notice.next?.let { next ->
+                    LuxTextButton(
+                        text = "Chụp ${next.displayCode}",
+                        onClick = onCaptureNext,
+                        modifier = Modifier.align(Alignment.End),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -660,7 +760,7 @@ private fun PoleProgress.badge(): Triple<BadgeColors, String, ImageVector> {
         PoleProgress.SYNCING -> sync(SyncStatus.SYNCING)
         PoleProgress.QUEUED_OFFLINE -> sync(SyncStatus.QUEUED_OFFLINE)
         PoleProgress.QUEUED_ONLINE -> sync(SyncStatus.QUEUED_ONLINE)
-        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã chốt", Icons.Rounded.EditNote)
+        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã xác nhận", Icons.Rounded.EditNote)
         PoleProgress.AWAITING_DECISION -> Triple(LuxTheme.status.kind, "Chờ duyệt", Icons.Rounded.HourglassEmpty)
         PoleProgress.UPLOADED -> sync(SyncStatus.DONE, "Đã tải lên")
     }

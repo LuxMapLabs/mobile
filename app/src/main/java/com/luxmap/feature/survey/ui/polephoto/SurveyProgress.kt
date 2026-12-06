@@ -31,13 +31,16 @@ fun surveyProgressOf(
         }
         val photo = latestByPole[poleId] ?: return@forEach
         val observation = Observation.fromWire(photo.engineerObservation)
-        if (observation != null) counts[observation] = (counts[observation] ?: 0) + 1
+        val confirmed =
+            Observation.fromWire(photo.draftFinalCvState ?: photo.finalCvState)
+                ?.takeIf { photo.aiComparisonAcknowledged && it != Observation.UNSURE }
+        (confirmed ?: observation)?.let { counts[it] = (counts[it] ?: 0) + 1 }
         val status = uploadStatuses[photo.photoId]
         val finished = status == null || status == "done" || status == "failed" || status == "conflict"
         val rejected = photo.serverPhotoId == null && finished
         val uploaded = photo.serverPhotoId != null && (status == null || status == "done")
-        val confirmed = isConclusive(photo.draftFinalCvState ?: photo.finalCvState) && uploaded
-        if (!rejected && (observation != null || confirmed)) done++
+        val reviewed = isConclusive(photo.draftFinalCvState ?: photo.finalCvState) && uploaded
+        if (!rejected && (observation != null || reviewed)) done++
     }
     return SurveyProgress(
         total = poleIds.size,

@@ -71,7 +71,7 @@ class SurveyReportNoteTest {
     }
 
     @Test
-    fun `poles settled differently on the check screen show both labels`() {
+    fun `counts use the settled status and the changed poles still show both labels`() {
         val note =
             surveyReportNote(
                 listOf(
@@ -83,7 +83,7 @@ class SurveyReportNoteTest {
             )
 
         assertEquals(
-            "Đã khảo sát 3/3 cột: sáng 1, tắt 1, không rõ 1. " +
+            "Đã khảo sát 3/3 cột: sáng 2, tắt 1, không rõ 0. " +
                 "Chốt lại ở bước kiểm tra 2 cột: P1 (Tắt → Sáng), P2 (Không rõ → Tắt).",
             note,
         )
@@ -102,7 +102,7 @@ class SurveyReportNoteTest {
             )
 
         assertEquals(
-            "Đã khảo sát 3/3 cột: sáng 1, tắt 1, không rõ 1. " +
+            "Đã khảo sát 3/3 cột: sáng 2, tắt 1, không rõ 0. " +
                 "Chốt lại ở bước kiểm tra 1 cột: P3 (Không rõ → Sáng). Chưa đối chiếu AI 1 cột: P1.",
             note,
         )

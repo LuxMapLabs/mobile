@@ -13,7 +13,7 @@ internal fun surveyReportNote(
 ): String {
     val skipped = poles.filter { it.skipReason != null }
     val answered = poles.filter { it.skipReason == null }
-    val counts = answered.mapNotNull { it.observation }.groupingBy { it }.eachCount()
+    val counts = answered.mapNotNull { it.settledStatus }.groupingBy { it }.eachCount()
     val sections =
         mutableListOf(
             "Đã khảo sát ${poles.size - skipped.size}/${poles.size} cột: " +

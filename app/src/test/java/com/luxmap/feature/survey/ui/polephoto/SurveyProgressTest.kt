@@ -106,4 +106,20 @@ class SurveyProgressTest {
             reason = "Cột chưa có vị trí",
             skippedAt = Instant.parse("2026-12-03T10:00:00Z"),
         )
+
+    @Test
+    fun `a status confirmed at the check step is counted instead of the capture label`() {
+        val photo =
+            photo("P1", "on").copy(
+                serverPhotoId = "PPH-1",
+                draftFinalCvState = "off",
+                aiComparisonAcknowledged = true,
+            )
+
+        val progress = surveyProgressOf(listOf("P1"), listOf(photo), emptyList(), emptyMap())
+
+        assertEquals(0, progress.onCount)
+        assertEquals(1, progress.offCount)
+        assertEquals(1, progress.done)
+    }
 }

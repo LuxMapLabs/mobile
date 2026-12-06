@@ -86,4 +86,34 @@ class PoleListOverviewTest {
         assertNull(state(row("P1", segmentId = "S1"), row("P2", segmentId = "S2")).segmentLabel)
         assertNull(state(row("P1")).segmentLabel)
     }
+
+    @Test
+    fun `tallies follow the status the engineer settled at the check step, not the capture label`() {
+        val state =
+            PoleListUiState.Success(
+                poles =
+                    listOf(
+                        row("P1", observation = Observation.OFF).copy(
+                            isAiComparisonAcknowledged = true,
+                            chosenStatus = Observation.ON,
+                        ),
+                        row("P2", observation = Observation.OFF),
+                        row("P3", observation = Observation.ON),
+                    ),
+            )
+
+        assertEquals(2, state.onCount)
+        assertEquals(1, state.offCount)
+    }
+
+    @Test
+    fun `a status picked but not yet confirmed does not change the tallies`() {
+        val state =
+            PoleListUiState.Success(
+                poles = listOf(row("P1", observation = Observation.OFF).copy(chosenStatus = Observation.ON)),
+            )
+
+        assertEquals(0, state.onCount)
+        assertEquals(1, state.offCount)
+    }
 }

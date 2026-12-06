@@ -291,7 +291,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Đồng bộ lỗi").assertExists()
-        composeRule.onNodeWithText("Đã chốt").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã xác nhận").assertDoesNotExist()
     }
 
     @Test
@@ -541,7 +541,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Đã chốt").assertDoesNotExist()
+        composeRule.onNodeWithText("Đã xác nhận").assertDoesNotExist()
     }
 
     @Test

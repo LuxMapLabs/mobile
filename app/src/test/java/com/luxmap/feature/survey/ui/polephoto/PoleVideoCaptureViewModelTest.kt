@@ -2,6 +2,7 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.lifecycle.SavedStateHandle
 import com.luxmap.core.camera.MediaOrigin
+import com.luxmap.core.location.LocationFix
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PolePhotoRepository
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,14 +31,17 @@ import java.time.Instant
 private const val WORK_ORDER_ID = "WO-1"
 private const val POLE_ID = "POLE-1"
 
-private fun savedStateHandle(afterAi: Boolean = false) =
-    SavedStateHandle(
-        mapOf(
-            PoleVideoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
-            PoleVideoCaptureViewModel.POLE_ID_ARG to POLE_ID,
-            PoleVideoCaptureViewModel.AFTER_AI_ARG to afterAi,
-        ),
-    )
+private fun savedStateHandle(
+    afterAi: Boolean = false,
+    source: String? = null,
+) = SavedStateHandle(
+    mapOf(
+        PoleVideoCaptureViewModel.WORK_ORDER_ID_ARG to WORK_ORDER_ID,
+        PoleVideoCaptureViewModel.POLE_ID_ARG to POLE_ID,
+        PoleVideoCaptureViewModel.AFTER_AI_ARG to afterAi,
+        "source" to source,
+    ),
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PoleVideoCaptureViewModelTest {
@@ -57,7 +62,7 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -90,7 +95,7 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns null
+            coEvery { locationTracker.locate(any()) } returns LocationFix.NoSignal
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -107,7 +112,7 @@ class PoleVideoCaptureViewModelTest {
             coVerify(exactly = 0) {
                 repository.captureVideo(any(), any(), any(), any(), any(), any())
             }
-            assertTrue(vm.locationMissing.value)
+            assertEquals(LocationFix.NoSignal, vm.locationIssue.value)
             assertFalse(done)
         }
 
@@ -116,7 +121,8 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returnsMany listOf(null, LatLng(10.0, 106.0))
+            coEvery { locationTracker.locate(any()) } returnsMany
+                listOf(LocationFix.NoSignal, LocationFix.Found(LatLng(10.0, 106.0)))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -143,7 +149,7 @@ class PoleVideoCaptureViewModelTest {
                     observation = "on",
                 )
             }
-            assertFalse(vm.locationMissing.value)
+            assertNull(vm.locationIssue.value)
             assertTrue(done)
         }
 
@@ -155,7 +161,7 @@ class PoleVideoCaptureViewModelTest {
                 repository.captureVideo(any(), any(), any(), any(), any(), any())
             } throws RuntimeException("disk full")
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -181,7 +187,7 @@ class PoleVideoCaptureViewModelTest {
                 repository.captureVideo(any(), any(), any(), any(), any(), any())
             } throws RuntimeException("disk full") andThen savedMedia()
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -223,7 +229,7 @@ class PoleVideoCaptureViewModelTest {
             } returns savedMedia()
             val luxRepository = mockk<LuxReadingRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -248,7 +254,7 @@ class PoleVideoCaptureViewModelTest {
             } returns savedMedia()
             val luxRepository = mockk<LuxReadingRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -273,7 +279,7 @@ class PoleVideoCaptureViewModelTest {
             } throws RuntimeException("disk full")
             val luxRepository = mockk<LuxReadingRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(),
@@ -385,7 +391,7 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm = videoViewModel(repository, locationTracker)
             vm.onGalleryOrigin(MediaOrigin(null, null, null))
             val file = File("x.mp4")
@@ -407,6 +413,61 @@ class PoleVideoCaptureViewModelTest {
         }
 
     @Test
+    fun `a gallery clip without a time is still saved, stamped with the save time`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm =
+                PoleVideoCaptureViewModel(
+                    savedStateHandle(source = "gallery"),
+                    repository,
+                    mockk(),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+            vm.onGalleryOrigin(MediaOrigin(10.97, 106.49, null))
+            val file = File("x.mp4")
+
+            vm.onVideoCaptured(file, "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(vm.saveFailed.value)
+            coVerify {
+                repository.captureVideo(
+                    workOrderId = WORK_ORDER_ID,
+                    poleId = POLE_ID,
+                    filePath = file.absolutePath,
+                    lat = 10.97,
+                    lng = 106.49,
+                    observation = "on",
+                    capturedAt = null,
+                    fileCapturedAt = null,
+                )
+            }
+        }
+
+    @Test
+    fun `a gallery clip whose metadata was never read is not saved`() =
+        runTest {
+            val repository = mockk<PolePhotoRepository>(relaxed = true)
+            val vm =
+                PoleVideoCaptureViewModel(
+                    savedStateHandle(source = "gallery"),
+                    repository,
+                    mockk(),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+
+            vm.onVideoCaptured(File("x.mp4"), "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertTrue(vm.saveFailed.value)
+            coVerify(exactly = 0) {
+                repository.captureVideo(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            }
+        }
+
+    @Test
     fun `a gallery clip older than a day raises the time notice`() =
         runTest {
             val vm = videoViewModel(mockk(relaxed = true), mockk())
@@ -422,7 +483,7 @@ class PoleVideoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PoleVideoCaptureViewModel(
                     savedStateHandle(afterAi = true),

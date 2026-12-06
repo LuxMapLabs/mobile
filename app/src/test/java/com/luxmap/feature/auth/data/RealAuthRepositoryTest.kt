@@ -34,6 +34,14 @@ private val TOKENS =
         expires_in = 3600,
     )
 
+private fun jwt(role: String): String {
+    val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+    val payload = encoder.encodeToString("""{"sub":"USR-003","role":"$role"}""".toByteArray())
+    return "h.$payload.s"
+}
+
+private val MANAGER_TOKENS = TOKENS.copy(access_token = jwt("manager"))
+
 class RealAuthRepositoryTest {
     @Test
     fun `new login clears previous identity and history cache but no pending work tables`() =
@@ -161,5 +169,69 @@ class RealAuthRepositoryTest {
 
             assertEquals(LoginFailureReason.RateLimited, failure?.reason)
             assertEquals("Đăng nhập sai quá nhiều lần nên tạm bị khoá. Đợi ít phút rồi thử lại.", failure?.message)
+        }
+
+    @Test
+    fun `a manager account gets the same answer as a wrong password and its new session is revoked`() =
+        runTest {
+            val auth = mockk<AuthApi>()
+            val tokens = mockk<TokenStore>(relaxed = true)
+            coEvery { auth.login(any()) } returns MANAGER_TOKENS
+            coJustRun { auth.logout(any()) }
+
+            val result =
+                RealAuthRepository(auth, tokens, mockk(relaxed = true), mockk(relaxed = true))
+                    .login("engineer", "password", true)
+
+            val failure = result.exceptionOrNull() as LoginFailedException
+            assertEquals(LoginFailureReason.InvalidCredentials, failure.reason)
+            assertEquals("Sai tên đăng nhập hoặc mật khẩu.", failure.message)
+            coVerify(exactly = 0) { tokens.saveSession(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { auth.logout(LogoutRequestDto("refresh-1")) }
+        }
+
+    @Test
+    fun `a manager Google account gets the same answer as an unknown Google account`() =
+        runTest {
+            val auth = mockk<AuthApi>()
+            val tokens = mockk<TokenStore>(relaxed = true)
+            coEvery { auth.google(any()) } returns MANAGER_TOKENS
+            coJustRun { auth.logout(any()) }
+
+            val result =
+                RealAuthRepository(auth, tokens, mockk(relaxed = true), mockk(relaxed = true))
+                    .loginWithGoogle("id-token", rememberMe = true, displayName = "m@luxmap.vn")
+
+            assertEquals(
+                LoginFailureReason.GoogleSignInFailed,
+                (result.exceptionOrNull() as LoginFailedException).reason,
+            )
+            coVerify(exactly = 0) { tokens.saveSession(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a remembered manager session from before is ended when the app starts`() =
+        runTest {
+            val auth = mockk<AuthApi>(relaxed = true)
+            val tokens = mockk<TokenStore>(relaxed = true)
+            coEvery { tokens.currentTokens() } returns
+                com.luxmap.core.security.SessionTokens(jwt("manager"), "refresh-1", 1)
+
+            RealAuthRepository(auth, tokens, mockk(relaxed = true), mockk(relaxed = true)).endSessionIfNotRemembered()
+
+            coVerify(exactly = 1) { tokens.clear() }
+        }
+
+    @Test
+    fun `a field engineer session is kept when the app starts`() =
+        runTest {
+            val auth = mockk<AuthApi>(relaxed = true)
+            val tokens = mockk<TokenStore>(relaxed = true)
+            coEvery { tokens.currentTokens() } returns
+                com.luxmap.core.security.SessionTokens(jwt("field_engineer"), "refresh-1", 1)
+
+            RealAuthRepository(auth, tokens, mockk(relaxed = true), mockk(relaxed = true)).endSessionIfNotRemembered()
+
+            coVerify(exactly = 0) { tokens.clear() }
         }
 }

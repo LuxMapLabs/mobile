@@ -659,7 +659,7 @@ class PolePhotoResultScreenTest {
         composeRule.onNodeWithText("Sáng").assertExists()
         composeRule.onNodeWithText("Tắt").assertExists()
         composeRule.onNodeWithText("Tin cậy cao (92%)").assertExists()
-        composeRule.onNodeWithText("Đã chốt: Tắt").assertExists()
+        composeRule.onNodeWithText("Đã xác nhận: Tắt").assertExists()
         composeRule.onNodeWithText("Đã đồng bộ").assertExists()
         composeRule.onNodeWithTag("ai_verdict_label").assertDoesNotExist()
     }
