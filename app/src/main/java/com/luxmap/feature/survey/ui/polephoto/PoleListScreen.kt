@@ -154,9 +154,11 @@ fun PoleListScreen(
     var viewingPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastCaptureMethod by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
 
+    fun canReuseCaptureMethod(pole: PoleListRowState) = !pole.isMissingLocation && lastCaptureMethod != null
+
     fun captureNext(pole: PoleListRowState) {
         when {
-            pole.isMissingLocation || lastCaptureMethod == null -> reportMethodSheetPoleId = pole.poleId
+            !canReuseCaptureMethod(pole) -> reportMethodSheetPoleId = pole.poleId
             lastCaptureMethod == "video" -> onCaptureVideo(pole.poleId, PoleVideoCaptureSource.CAMERA)
             else -> onCapturePole(pole.poleId, PolePhotoCaptureSource.CAMERA)
         }
@@ -194,9 +196,11 @@ fun PoleListScreen(
         },
         bottomBar = {
             if (state is PoleListUiState.Success) {
+                val nextPole = state.nextRemainingPole
                 PoleListBottomBar(
                     remaining = state.remainingCount,
-                    nextPole = state.nextRemainingPole,
+                    nextPole = nextPole,
+                    showChangeMethod = nextPole != null && canReuseCaptureMethod(nextPole),
                     status = state.submissionStatus,
                     onReopen = onReopen,
                     onCaptureNext = ::captureNext,
@@ -375,6 +379,7 @@ fun PoleListScreen(
 private fun PoleListBottomBar(
     remaining: Int,
     nextPole: PoleListRowState?,
+    showChangeMethod: Boolean,
     status: SurveySubmissionStatus,
     onReopen: () -> Unit,
     onCaptureNext: (PoleListRowState) -> Unit,
@@ -421,11 +426,13 @@ private fun PoleListBottomBar(
                             branded = true,
                             modifier = Modifier.fillMaxWidth().testTag("capture_next_pole"),
                         )
-                        LuxTextButton(
-                            text = "Đổi cách khảo sát",
-                            onClick = { onChangeMethod(nextPole) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (showChangeMethod) {
+                            LuxTextButton(
+                                text = "Đổi cách khảo sát",
+                                onClick = { onChangeMethod(nextPole) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     } else {
                         PrimaryButton(
                             text = "Kiểm tra & gửi",
