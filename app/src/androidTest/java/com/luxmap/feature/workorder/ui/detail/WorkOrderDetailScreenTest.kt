@@ -1,10 +1,21 @@
 package com.luxmap.feature.workorder.ui.detail
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,11 +28,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.WorkOrderPoleLocation
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
@@ -30,6 +45,8 @@ import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
+import com.luxmap.feature.workorder.ui.detail.sections.POLE_GPS_REPORT_OVERVIEW_TAG
+import com.luxmap.feature.workorder.ui.detail.sections.poleGpsRowTag
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -37,6 +54,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 
@@ -106,6 +124,13 @@ private fun fault(
 class WorkOrderDetailScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
+    private val inSheet = hasAnyAncestor(hasTestTag(SUBMIT_SHEET_TAG))
+
+    private fun realPhoto(name: String): String =
+        File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "$name.jpg")
+            .apply { writeBytes(byteArrayOf(1)) }
+            .absolutePath
+
     private fun setContent(
         uiState: WorkOrderDetailUiState,
         onStart: () -> Unit = {},
@@ -127,31 +152,39 @@ class WorkOrderDetailScreenTest {
         onOpenSurvey: (String) -> Unit = {},
         onPullRefresh: () -> Unit = {},
         surveyProgress: SurveyProgress? = null,
+        compact: Boolean = false,
     ) {
         composeRule.setContent {
-            LuxMapTheme {
-                WorkOrderDetailScreen(
-                    uiState = uiState,
-                    onBack = onBack,
-                    onRetry = onRetry,
-                    onOpenSurvey = onOpenSurvey,
-                    surveyProgress = surveyProgress,
-                    onStart = onStart,
-                    onNavigateFault = onNavigateFault,
-                    onReportNoteChanged = onReportNoteChanged,
-                    onMaterialsUsedChanged = onMaterialsUsedChanged,
-                    onFaultOutcomeSelected = onFaultOutcomeSelected,
-                    onSubmit = onSubmit,
-                    submitEvents = submitEvents,
-                    onOpenMap = onOpenMap,
-                    onCaptureEvidence = onCaptureEvidence,
-                    onRemoveEvidence = onRemoveEvidence,
-                    onRecoverEvidence = onRecoverEvidence,
-                    onOpenPdf = onOpenPdf,
-                    onMeasurePole = onMeasurePole,
-                    onRetryAttachment = onRetryAttachment,
-                    onPullRefresh = onPullRefresh,
-                )
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides if (compact) Density(density.density, 1.3f) else density,
+            ) {
+                Box(if (compact) Modifier.size(320.dp, 568.dp) else Modifier.fillMaxSize()) {
+                    LuxMapTheme {
+                        WorkOrderDetailScreen(
+                            uiState = uiState,
+                            onBack = onBack,
+                            onRetry = onRetry,
+                            onOpenSurvey = onOpenSurvey,
+                            surveyProgress = surveyProgress,
+                            onStart = onStart,
+                            onNavigateFault = onNavigateFault,
+                            onReportNoteChanged = onReportNoteChanged,
+                            onMaterialsUsedChanged = onMaterialsUsedChanged,
+                            onFaultOutcomeSelected = onFaultOutcomeSelected,
+                            onSubmit = onSubmit,
+                            submitEvents = submitEvents,
+                            onOpenMap = onOpenMap,
+                            onCaptureEvidence = onCaptureEvidence,
+                            onRemoveEvidence = onRemoveEvidence,
+                            onRecoverEvidence = onRecoverEvidence,
+                            onOpenPdf = onOpenPdf,
+                            onMeasurePole = onMeasurePole,
+                            onRetryAttachment = onRetryAttachment,
+                            onPullRefresh = onPullRefresh,
+                        )
+                    }
+                }
             }
         }
     }
@@ -903,7 +936,7 @@ class WorkOrderDetailScreenTest {
                                 3.0,
                                 java.time.Instant.ofEpochSecond(1),
                                 com.luxmap.feature.workorder.polegps.data.MeasurementSource.DEVICE,
-                                photoFilePath = "/data/local/tmp/p1.jpg",
+                                photoFilePath = realPhoto("p1"),
                             ),
                         ),
                 ),
@@ -977,7 +1010,7 @@ class WorkOrderDetailScreenTest {
                         accuracyM = 3.0,
                         capturedAt = Instant.ofEpochSecond(1),
                         source = MeasurementSource.DEVICE,
-                        photoFilePath = "/data/local/tmp/p1.jpg",
+                        photoFilePath = realPhoto("p1"),
                         corridor = corridor,
                     ),
                 ),
@@ -1008,8 +1041,128 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = corridorState(CorridorCheck.Outside(31.0)))
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
         composeRule.onNodeWithText("Nộp báo cáo?").assertExists()
-        composeRule.onNodeWithText("Ngoài hành lang 25 m").assertExists()
-        composeRule.onNodeWithText("1 cột").assertExists()
+        composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
+    }
+
+    private val gpsTakenAt = Instant.parse("2026-12-01T19:00:00Z")
+
+    private val onOverview = hasAnyAncestor(hasTestTag(POLE_GPS_REPORT_OVERVIEW_TAG))
+
+    private fun gpsPole(
+        poleId: String,
+        lat: Double = 10.5,
+        source: MeasurementSource = MeasurementSource.DEVICE,
+        photo: String? = realPhoto(poleId),
+        corridor: CorridorCheck = CorridorCheck.Inside(4.0),
+    ) = PoleMeasurement(poleId, lat, 106.0, 4.0, gpsTakenAt, source, photoFilePath = photo, corridor = corridor)
+
+    private fun reworkState(isOnline: Boolean = true): WorkOrderDetailUiState.Success {
+        val order = listOf("P-3", "P-4", "P-5", "P-6", "P-1", "P-2")
+        return WorkOrderDetailUiState.Success(
+            detail =
+                poleGpsDetail(poleIds = order).copy(
+                    reviewNote = "Đo lại 2 cột đầu tuyến",
+                    poleLocations =
+                        listOf("P-3", "P-4", "P-5").map { WorkOrderPoleLocation(it, 10.0, 106.0, 4.0, gpsTakenAt) },
+                ),
+            isOnline = isOnline,
+            reportNote = "Đã đo lại 2 cột theo yêu cầu",
+            serverObservationPoleIds = setOf("P-3", "P-4", "P-5"),
+            poleReferences = order.mapIndexed { index, id -> PoleReference(id, index + 1, 10.0, 106.0) },
+            poleMeasurements =
+                listOf(
+                    gpsPole("P-1"),
+                    gpsPole("P-2", corridor = CorridorCheck.Outside(31.4)),
+                    gpsPole("P-3", lat = 10.0, source = MeasurementSource.SERVER, photo = null),
+                    gpsPole("P-4", lat = 10.0, photo = null),
+                    gpsPole("P-5", lat = 10.0, photo = null),
+                ),
+        )
+    }
+
+    @Test
+    fun a_reworked_gps_order_counts_new_kept_and_absent_poles_the_same_on_the_order_and_the_sheet() {
+        setContent(uiState = reworkState(), compact = true)
+
+        composeRule.onNode(onOverview and hasText("Đo lần này") and hasText("2 cột")).performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNode(onOverview and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
+        composeRule.onNode(onOverview and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
+        composeRule.onNode(onOverview and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).assertExists()
+        composeRule.onNode(onOverview and hasText("P-2 · cách tuyến 31.4 m")).assertExists()
+        composeRule.onNodeWithText("5/6 cột trong báo cáo").assertExists()
+
+        composeRule.onNodeWithText("Nộp báo cáo").performClick()
+
+        composeRule.onNode(inSheet and hasText("Đo lần này") and hasText("2 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNode(inSheet and hasText("P-2 · cách tuyến 31.4 m")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun an_outside_pole_in_the_submit_sheet_leads_back_to_its_row() {
+        setContent(uiState = reworkState(), compact = true)
+        composeRule.onNodeWithTag(poleGpsRowTag("P-2")).assertIsNotDisplayed()
+
+        composeRule.onNodeWithText("Nộp báo cáo").performClick()
+        composeRule.onNode(inSheet and hasContentDescription("Xem cột P-2")).performScrollTo().performClick()
+
+        composeRule.onNodeWithText("Nộp báo cáo?").assertDoesNotExist()
+        composeRule.onNodeWithTag(poleGpsRowTag("P-2")).assertIsDisplayed()
+    }
+
+    @Test
+    fun an_outside_pole_in_the_order_overview_scrolls_to_its_row() {
+        setContent(uiState = reworkState(), compact = true)
+        val show = composeRule.onNode(onOverview and hasContentDescription("Xem cột P-2")).performScrollTo()
+        composeRule.onNodeWithTag(poleGpsRowTag("P-2")).assertIsNotDisplayed()
+
+        show.performClick()
+
+        composeRule.onNodeWithTag(poleGpsRowTag("P-2")).assertIsDisplayed()
+    }
+
+    @Test
+    fun missing_and_unverified_photos_are_named_apart_and_keep_submit_locked() {
+        val base = reworkState(isOnline = false)
+        setContent(
+            uiState =
+                base.copy(
+                    serverObservationPoleIds = null,
+                    poleMeasurements =
+                        base.poleMeasurements.map {
+                            if (it.poleId == "P-1") it.copy(photoFilePath = "/gone/p1.jpg") else it
+                        },
+                ),
+            compact = true,
+        )
+
+        composeRule.onNode(onOverview and hasText("Thiếu ảnh: P-1")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(onOverview and hasText("Chưa xác minh ảnh: P-3, P-4, P-5", substring = true))
+            .assertExists()
+        composeRule.onNodeWithText("Còn 1 cột thiếu ảnh").assertExists()
+        composeRule.onNodeWithText("Nộp báo cáo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun the_submit_sheet_tells_an_offline_engineer_the_report_waits_for_signal() {
+        setContent(uiState = reworkState(isOnline = false))
+        composeRule.onNodeWithText("Nộp báo cáo").performClick()
+        composeRule.onNode(inSheet and hasText("Báo cáo được lưu trên máy và tự gửi khi có mạng.", substring = true))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun the_submit_sheet_has_no_offline_note_when_online() {
+        setContent(uiState = reworkState(isOnline = true))
+        composeRule.onNodeWithText("Nộp báo cáo").performClick()
+        composeRule.onNodeWithText("Nộp báo cáo?").assertExists()
+        composeRule.onNode(inSheet and hasText("tự gửi khi có mạng", substring = true)).assertDoesNotExist()
     }
 
     @Test
