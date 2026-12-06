@@ -12,6 +12,7 @@ object AttachmentStatusColumn {
 }
 
 const val PHOTO_MISSING_ON_SERVER = "missing_on_server"
+const val PHOTO_REPLACEMENT_REQUIRED = "replacement_required"
 
 object MeasurementSourceColumn {
     const val DEVICE = "device"

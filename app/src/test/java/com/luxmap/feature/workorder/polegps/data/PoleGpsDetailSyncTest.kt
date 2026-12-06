@@ -47,9 +47,9 @@ class PoleGpsDetailSyncTest {
             val items = slot<List<LocalWorkOrderAttachmentEntity>>()
             val prefill = slot<List<LocalPoleGpsMeasurementEntity>>()
             coEvery { dao.replaceAttachments("WO-1", capture(items)) } returns Unit
-            coEvery { dao.insertServerMeasurements(capture(prefill)) } returns Unit
+            coEvery { dao.replaceServerMeasurements(any(), capture(prefill)) } returns Unit
             sync.store(dto())
-            coVerify { dao.upsertOrder(any()) }
+            coVerify { dao.replaceServerMeasurements(any(), any()) }
             assertEquals(AttachmentStatusColumn.PENDING, items.captured.single().status)
             assertEquals(MeasurementSourceColumn.SERVER, prefill.captured.single().source)
             verify { scheduler.schedule("WO-1") }
@@ -59,10 +59,11 @@ class PoleGpsDetailSyncTest {
     fun `prefill keeps the lamp label reported before a return and null when not observed`() =
         runTest {
             val prefill = slot<List<LocalPoleGpsMeasurementEntity>>()
-            coEvery { dao.insertServerMeasurements(capture(prefill)) } returns Unit
+            coEvery { dao.replaceServerMeasurements(any(), capture(prefill)) } returns Unit
             val location = dto().poleLocations.single()
             sync.store(
                 dto().copy(
+                    poleIds = listOf("P-1", "P-2"),
                     poleLocations =
                         listOf(location.copy(observedLampState = "off"), location.copy(poleId = "P-2")),
                 ),
@@ -83,14 +84,14 @@ class PoleGpsDetailSyncTest {
     fun `other task kinds are ignored`() =
         runTest {
             sync.store(dto(kind = "repair"))
-            coVerify(exactly = 0) { dao.upsertOrder(any()) }
+            coVerify(exactly = 0) { dao.replaceServerMeasurements(any(), any()) }
         }
 
     @Test
     fun `cached returns the stored detail and null when missing`() =
         runTest {
             val stored = slot<LocalPoleGpsOrderEntity>()
-            coEvery { dao.upsertOrder(capture(stored)) } returns Unit
+            coEvery { dao.replaceServerMeasurements(capture(stored), any()) } returns Unit
             sync.store(dto())
             coEvery { dao.order("WO-1") } returns stored.captured
             coEvery { dao.order("WO-2") } returns null
@@ -102,7 +103,7 @@ class PoleGpsDetailSyncTest {
     fun `cached keeps the poles that accept a lamp label`() =
         runTest {
             val stored = slot<LocalPoleGpsOrderEntity>()
-            coEvery { dao.upsertOrder(capture(stored)) } returns Unit
+            coEvery { dao.replaceServerMeasurements(capture(stored), any()) } returns Unit
             sync.store(dto().copy(lampStatePoleIds = listOf("P-1")))
             coEvery { dao.order("WO-1") } returns stored.captured
             assertEquals(listOf("P-1"), sync.cached("WO-1")!!.lampStatePoleIds)

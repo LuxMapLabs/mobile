@@ -8,6 +8,7 @@ import com.luxmap.core.sync.SyncQueueEntity
 import com.luxmap.core.sync.SyncQueueManager
 import com.luxmap.feature.survey.data.dao.PoleListCacheDao
 import com.luxmap.feature.survey.data.toDomain
+import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
@@ -15,6 +16,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EvidenceSyncPayload
+import com.luxmap.feature.workorder.data.toWorkOrderPoleLocation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -43,6 +45,9 @@ data class PoleMeasurement(
     val corridor: CorridorCheck = CorridorCheck.Unknown,
     val photoMissingOnServer: Boolean = false,
     val observedLampState: ObservedLampState? = null,
+    val hasNewPhoto: Boolean = false,
+    val evidenceClientOpId: String? = null,
+    val photoReplacementRequired: Boolean = false,
 )
 
 data class PoleGpsAttachment(
@@ -76,6 +81,9 @@ private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
         corridor = corridorCheck(geomWkt, lat, lng),
         photoMissingOnServer = evidenceUploadStatus == PHOTO_MISSING_ON_SERVER,
         observedLampState = ObservedLampState.fromWire(observedLampState),
+        hasNewPhoto = evidenceUploadStatus == "pending",
+        evidenceClientOpId = evidenceClientOpId,
+        photoReplacementRequired = evidenceUploadStatus == PHOTO_REPLACEMENT_REQUIRED,
     )
 
 private fun LocalWorkOrderAttachmentEntity.toDomain() =
@@ -106,6 +114,7 @@ class PoleGpsRepository
         private val completionDao: WorkOrderCompletionDao,
         private val syncQueueManager: SyncQueueManager,
         private val assetsApi: AssetsApi,
+        private val evidenceRepository: WorkOrderEvidenceRepository,
     ) {
         fun observeMeasurements(workOrderId: String): Flow<List<PoleMeasurement>> =
             combine(dao.observeMeasurements(workOrderId), dao.observeRoute(workOrderId)) { rows, route ->
@@ -161,6 +170,7 @@ class PoleGpsRepository
         }
 
         suspend fun stageCompletion(completion: LocalWorkOrderCompletionEntity): Boolean {
+            val serverObservationPoleIds = cachedObservationPoleIds(completion.workOrderId)
             val staged =
                 database.withTransaction {
                     val previous = completionDao.completionByWorkOrderId(completion.workOrderId)
@@ -168,6 +178,7 @@ class PoleGpsRepository
                     val payload =
                         snapshotCompletion(
                             completion.workOrderId,
+                            serverObservationPoleIds,
                             resetRetryableUploads = previous?.submitStatus == "draft",
                         )
                     completionDao.insertOrReplaceCompletion(completion)
@@ -207,15 +218,20 @@ class PoleGpsRepository
         suspend fun legacyCompletionPayload(completion: LocalWorkOrderCompletionEntity): CompletionSyncPayload? {
             val order = detailSync.cached(completion.workOrderId) ?: return null
             if (order.taskKind != "pole_gps_update") return null
+            val serverObservationPoleIds = cachedObservationPoleIds(completion.workOrderId)
             return database.withTransaction {
-                val payload = snapshotCompletion(completion.workOrderId)
+                val payload = snapshotCompletion(completion.workOrderId, serverObservationPoleIds)
                 completionDao.updateCompletionPayload(completion.clientOpId, Json.encodeToString(payload))
                 payload
             }
         }
 
+        private suspend fun cachedObservationPoleIds(workOrderId: String): Set<String>? =
+            evidenceRepository.cachedSnapshot(workOrderId)?.observationPoleIds()
+
         private suspend fun snapshotCompletion(
             workOrderId: String,
+            serverObservationPoleIds: Set<String>?,
             resetRetryableUploads: Boolean = false,
         ): CompletionSyncPayload {
             val order = checkNotNull(detailSync.cached(workOrderId)) { "Chưa có chi tiết lệnh GPS trên máy." }
@@ -237,25 +253,27 @@ class PoleGpsRepository
                         measurement.accuracyM.let { it == null || (it.isFinite() && it >= 0) },
                 ) { "Tọa độ cột không hợp lệ. Hãy đo lại." }
             }
-            measurements.firstOrNull { it.evidenceUploadStatus == PHOTO_MISSING_ON_SERVER }?.let {
-                error("Máy chủ chưa có ảnh của cột ${code(it.poleId)}. Hãy chụp lại cột này.")
-            }
-            val evidence = completionDao.evidenceForCompletion(workOrderId, "observation")
-            measurements.filter { it.source == MeasurementSourceColumn.SERVER }.forEach { measurement ->
-                check(evidence.any { it.poleId == measurement.poleId }) {
-                    "Cột ${code(measurement.poleId)} chưa có ảnh. Hãy chụp ảnh cột trước khi nộp."
+            val evidence = completionDao.evidenceWithUploadStatus(workOrderId).filter { it.kind == "observation" }
+            val previousLocations = order.poleLocations.associate { it.poleId to it.toWorkOrderPoleLocation() }
+            val uploadMeasurements =
+                measurements.map { it.toDomain(null) }.filter { measurement ->
+                    val prior = previousLocations[measurement.poleId]
+                    when (measurement.photoStatus(prior, serverObservationPoleIds, evidence)) {
+                        PolePhotoStatus.MISSING ->
+                            error("Thiếu ảnh cho cột ${code(measurement.poleId)}. Hãy chụp và đo lại.")
+                        PolePhotoStatus.UNVERIFIED ->
+                            error(
+                                "Chưa xác minh được ảnh cột ${code(measurement.poleId)}. Hãy kết nối mạng để kiểm tra.",
+                            )
+                        PolePhotoStatus.NEW_MEASUREMENT -> true
+                        PolePhotoStatus.RETAINED -> false
+                    }
                 }
-            }
             val operations = mutableListOf<SyncQueueEntity>()
             val start = completionDao.startDependency(workOrderId)
             val ids =
-                measurements.filter { it.source == MeasurementSourceColumn.DEVICE }.map { measurement ->
-                    val matching =
-                        evidence.firstOrNull {
-                            it.poleId == measurement.poleId && it.capturedAt == measurement.capturedAt &&
-                                it.lat == measurement.lat && it.lng == measurement.lng &&
-                                (measurement.photoFilePath == null || it.filePath == measurement.photoFilePath)
-                        }
+                uploadMeasurements.map { measurement ->
+                    val matching = measurement.matchingPhoto(evidence)
                     val photo =
                         matching ?: run {
                             val path = measurement.photoFilePath
@@ -311,6 +329,34 @@ class PoleGpsRepository
             poleIds: List<String>,
         ) {
             poleIds.forEach { dao.updateEvidenceUploadStatus(workOrderId, it, PHOTO_MISSING_ON_SERVER) }
+            evidenceRepository.invalidate(workOrderId)
+            try {
+                val observationPoleIds = evidenceRepository.refreshFromServer(workOrderId).observationPoleIds()
+                confirmRetainedPhotos(workOrderId, observationPoleIds)
+            } catch (_: IOException) {
+                // The rejecting response already identified the poles that need attention.
+            } catch (_: HttpException) {
+            } catch (_: SerializationException) {
+            }
+        }
+
+        // Only call after a complete server response. A cached observation can predate a rejection.
+        internal suspend fun confirmRetainedPhotos(
+            workOrderId: String,
+            observationPoleIds: Set<String>,
+        ) {
+            if (observationPoleIds.isEmpty()) return
+            database.withTransaction {
+                val order = detailSync.cached(workOrderId) ?: return@withTransaction
+                val prior = order.poleLocations.associate { it.poleId to it.toWorkOrderPoleLocation() }
+                val evidence = completionDao.evidenceWithUploadStatus(workOrderId)
+                val confirmed =
+                    dao.measurements(workOrderId).filter {
+                        it.poleId in observationPoleIds && it.evidenceUploadStatus == PHOTO_MISSING_ON_SERVER &&
+                            it.toDomain(null).isRetained(prior[it.poleId], evidence)
+                    }.map { it.poleId }
+                if (confirmed.isNotEmpty()) dao.clearMissingPhotos(workOrderId, confirmed)
+            }
         }
 
         fun observeAttachments(workOrderId: String): Flow<List<PoleGpsAttachment>> =

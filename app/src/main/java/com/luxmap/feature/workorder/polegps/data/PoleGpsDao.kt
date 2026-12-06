@@ -61,6 +61,29 @@ abstract class PoleGpsDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertServerMeasurements(items: List<LocalPoleGpsMeasurementEntity>)
 
+    @Query("DELETE FROM local_pole_gps_measurement WHERE workOrderId = :workOrderId AND source = 'server'")
+    abstract suspend fun deleteServerMeasurements(workOrderId: String)
+
+    @Transaction
+    open suspend fun replaceServerMeasurements(
+        order: LocalPoleGpsOrderEntity,
+        items: List<LocalPoleGpsMeasurementEntity>,
+    ) {
+        val missing =
+            measurements(order.workOrderId)
+                .filter {
+                    it.source == MeasurementSourceColumn.SERVER && it.evidenceUploadStatus == PHOTO_MISSING_ON_SERVER
+                }
+                .mapTo(mutableSetOf()) { it.poleId }
+        upsertOrder(order)
+        deleteServerMeasurements(order.workOrderId)
+        insertServerMeasurements(
+            items.map { row ->
+                if (row.poleId in missing) row.copy(evidenceUploadStatus = PHOTO_MISSING_ON_SERVER) else row
+            },
+        )
+    }
+
     @Query("SELECT * FROM local_pole_gps_measurement WHERE workOrderId = :workOrderId")
     abstract fun observeMeasurements(workOrderId: String): Flow<List<LocalPoleGpsMeasurementEntity>>
 
@@ -85,6 +108,15 @@ abstract class PoleGpsDao {
         workOrderId: String,
         poleId: String,
         status: String,
+    )
+
+    @Query(
+        "UPDATE local_pole_gps_measurement SET evidenceUploadStatus = NULL " +
+            "WHERE workOrderId = :workOrderId AND poleId IN (:poleIds) AND evidenceUploadStatus = 'missing_on_server'",
+    )
+    abstract suspend fun clearMissingPhotos(
+        workOrderId: String,
+        poleIds: List<String>,
     )
 
     @Query(

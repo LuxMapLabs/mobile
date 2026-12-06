@@ -57,7 +57,38 @@ class PoleGpsRepositoryTest {
     private val syncQueueManager = mockk<SyncQueueManager>(relaxed = true)
     private val assetsApi = mockk<AssetsApi>()
     private val repository =
-        PoleGpsRepository(database, dao, downloader, scheduler, sync, cache, completionDao, syncQueueManager, assetsApi)
+        PoleGpsRepository(
+            database, dao, downloader, scheduler, sync, cache, completionDao, syncQueueManager, assetsApi,
+            mockk(relaxed = true),
+        )
+
+    @Test
+    fun `a device row retains evidence only when it matches the prior server report exactly`() {
+        val at = Instant.ofEpochSecond(17)
+        val prior = com.luxmap.feature.workorder.data.WorkOrderPoleLocation("P-1", 10.0, 106.0, 3.0, at, "off")
+        val measure =
+            PoleMeasurement(
+                "P-1",
+                10.0,
+                106.0,
+                3.0,
+                at.plusNanos(234),
+                MeasurementSource.DEVICE,
+                observedLampState = ObservedLampState.OFF,
+            )
+        assertEquals(PolePhotoStatus.RETAINED, measure.photoStatus(prior, setOf("P-1"), emptyList()))
+        assertEquals(PolePhotoStatus.UNVERIFIED, measure.photoStatus(prior, null, emptyList()))
+        assertEquals(
+            PolePhotoStatus.MISSING,
+            measure.copy(hasNewPhoto = true).photoStatus(prior, setOf("P-1"), emptyList()),
+        )
+        assertEquals(PolePhotoStatus.MISSING, measure.photoStatus(prior, setOf("P-2"), emptyList()))
+        assertEquals(PolePhotoStatus.MISSING, measure.copy(lat = 10.1).photoStatus(prior, setOf("P-1"), emptyList()))
+        assertEquals(
+            PolePhotoStatus.MISSING,
+            measure.copy(observedLampState = null).photoStatus(prior, setOf("P-1"), emptyList()),
+        )
+    }
 
     private fun row(
         poleId: String,
