@@ -476,6 +476,31 @@ class CompleteWorkOrderSyncHandlerTest {
         }
 
     @Test
+    fun `a returned gps report that keeps every pole from the last round is still sent`() =
+        runTest {
+            val api = orderApi()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            coEvery { api.detail("WO-1") } returns
+                detailDto().copy(taskKind = "pole_gps_update", woStatus = "in_progress", reviewNote = "Sửa ghi chú")
+            val locations = listOf(PoleLocationRequestDto("P-1", 10.0, 106.0, 3.0, "2026-11-13T02:00:00Z"))
+            val body = slot<CompleteWorkOrderRequestDto>()
+            coEvery { api.complete("WO-1", capture(body)) } returns detailDto()
+            val handler =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+
+            val result =
+                handler.handle(
+                    Json.encodeToString(
+                        CompletionSyncPayload("WO-1", evidenceClientOpIds = emptyList(), poleLocations = locations),
+                    ),
+                )
+
+            assertEquals(SyncOpResult.Done, result)
+            assertEquals(locations, body.captured.poleLocations)
+        }
+
+    @Test
     fun `a repair order's complete request has no pole_locations field at all`() =
         runTest {
             val api = orderApi()

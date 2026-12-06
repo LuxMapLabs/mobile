@@ -113,7 +113,6 @@ import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
-import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
@@ -121,9 +120,13 @@ import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
 import com.luxmap.feature.workorder.ui.detail.sections.FeederRepairSection
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionOutcomeBadge
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionSection
+import com.luxmap.feature.workorder.ui.detail.sections.PoleFocusRequest
+import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsOutsideList
 import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsSection
 import com.luxmap.feature.workorder.ui.detail.sections.RepairCompletionSection
 import com.luxmap.feature.workorder.ui.detail.sections.SurveySection
+import com.luxmap.feature.workorder.ui.detail.sections.absentPolesNotice
+import com.luxmap.feature.workorder.ui.detail.sections.poleCountLabel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -243,6 +246,8 @@ fun WorkOrderDetailRoute(
 
 internal const val WORK_ORDER_DETAIL_PULL_REFRESH_TAG = "work_order_detail_pull_refresh"
 
+internal const val SUBMIT_SHEET_TAG = "work_order_submit_sheet"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkOrderDetailScreen(
@@ -274,6 +279,8 @@ fun WorkOrderDetailScreen(
     var showSubmitConfirm by rememberSaveable { mutableStateOf(false) }
     var showCancelSheet by rememberSaveable { mutableStateOf(false) }
     var showSubmitted by rememberSaveable { mutableStateOf(false) }
+    var poleFocus by remember { mutableStateOf<PoleFocusRequest?>(null) }
+    val showPole: (String) -> Unit = { poleId -> poleFocus = PoleFocusRequest(poleId, (poleFocus?.serial ?: 0) + 1) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -364,6 +371,8 @@ fun WorkOrderDetailScreen(
                             },
                             onOpenMap = onOpenMap,
                             feederRepair = feederRepair,
+                            poleFocus = poleFocus,
+                            onShowPole = showPole,
                         )
                     }
                 is WorkOrderDetailUiState.Empty ->
@@ -393,6 +402,10 @@ fun WorkOrderDetailScreen(
             onConfirm = {
                 showSubmitConfirm = false
                 onSubmit()
+            },
+            onShowPole = { poleId ->
+                showSubmitConfirm = false
+                showPole(poleId)
             },
         )
     }
@@ -454,20 +467,27 @@ private fun submitSummaryRows(
             ),
         )
     } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
-        val measured = state.poleMeasurements.map { it.poleId }.toSet().size
-        val outside = state.poleMeasurements.count { it.corridor is CorridorCheck.Outside }
+        val summary = state.poleGpsReportSummary()
+        val outside = summary.outsideCorridor.size
         listOf(
+            SubmitSummaryRow(Icons.Rounded.PhotoCamera, primary, "Đo lần này", poleCountLabel(summary.newPoleIds.size)),
+            SubmitSummaryRow(
+                Icons.Rounded.CheckCircle,
+                primary,
+                "Giữ từ lần trước",
+                poleCountLabel(summary.retainedPoleIds.size),
+            ),
             SubmitSummaryRow(
                 Icons.Rounded.Navigation,
-                primary,
-                "Cột đã chụp",
-                "$measured/${state.poleReferences.size}",
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                "Chưa đưa vào báo cáo",
+                poleCountLabel(summary.notIncludedPoleIds.size),
             ),
             SubmitSummaryRow(
                 Icons.Rounded.Warning,
                 if (outside > 0) MaterialTheme.colorScheme.error else primary,
                 "Ngoài hành lang 25 m",
-                "$outside cột",
+                poleCountLabel(outside),
             ),
             SubmitSummaryRow(Icons.Rounded.StickyNote2, primary, "Tệp PDF", state.poleAttachments.size.toString()),
             SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Ghi chú", state.reportNote.trim().ifEmpty { "—" }),
@@ -496,11 +516,16 @@ private fun SubmitConfirmationSheet(
     state: WorkOrderDetailUiState.Success,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    onShowPole: (String) -> Unit = {},
 ) {
     val detail = state.detail
     val kind = workOrderTaskKindFromWire(detail.taskKind)
     val rows = submitSummaryRows(kind, state)
-    LuxBottomSheet(title = "Nộp báo cáo?", onDismiss = onDismiss) {
+    LuxBottomSheet(
+        title = "Nộp báo cáo?",
+        onDismiss = onDismiss,
+        contentModifier = Modifier.testTag(SUBMIT_SHEET_TAG),
+    ) {
         Text(
             text = "${kind.label()} ${detail.workOrderId}",
             style = MaterialTheme.typography.bodyMedium,
@@ -546,6 +571,28 @@ private fun SubmitConfirmationSheet(
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+        }
+        if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
+            val summary = state.poleGpsReportSummary()
+            if (summary.notIncludedPoleIds.isNotEmpty()) {
+                Text(
+                    text = absentPolesNotice(summary.notIncludedPoleIds.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            PoleGpsOutsideList(
+                outside = summary.outsideCorridor,
+                codes = state.poleReferences.associate { it.poleId to it.displayCode },
+                onShowPole = onShowPole,
+            )
+            if (!state.isOnline) {
+                Text(
+                    text = "Đang ngoại tuyến. Báo cáo được lưu trên máy và tự gửi khi có mạng.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         Text(
@@ -594,6 +641,8 @@ private fun WorkOrderDetailContent(
     onAttachmentFeedback: (String) -> Unit,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit,
     feederRepair: @Composable () -> Unit,
+    poleFocus: PoleFocusRequest? = null,
+    onShowPole: (String) -> Unit = {},
 ) {
     val detail = state.detail
     val kind = workOrderTaskKindFromWire(detail.taskKind)
@@ -648,6 +697,10 @@ private fun WorkOrderDetailContent(
                 state.localCompletion?.submitStatus in setOf("failed", "conflict") &&
                 (
                     detail.taskKind in setOf("inspection", "repair") ||
+                        (
+                            kind == WorkOrderTaskKind.POLE_GPS_UPDATE &&
+                                state.localCompletion?.submitStatus == "conflict"
+                        ) ||
                         "complete" in detail.allowedActions || detail.startFailed
                 )
             ) {
@@ -667,11 +720,23 @@ private fun WorkOrderDetailContent(
                     onOpenSurvey = { onOpenSurvey(detail.workOrderId) },
                 )
             } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
+                if (canComplete) {
+                    state.poleMeasurements.filter {
+                        it.photoReplacementRequired && it.poleId in detail.poleIds
+                    }.forEach { measurement ->
+                        val code = state.poleLabels.poleCodes[measurement.poleId] ?: measurement.poleId
+                        LuxSecondaryButton(
+                            text = "Đo lại và thay ảnh cột $code",
+                            enabled = !state.isSubmitting,
+                            onClick = { onMeasurePole(measurement.poleId) },
+                        )
+                    }
+                }
                 PoleGpsSection(
                     attachments = state.poleAttachments,
                     references = state.poleReferences,
                     measurements = state.poleMeasurements,
-                    polesMissingPhoto = state.polesMissingPhoto().toSet(),
+                    summary = state.poleGpsReportSummary(),
                     canCapture = canComplete,
                     showReport = canComplete,
                     reportNote = state.reportNote,
@@ -682,6 +747,8 @@ private fun WorkOrderDetailContent(
                     onReportNoteChanged = onReportNoteChanged,
                     onAttachmentFeedback = onAttachmentFeedback,
                     onOpenMap = onOpenMap,
+                    focusRequest = poleFocus,
+                    onShowPole = onShowPole,
                 )
             } else if (kind == WorkOrderTaskKind.INSPECTION) {
                 InspectionSection(
@@ -839,6 +906,10 @@ private fun EvidenceReconciliationActions(
             }
         }
         else -> Unit
+    }
+    if (result is EvidenceReconciliation.NeedsPhotoReplacement && result.poleIds.isNotEmpty()) {
+        val poles = result.poleIds.joinToString { state.poleLabels.poleCodes[it] ?: it }
+        Text("Mở lại báo cáo và đo lại để thay ảnh cho cột $poles.")
     }
     if (result is EvidenceReconciliation.CanReopen || result is EvidenceReconciliation.NeedsPhotoReplacement) {
         LuxSecondaryButton(text = "Mở lại báo cáo", enabled = !state.isSubmitting, onClick = { confirmReopen = true })

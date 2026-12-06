@@ -2,6 +2,7 @@ package com.luxmap.feature.workorder.data
 
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto
+import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLocationDto
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -47,6 +48,7 @@ data class WorkOrderPoleLocation(
     val lng: Double,
     val accuracyM: Double?,
     val capturedAt: Instant,
+    val observedLampState: String? = null,
 )
 
 data class WorkOrderFaultDetail(
@@ -96,17 +98,11 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
                     it.downloadUrl,
                 )
             },
-        poleLocations =
-            poleLocations.map {
-                WorkOrderPoleLocation(
-                    it.poleId,
-                    it.lat,
-                    it.lng,
-                    it.accuracyM,
-                    OffsetDateTime.parse(it.capturedAt).toInstant(),
-                )
-            },
+        poleLocations = poleLocations.map { it.toWorkOrderPoleLocation() },
     )
+
+internal fun WorkOrderPoleLocationDto.toWorkOrderPoleLocation() =
+    WorkOrderPoleLocation(poleId, lat, lng, accuracyM, OffsetDateTime.parse(capturedAt).toInstant(), observedLampState)
 
 private fun WorkOrderFaultDetailDto.toWorkOrderFaultDetail() =
     WorkOrderFaultDetail(

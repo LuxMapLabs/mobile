@@ -14,6 +14,7 @@ import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
+import com.luxmap.feature.workorder.polegps.data.observationPoleIds
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -63,6 +64,7 @@ class WorkOrderDetailViewModel
         val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
         private val serverAfterEvidenceCount = MutableStateFlow(0)
+        private val serverObservationPoleIds = MutableStateFlow<Set<String>?>(null)
         private val detailState = MutableStateFlow<WorkOrderDetail?>(null)
         private var submittedDetail: WorkOrderDetail? = null
         private val poleReferencesState =
@@ -128,6 +130,10 @@ class WorkOrderDetailViewModel
         }
 
         private suspend fun refreshServerEvidence(detail: WorkOrderDetail) {
+            if (detail.taskKind == "pole_gps_update") {
+                refreshGpsEvidence()
+                return
+            }
             if (detail.taskKind != "repair") return
             try {
                 serverAfterEvidenceCount.value = evidenceRepository.cached(workOrderId).count { it.kind == "after" }
@@ -138,6 +144,17 @@ class WorkOrderDetailViewModel
                 if (e.code() == 403 || e.code() == 404) serverAfterEvidenceCount.value = 0
             } catch (_: Exception) {
                 // Keep the last complete snapshot while the network is unavailable.
+            }
+        }
+
+        private suspend fun refreshGpsEvidence() {
+            try {
+                val poleIds = evidenceRepository.refreshFromServer(workOrderId).observationPoleIds()
+                poleGpsRepository.confirmRetainedPhotos(workOrderId, poleIds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The persisted snapshot observer keeps the last complete cache when offline.
             }
         }
 
@@ -183,6 +200,13 @@ class WorkOrderDetailViewModel
                             poleReferencesState.value = poleGpsRepository.poleReferences(workOrderId)
                         }
                         detailState.value = detail
+                        if (detail.taskKind == "pole_gps_update") {
+                            launch {
+                                evidenceRepository.observeCachedSnapshot(workOrderId).collect {
+                                    serverObservationPoleIds.value = it?.observationPoleIds()
+                                }
+                            }
+                        }
                         launch { refreshServerEvidence(detail) }
                         // Started without signal: reload once the start reaches the server, so the
                         // "Đã bắt đầu khi không có mạng" notice goes away on its own.
@@ -222,7 +246,9 @@ class WorkOrderDetailViewModel
                         )
                     }
                     .combine(serverAfterEvidenceCount) { data, count -> data to count }
-                    .collect { (data, serverCount) ->
+                    .combine(serverObservationPoleIds) { data, poleIds -> data to poleIds }
+                    .collect { (serverData, observationPoleIds) ->
+                        val (data, serverCount) = serverData
                         val (latestDetail, evidence, completion, isOnline, poleGpsData) = data
                         if (latestDetail != null) {
                             val current = _uiState.value as? WorkOrderDetailUiState.Success
@@ -237,6 +263,7 @@ class WorkOrderDetailViewModel
                                     justSubmitted = current.justSubmitted && !confirmsReturn,
                                     localEvidence = evidence,
                                     serverAfterEvidenceCount = serverCount,
+                                    serverObservationPoleIds = observationPoleIds,
                                     localCompletion = completion,
                                     isOnline = isOnline,
                                     poleMeasurements = poleGpsData.measurements,
@@ -247,6 +274,7 @@ class WorkOrderDetailViewModel
                                     detail = latestDetail,
                                     localEvidence = evidence,
                                     serverAfterEvidenceCount = serverCount,
+                                    serverObservationPoleIds = observationPoleIds,
                                     localCompletion = completion,
                                     isOnline = isOnline,
                                     poleMeasurements = poleGpsData.measurements,
@@ -435,7 +463,7 @@ class WorkOrderDetailViewModel
         fun recoverEvidenceSubmission(replace: Boolean) {
             val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
             val requiresReconciliation =
-                current.detail.taskKind in setOf("inspection", "repair") &&
+                current.detail.taskKind in setOf("inspection", "repair", "pole_gps_update") &&
                     (
                         current.localCompletion?.submitStatus == "conflict" ||
                             current.localEvidence.any { it.uploadStatus == "conflict" }

@@ -27,7 +27,22 @@ class PoleGpsDetailSync
 
         suspend fun store(dto: WorkOrderDetailDto) {
             if (dto.taskKind != POLE_GPS_UPDATE_WIRE) return
-            dao.upsertOrder(LocalPoleGpsOrderEntity(dto.workOrderId, json.encodeToString(dto), Instant.now()))
+            val order = LocalPoleGpsOrderEntity(dto.workOrderId, json.encodeToString(dto), Instant.now())
+            dao.replaceServerMeasurements(
+                order,
+                dto.poleLocations.filter { it.poleId in dto.poleIds }.map {
+                    LocalPoleGpsMeasurementEntity(
+                        dto.workOrderId,
+                        it.poleId,
+                        it.lat,
+                        it.lng,
+                        it.accuracyM,
+                        OffsetDateTime.parse(it.capturedAt).toInstant(),
+                        MeasurementSourceColumn.SERVER,
+                        observedLampState = it.observedLampState,
+                    )
+                },
+            )
             if (dto.woStatus !in ACTIVE_STATUSES) {
                 files.deleteOrder(dto.workOrderId)
                 dao.deleteAttachments(dto.workOrderId)
@@ -44,20 +59,6 @@ class PoleGpsDetailSync
                         it.downloadUrl,
                         AttachmentStatusColumn.PENDING,
                         null,
-                    )
-                },
-            )
-            dao.insertServerMeasurements(
-                dto.poleLocations.map {
-                    LocalPoleGpsMeasurementEntity(
-                        dto.workOrderId,
-                        it.poleId,
-                        it.lat,
-                        it.lng,
-                        it.accuracyM,
-                        OffsetDateTime.parse(it.capturedAt).toInstant(),
-                        MeasurementSourceColumn.SERVER,
-                        observedLampState = it.observedLampState,
                     )
                 },
             )

@@ -9,7 +9,7 @@ data class GpsFix(
     val accuracyM: Double?,
     val capturedAt: Instant,
     val elapsedRealtimeNanos: Long,
-)
+) : java.io.Serializable
 
 interface GpsFixSource {
     fun fixes(): Flow<GpsFix>

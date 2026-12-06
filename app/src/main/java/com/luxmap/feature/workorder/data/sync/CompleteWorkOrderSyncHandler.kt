@@ -10,7 +10,6 @@ import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.CompleteWorkOrderRequestDto
 import com.luxmap.feature.workorder.data.dto.FaultOutcomeRequestDto
-import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.holdsReportOf
@@ -24,8 +23,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import retrofit2.HttpException
 import java.io.IOException
-import java.time.OffsetDateTime
-import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 class CompleteWorkOrderSyncHandler
@@ -52,11 +49,9 @@ class CompleteWorkOrderSyncHandler
                     return SyncOpResult.Failed(e.message ?: "Không phục hồi được báo cáo GPS. Hãy đo lại.")
                 }
             }
-            if (payload.poleLocations != null &&
-                (payload.poleLocations!!.isEmpty() || payload.evidenceClientOpIds.isNullOrEmpty())
-            ) {
+            if (payload.poleLocations?.isEmpty() == true) {
                 dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
-                return SyncOpResult.Failed("Báo cáo GPS thiếu tọa độ hoặc liên kết ảnh. Hãy đo lại.")
+                return SyncOpResult.Failed("Báo cáo GPS thiếu tọa độ. Hãy đo lại.")
             }
             val evidenceStates =
                 payload.evidenceClientOpIds.orEmpty().associateWith {
@@ -129,8 +124,10 @@ class CompleteWorkOrderSyncHandler
                     }
                     val accepted = remote.woStatus in setOf("done", "verified")
                     val returned = remote.woStatus == "in_progress" && !remote.reviewNote.isNullOrBlank()
-                    val mayHaveBeenSent = accepted || (returned && payload.postStarted)
-                    if (mayHaveBeenSent && remote.matchesGpsReport(completion, payload.poleLocations!!)) {
+                    val mayHaveBeenSent =
+                        accepted ||
+                            (returned && payload.postStarted && remote.updatedAt != payload.baselineUpdatedAt)
+                    if (mayHaveBeenSent && remote.holdsReportOf(completion, payload)) {
                         // A manager may have returned an accepted report while the app was interrupted.
                         // Do not undo that decision by automatically POSTing the old report again.
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "synced")
@@ -170,7 +167,7 @@ class CompleteWorkOrderSyncHandler
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(POLE_EVIDENCE_REQUIRED)
                     }
-                    e.code() == 409 -> resolveConflict(payload.workOrderId, completion, error?.code)
+                    e.code() == 409 -> resolveConflict(payload, completion, error?.code)
                     e.code() in setOf(400, 403, 404) -> {
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(error?.code ?: "HTTP ${e.code()}")
@@ -185,10 +182,11 @@ class CompleteWorkOrderSyncHandler
         // A 409 also answers a repeat of a report the server already accepted (the reply was lost, or the app
         // was killed before it recorded the result). Only call it a conflict if the server holds something else.
         private suspend fun resolveConflict(
-            workOrderId: String,
+            payload: CompletionSyncPayload,
             completion: LocalWorkOrderCompletionEntity,
             errorCode: String?,
         ): SyncOpResult {
+            val workOrderId = payload.workOrderId
             val remote =
                 try {
                     api.detail(workOrderId)
@@ -197,7 +195,7 @@ class CompleteWorkOrderSyncHandler
                 } catch (e: IOException) {
                     return e.toSyncResult()
                 }
-            if (remote.woStatus in setOf("done", "verified") && remote.holdsReportOf(completion)) {
+            if (remote.woStatus in setOf("done", "verified") && remote.holdsReportOf(completion, payload)) {
                 dao.updateCompletionSubmitStatus(workOrderId, "synced")
                 return SyncOpResult.Done
             }
@@ -223,31 +221,7 @@ private fun WorkOrderDetailDto.alreadyReceived(
     completion: LocalWorkOrderCompletionEntity,
     payload: CompletionSyncPayload,
 ): Boolean {
-    if (!payload.postStarted || !holdsReportOf(completion)) return false
+    if (!payload.postStarted || !holdsReportOf(completion, payload)) return false
     val returned = woStatus == "in_progress" && !reviewNote.isNullOrBlank()
     return woStatus in setOf("done", "verified") || (returned && updatedAt != payload.baselineUpdatedAt)
 }
-
-private fun WorkOrderDetailDto.matchesGpsReport(
-    completion: LocalWorkOrderCompletionEntity,
-    expected: List<PoleLocationRequestDto>,
-): Boolean {
-    if (reportNote?.trim() != completion.reportNote.trim() ||
-        materialsUsed.orEmpty().trim() != completion.materialsUsed.orEmpty().trim() ||
-        poleLocations.size != expected.size
-    ) {
-        return false
-    }
-    val actual = poleLocations.associateBy { it.poleId }
-    return actual.size == expected.size &&
-        expected.all { sent ->
-            val received = actual[sent.poleId]
-            val sentAt = normalizedGpsTime(sent.capturedAt)
-            received != null && sentAt != null && received.lat == sent.lat && received.lng == sent.lng &&
-                received.accuracyM == sent.accuracyM && normalizedGpsTime(received.capturedAt) == sentAt &&
-                received.observedLampState == sent.observedLampState
-        }
-}
-
-private fun normalizedGpsTime(value: String) =
-    runCatching { OffsetDateTime.parse(value).toInstant().truncatedTo(ChronoUnit.MICROS) }.getOrNull()

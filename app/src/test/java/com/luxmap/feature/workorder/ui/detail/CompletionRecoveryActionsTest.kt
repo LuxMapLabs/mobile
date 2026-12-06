@@ -47,7 +47,7 @@ class CompletionRecoveryActionsTest {
 
     @Test
     fun `a conflicting report requires reconciliation even when its photos are synced`() {
-        for (kind in listOf("repair", "inspection")) {
+        for (kind in listOf("repair", "inspection", "pole_gps_update")) {
             assertEquals(
                 listOf(CompletionRecovery.RECONCILE),
                 completionRecoveryActions(kind, listOf("synced"), false, "conflict"),

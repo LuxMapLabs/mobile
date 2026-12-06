@@ -45,6 +45,8 @@ class RealWorkOrderDetailRepositoryTest {
         object : OfflineSnapshotDao {
             val saved = mutableMapOf<String, LocalOfflineSnapshotEntity>()
 
+            override fun observe(key: String) = kotlinx.coroutines.flow.flowOf(saved[key])
+
             override suspend fun get(key: String) = saved[key]
 
             override suspend fun put(snapshot: LocalOfflineSnapshotEntity) {

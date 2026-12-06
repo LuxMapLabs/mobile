@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.polegps.ui.measure
 
+import com.luxmap.feature.workorder.polegps.data.GpsFix
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 
 sealed interface PoleGpsMeasureUiState {
@@ -17,3 +18,9 @@ sealed interface PoleGpsMeasureUiState {
         val message: String,
     ) : PoleGpsMeasureUiState
 }
+
+internal data class CameraPhotoSample(
+    val filePath: String,
+    val fix: GpsFix?,
+    val returnedAtNanos: Long,
+)

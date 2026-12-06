@@ -9,10 +9,12 @@ import com.luxmap.core.sync.SYNC_ATTEMPTS_EXHAUSTED
 import com.luxmap.core.sync.SyncQueueEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.data.hasValidGpsSnapshot
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EVIDENCE_REPLACEMENT_REQUIRED
 import com.luxmap.feature.workorder.data.sync.EvidenceSyncPayload
 import com.luxmap.feature.workorder.data.sync.POLE_EVIDENCE_REQUIRED
+import com.luxmap.feature.workorder.polegps.data.PHOTO_REPLACEMENT_REQUIRED
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -33,25 +35,11 @@ interface WorkOrderCompletionDao {
         insertEvidence(evidence)
     }
 
-    @Query(
-        """
-        SELECT e.clientOpId, e.workOrderId, e.kind, e.filePath, e.capturedAt, e.lat, e.lng, e.poleId,
-          CASE WHEN e.uploadStatus IN ('synced', 'superseded') THEN e.uploadStatus
-            ELSE COALESCE((
-              SELECT CASE
-                WHEN status = 'failed' AND lastError = '$SYNC_ATTEMPTS_EXHAUSTED' THEN 'retryable_error'
-                WHEN status = 'failed' AND lastError = '$EVIDENCE_REPLACEMENT_REQUIRED' THEN 'replaceable_error'
-                WHEN status IN ('failed', 'conflict', 'syncing') THEN status
-                WHEN status = 'done' THEN 'synced'
-              END FROM sync_queue WHERE clientOpId = e.clientOpId AND opType = 'upload_work_order_evidence'
-              ORDER BY id DESC LIMIT 1
-            ), e.uploadStatus)
-          END AS uploadStatus
-        FROM local_work_order_evidence e WHERE e.workOrderId = :workOrderId
-        ORDER BY e.capturedAt DESC, e.clientOpId DESC
-        """,
-    )
+    @Query(EVIDENCE_WITH_UPLOAD_STATUS)
     fun observeEvidenceList(workOrderId: String): Flow<List<LocalWorkOrderEvidenceEntity>>
+
+    @Query(EVIDENCE_WITH_UPLOAD_STATUS)
+    suspend fun evidenceWithUploadStatus(workOrderId: String): List<LocalWorkOrderEvidenceEntity>
 
     @Query(
         "SELECT * FROM local_work_order_evidence WHERE workOrderId = :workOrderId AND kind = :kind " +
@@ -336,31 +324,58 @@ interface WorkOrderCompletionDao {
         now: Instant,
     )
 
+    @Query(
+        "UPDATE local_pole_gps_measurement SET evidenceUploadStatus = :status " +
+            "WHERE workOrderId = :workOrderId AND evidenceClientOpId = :uploadId AND source = 'device'",
+    )
+    suspend fun markGpsPhotoForReplacement(
+        workOrderId: String,
+        uploadId: String,
+        status: String,
+    )
+
     @Transaction
     suspend fun resolveEvidenceSubmission(
         workOrderId: String,
         checkedClientOpId: String,
         accept: Boolean,
         checkedOwner: String? = null,
+        checkedPayloadJson: String? = null,
     ): Boolean {
         val report = completionByWorkOrderId(workOrderId) ?: return false
         if (report.clientOpId != checkedClientOpId || report.submitStatus !in setOf("failed", "conflict")) return false
         val operation = submissionOperation(checkedClientOpId, "complete_work_order") ?: return false
         if (operation.status != report.submitStatus) return false
         if (operation.ownerUserId != null && operation.ownerUserId != checkedOwner) return false
+        val payload =
+            try {
+                Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
+            } catch (_: kotlinx.serialization.SerializationException) {
+                return false
+            }
+        if (payload.workOrderId != workOrderId) return false
+        val gps = payload.poleLocations != null
+        if (gps && (
+                checkedOwner == null || operation.ownerUserId != checkedOwner ||
+                    checkedPayloadJson != operation.payloadJson || !payload.hasValidGpsSnapshot()
+            )
+        ) {
+            return false
+        }
         val now = Instant.now()
         if (!accept) {
-            val payload = Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
-            for (id in payload.evidenceClientOpIds.orEmpty()) {
-                val upload = submissionOperation(id, "upload_work_order_evidence") ?: continue
-                if (upload.status == "syncing" || upload.status == "queued") return false
-            }
-            for (id in payload.evidenceClientOpIds.orEmpty()) {
-                val upload = submissionOperation(id, "upload_work_order_evidence") ?: continue
-                if (upload.status == "conflict") {
-                    updateEvidenceUploadStatus(id, "superseded")
-                    resolveTerminalOperation(upload.id, "superseded", now)
+            val uploads =
+                payload.evidenceClientOpIds.orEmpty().mapNotNull { id ->
+                    submissionOperation(id, "upload_work_order_evidence")
                 }
+            if (uploads.any { it.status == "syncing" || it.status == "queued" }) return false
+            if (gps && uploads.any { it.ownerUserId != checkedOwner }) return false
+            val conflicts = uploads.filter { it.status == "conflict" }
+            if (gps && conflicts.any { evidenceByClientOpId(it.clientOpId)?.workOrderId != workOrderId }) return false
+            for (upload in conflicts) {
+                if (gps) markGpsPhotoForReplacement(workOrderId, upload.clientOpId, PHOTO_REPLACEMENT_REQUIRED)
+                updateEvidenceUploadStatus(upload.clientOpId, "superseded")
+                resolveTerminalOperation(upload.id, "superseded", now)
             }
         }
         resolveTerminalOperation(operation.id, if (accept) "done" else "superseded", now)
@@ -449,3 +464,21 @@ private fun submissionQueueRow(
     createdAt = now,
     updatedAt = now,
 )
+
+private const val EVIDENCE_WITH_UPLOAD_STATUS =
+    """
+    SELECT e.clientOpId, e.workOrderId, e.kind, e.filePath, e.capturedAt, e.lat, e.lng, e.poleId,
+      CASE WHEN e.uploadStatus IN ('synced', 'superseded') THEN e.uploadStatus
+        ELSE COALESCE((
+          SELECT CASE
+            WHEN status = 'failed' AND lastError = '$SYNC_ATTEMPTS_EXHAUSTED' THEN 'retryable_error'
+            WHEN status = 'failed' AND lastError = '$EVIDENCE_REPLACEMENT_REQUIRED' THEN 'replaceable_error'
+            WHEN status IN ('failed', 'conflict', 'syncing') THEN status
+            WHEN status = 'done' THEN 'synced'
+          END FROM sync_queue WHERE clientOpId = e.clientOpId AND opType = 'upload_work_order_evidence'
+          ORDER BY id DESC LIMIT 1
+        ), e.uploadStatus)
+      END AS uploadStatus
+    FROM local_work_order_evidence e WHERE e.workOrderId = :workOrderId
+    ORDER BY e.capturedAt DESC, e.clientOpId DESC
+    """

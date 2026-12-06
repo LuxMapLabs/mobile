@@ -1,17 +1,31 @@
 package com.luxmap.feature.workorder.data
 
+import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
+import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 
-internal fun WorkOrderDetailDto.holdsReportOf(completion: LocalWorkOrderCompletionEntity): Boolean {
+internal fun WorkOrderDetailDto.holdsReportOf(
+    completion: LocalWorkOrderCompletionEntity,
+    payload: CompletionSyncPayload? = null,
+): Boolean {
     if (reportNote?.trim() != completion.reportNote.trim() ||
         materialsUsed.orEmpty().trim() != completion.materialsUsed.orEmpty().trim()
     ) {
         return false
     }
+    if (taskKind == "pole_gps_update") {
+        val expected = payload?.poleLocations ?: return false
+        return workOrderId == completion.workOrderId && payload.workOrderId == workOrderId &&
+            payload.hasValidGpsSnapshot() && matchesGpsReport(expected)
+    }
+    if (payload?.poleLocations != null) return false
     if (taskKind != "inspection") return true
     val expected =
         try {
@@ -22,3 +36,32 @@ internal fun WorkOrderDetailDto.holdsReportOf(completion: LocalWorkOrderCompleti
     return expected.size == faults.size && expected.map { it.faultId }.distinct().size == expected.size &&
         expected.associate { it.faultId to it.outcome } == faults.associate { it.faultId to it.inspectionOutcome }
 }
+
+internal fun CompletionSyncPayload.hasValidGpsSnapshot(): Boolean {
+    val locations = poleLocations ?: return false
+    return locations.isNotEmpty() && locations.map { it.poleId }.toSet().size == locations.size &&
+        locations.all { pole ->
+            pole.poleId.isNotBlank() && pole.lat in -90.0..90.0 && pole.lng in -180.0..180.0 &&
+                pole.accuracyM.let { it == null || (it.isFinite() && it >= 0) } &&
+                normalizedGpsTime(pole.capturedAt) != null &&
+                (pole.observedLampState == null || ObservedLampState.fromWire(pole.observedLampState) != null)
+        }
+}
+
+private fun WorkOrderDetailDto.matchesGpsReport(expected: List<PoleLocationRequestDto>): Boolean {
+    if (poleLocations.size != expected.size) {
+        return false
+    }
+    val actual = poleLocations.associateBy { it.poleId }
+    return actual.size == expected.size &&
+        expected.all { sent ->
+            val received = actual[sent.poleId]
+            val sentAt = normalizedGpsTime(sent.capturedAt)
+            received != null && sentAt != null && received.lat == sent.lat && received.lng == sent.lng &&
+                received.accuracyM == sent.accuracyM && normalizedGpsTime(received.capturedAt) == sentAt &&
+                received.observedLampState == sent.observedLampState
+        }
+}
+
+private fun normalizedGpsTime(value: String) =
+    runCatching { OffsetDateTime.parse(value).toInstant().truncatedTo(ChronoUnit.MICROS) }.getOrNull()

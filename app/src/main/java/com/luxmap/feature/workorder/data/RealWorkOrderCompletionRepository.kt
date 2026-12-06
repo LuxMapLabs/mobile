@@ -131,7 +131,14 @@ class RealWorkOrderCompletionRepository
             if (ownedOperation.ownerUserId != null && ownedOperation.ownerUserId != owner) {
                 return EvidenceReconciliation.Unavailable
             }
-            if (completion.submitStatus !in setOf("failed", "conflict")) return EvidenceReconciliation.Unavailable
+            if (completion.submitStatus !in setOf("failed", "conflict") ||
+                ownedOperation.status != completion.submitStatus
+            ) {
+                return EvidenceReconciliation.Unavailable
+            }
+            val payload =
+                decodeReconciliationPayload(ownedOperation.payloadJson)
+                    ?.takeIf { it.workOrderId == workOrderId } ?: return EvidenceReconciliation.Unavailable
             val remote =
                 try {
                     workOrdersApi.detail(workOrderId)
@@ -151,15 +158,29 @@ class RealWorkOrderCompletionRepository
             if (tokenStore.identitySessionId() != session || tokenStore.cachedUserId() != owner) {
                 throw CancellationException("Session changed")
             }
-            if (remote.taskKind !in setOf("inspection", "repair")) {
+            val gps = remote.taskKind == "pole_gps_update"
+            if (remote.workOrderId != workOrderId ||
+                remote.taskKind !in setOf("inspection", "repair", "pole_gps_update") ||
+                (!gps && payload.poleLocations != null)
+            ) {
                 return EvidenceReconciliation.Blocked("Loại công việc trên máy chủ đã thay đổi.")
             }
-            if (remote.woStatus in setOf("done", "verified") && remote.holdsReportOf(completion)) {
+            if (gps && (ownedOperation.ownerUserId != owner || !payload.hasValidGpsSnapshot())) {
+                return EvidenceReconciliation.Blocked("Không xác định được bản nộp GPS để đối chiếu.")
+            }
+            val accepted =
+                remote.woStatus in setOf("done", "verified") ||
+                    (
+                        gps && payload.postStarted && remote.woStatus == "in_progress" &&
+                            !remote.reviewNote.isNullOrBlank() && remote.updatedAt != payload.baselineUpdatedAt
+                    )
+            if (accepted && remote.holdsReportOf(completion, payload)) {
                 return if (dao.resolveEvidenceSubmission(
                         workOrderId,
                         completion.clientOpId,
                         accept = true,
                         checkedOwner = owner,
+                        checkedPayloadJson = ownedOperation.payloadJson.takeIf { gps },
                     )
                 ) {
                     EvidenceReconciliation.Accepted
@@ -173,16 +194,29 @@ class RealWorkOrderCompletionRepository
                     remote.toWorkOrderDetail(),
                 )
             }
-            val operation =
-                dao.submissionOperation(completion.clientOpId, "complete_work_order")
-                    ?: return EvidenceReconciliation.Unavailable
-            val payload = json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
-            val hasPhotoConflict =
-                payload.evidenceClientOpIds.orEmpty().any {
-                    dao.submissionOperation(it, "upload_work_order_evidence")?.status == "conflict"
+            val uploads =
+                payload.evidenceClientOpIds.orEmpty().mapNotNull {
+                    dao.submissionOperation(it, "upload_work_order_evidence")
                 }
-            return if (hasPhotoConflict) {
-                EvidenceReconciliation.NeedsPhotoReplacement(completion.clientOpId)
+            if (gps && uploads.any { it.ownerUserId != owner }) {
+                return EvidenceReconciliation.Blocked("Ảnh trong bản nộp GPS không thuộc tài khoản đang đăng nhập.")
+            }
+            if (uploads.any { it.status == "queued" || it.status == "syncing" }) {
+                return EvidenceReconciliation.Blocked("Ảnh đang chờ đồng bộ. Hãy chờ rồi tải lại để đối chiếu.")
+            }
+            val conflictedUploads = uploads.filter { it.status == "conflict" }
+            return if (conflictedUploads.isNotEmpty()) {
+                val poles =
+                    if (gps) {
+                        conflictedUploads.mapNotNull { upload ->
+                            dao.evidenceByClientOpId(
+                                upload.clientOpId,
+                            )?.takeIf { it.workOrderId == workOrderId }?.poleId
+                        }.toSet()
+                    } else {
+                        emptySet()
+                    }
+                EvidenceReconciliation.NeedsPhotoReplacement(completion.clientOpId, poles)
             } else {
                 EvidenceReconciliation.CanReopen(completion.clientOpId)
             }
@@ -194,6 +228,8 @@ class RealWorkOrderCompletionRepository
         ): Boolean {
             val session = tokenStore.identitySessionId() ?: return false
             val owner = tokenStore.cachedUserId() ?: return false
+            val operation = dao.submissionOperation(checkedClientOpId, "complete_work_order") ?: return false
+            val payload = decodeReconciliationPayload(operation.payloadJson) ?: return false
             val latest = reconcileEvidenceSubmission(workOrderId)
             if (tokenStore.identitySessionId() != session || tokenStore.cachedUserId() != owner) return false
             val currentId =
@@ -203,8 +239,21 @@ class RealWorkOrderCompletionRepository
                     else -> return false
                 }
             if (currentId != checkedClientOpId) return false
-            return dao.resolveEvidenceSubmission(workOrderId, checkedClientOpId, accept = false, checkedOwner = owner)
+            return dao.resolveEvidenceSubmission(
+                workOrderId,
+                checkedClientOpId,
+                accept = false,
+                checkedOwner = owner,
+                checkedPayloadJson = operation.payloadJson.takeIf { payload.poleLocations != null },
+            )
         }
+
+        private fun decodeReconciliationPayload(raw: String): CompletionSyncPayload? =
+            try {
+                json.decodeFromString<CompletionSyncPayload>(raw)
+            } catch (_: kotlinx.serialization.SerializationException) {
+                null
+            }
 
         override suspend fun reopenFailedSurvey(workOrderId: String): Boolean {
             val completion = dao.completionByWorkOrderId(workOrderId) ?: return false

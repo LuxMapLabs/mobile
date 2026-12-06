@@ -1,10 +1,17 @@
 package com.luxmap.feature.workorder.polegps.ui.measure
 
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luxmap.core.camera.MediaOrigin
 import com.luxmap.core.camera.PhotoGpsExif
 import com.luxmap.core.camera.PhotoLocationReader
+import com.luxmap.core.camera.shrinkPhotoForUpload
+import com.luxmap.feature.survey.ui.polephoto.GalleryTimeNotice
+import com.luxmap.feature.survey.ui.polephoto.galleryTimeNotice
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.GpsClock
 import com.luxmap.feature.workorder.polegps.data.GpsFix
@@ -18,14 +25,14 @@ import com.luxmap.feature.workorder.polegps.data.distanceMetres
 import com.luxmap.feature.workorder.polegps.data.quality
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
@@ -40,6 +47,7 @@ class PoleGpsMeasureViewModel
         private val exif: PhotoGpsExif,
         private val photoLocation: PhotoLocationReader,
         private val clock: GpsClock,
+        private val preparedPhotoValidator: PreparedPhotoValidator = PreparedPhotoValidator(),
     ) : ViewModel() {
         private val workOrderId: String = checkNotNull(savedStateHandle["workOrderId"])
         private val poleId: String = checkNotNull(savedStateHandle["poleId"])
@@ -47,6 +55,11 @@ class PoleGpsMeasureViewModel
         val state: StateFlow<PoleGpsMeasureUiState> = _state.asStateFlow()
         private val _currentFix = MutableStateFlow<GpsFix?>(null)
         val currentFix: StateFlow<GpsFix?> = _currentFix.asStateFlow()
+        private val _cameraPhoto = MutableStateFlow<CameraPhotoSample?>(null)
+        internal val cameraPhoto: StateFlow<CameraPhotoSample?> = _cameraPhoto.asStateFlow()
+        private val _cameraSaveFailed = MutableStateFlow(false)
+        val cameraSaveFailed: StateFlow<Boolean> = _cameraSaveFailed.asStateFlow()
+        private var contextJob: Job? = null
         private var locationJob: Job? = null
         private var captureJob: Job? = null
         private val _pendingConfirmation = MutableStateFlow<GpsFix?>(null)
@@ -71,10 +84,27 @@ class PoleGpsMeasureViewModel
         val lampState: StateFlow<ObservedLampState?> =
             savedStateHandle.getStateFlow<ObservedLampState?>(LAMP_STATE_KEY, null)
 
+        internal val draft = savedStateHandle.getStateFlow<MeasurePhotoDraft?>("photoDraft", null)
+        internal val completed = savedStateHandle.getStateFlow("photoCompleted", false)
+        private var importJob: Job? = null
+        private val _oldPhotoWarning = MutableStateFlow<GalleryTimeNotice.Old?>(null)
+        internal val oldPhotoWarning = _oldPhotoWarning.asStateFlow()
+
         init {
-            viewModelScope.launch {
-                _acceptsLampState.value = repository.poleReference(workOrderId, poleId)?.acceptsLampState == true
+            draft.value?.let { restored ->
+                if (restored.phase != PhotoPhase.COPY && !File(restored.path).isFile) {
+                    reject(restored, "Không tìm thấy ảnh đã chọn.")
+                } else if (restored.phase == PhotoPhase.REVIEW) {
+                    viewModelScope.launch {
+                        val valid = preparedPhotoValidator.canDecode(File(restored.path))
+                        if (draft.value != restored) return@launch
+                        if (valid) applyDraft(restored) else reject(restored, "Không đọc được ảnh này.")
+                    }
+                } else {
+                    applyDraft(restored)
+                }
             }
+            loadMeasurementContext()
         }
 
         fun onLampStateSelected(state: ObservedLampState?) {
@@ -86,35 +116,157 @@ class PoleGpsMeasureViewModel
             savedStateHandle[LAMP_STATE_KEY] = null
         }
 
+        private fun applyDraft(value: MeasurePhotoDraft) {
+            savedStateHandle["photoDraft"] = value
+            val valid = value.phase == PhotoPhase.REVIEW
+            pendingPhoto = File(value.path)
+            _galleryFix.value = value.fix.takeIf { value.gallery && valid }
+            _galleryRejection.value = value.error.takeIf { value.gallery }
+            _cameraPhoto.value =
+                if (value.gallery) null else CameraPhotoSample(value.path, value.fix, value.returnedAtNanos)
+            _locationMissing.value = !value.gallery && valid && value.fix == null
+            _oldPhotoWarning.value = null
+            val fix = _galleryFix.value
+            if (fix != null && !value.oldPhotoAccepted) {
+                _oldPhotoWarning.value =
+                    galleryTimeNotice(
+                        MediaOrigin(fix.lat, fix.lng, fix.capturedAt),
+                        clock.now(),
+                    ) as? GalleryTimeNotice.Old
+            }
+        }
+
+        internal fun acceptOldPhoto() {
+            draft.value?.takeIf { _oldPhotoWarning.value != null }?.let {
+                applyDraft(it.copy(oldPhotoAccepted = true))
+            }
+        }
+
+        private fun reject(
+            value: MeasurePhotoDraft,
+            message: String,
+        ) {
+            applyDraft(value.copy(phase = PhotoPhase.REJECTED, error = message, fix = null))
+        }
+
+        internal fun beginGalleryImport(
+            file: File,
+            uri: Uri,
+        ) {
+            discardDraft()
+            stopWatchingLocation()
+            applyDraft(MeasurePhotoDraft(file.absolutePath, true, PhotoPhase.COPY, uri.toString()))
+        }
+
+        internal fun resumePreparation(resolver: ContentResolver) {
+            val initial = draft.value ?: return
+            if (initial.phase == PhotoPhase.REVIEW && !File(initial.path).isFile) {
+                reject(initial, "Không tìm thấy ảnh đã chọn.")
+                return
+            }
+            if (initial.phase !in setOf(PhotoPhase.COPY, PhotoPhase.PREPARE) || importJob?.isActive == true) return
+            importJob =
+                viewModelScope.launch {
+                    val file = File(initial.path)
+                    try {
+                        if (initial.phase == PhotoPhase.COPY) {
+                            val uri = Uri.parse(initial.uri)
+                            val original = File(initial.path + ".original")
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    if (!original.isFile) {
+                                        val part = File(initial.path + ".part")
+                                        try {
+                                            checkNotNull(resolver.openInputStream(uri)).use { input ->
+                                                part.outputStream().use { input.copyTo(it) }
+                                            }
+                                            check(part.renameTo(original))
+                                        } finally {
+                                            part.delete()
+                                        }
+                                    }
+                                    original.copyTo(file, overwrite = true)
+                                }
+                                if (draft.value != initial) return@launch
+                                readGallery(file, PhotoPhase.PREPARE)
+                            } finally {
+                                runCatching {
+                                    resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            }
+                        }
+                        val preparing = draft.value ?: return@launch
+                        if (preparing.path != initial.path || preparing.phase != PhotoPhase.PREPARE) return@launch
+                        val ready = shrinkPhotoForUpload(file)
+                        if (draft.value != preparing) return@launch
+                        if (ready) {
+                            applyDraft(preparing.copy(phase = PhotoPhase.REVIEW))
+                        } else {
+                            reject(preparing, "Không đọc được ảnh này.")
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        draft.value?.takeIf { it.path == initial.path }?.let { reject(it, "Không đọc được ảnh này.") }
+                    }
+                }
+        }
+
+        internal fun discardDraft() {
+            importJob?.cancel()
+            importJob = null
+            draft.value?.let {
+                if (savedPhoto != it.path) File(it.path).delete()
+                if (it.gallery) File(it.path + ".original").delete()
+            }
+            savedStateHandle["photoDraft"] = null
+            pendingDone = null
+            pendingPhoto = null
+            _galleryFix.value = null
+            _galleryRejection.value = null
+            _oldPhotoWarning.value = null
+            clearCameraPhoto()
+        }
+
         fun onGalleryPhotoPicked(
             file: File,
             onDone: () -> Unit,
         ) {
             if (_isSaving.value || savedPhoto == file.absolutePath) return
             stopWatchingLocation()
-            _locationMissing.value = false
-            _galleryFix.value = null
-            _galleryRejection.value = null
+            clearCameraPhoto()
+            pendingDone = onDone
+            readGallery(file, PhotoPhase.REVIEW)
+        }
+
+        private fun readGallery(
+            file: File,
+            phase: PhotoPhase,
+        ) {
+            val value = MeasurePhotoDraft(file.absolutePath, true, phase)
             val location = runCatching { photoLocation.read(file) }.getOrNull()
             val capturedAt = location?.capturedAt
-            _galleryRejection.value =
-                when {
-                    location == null -> "Ảnh này không có vị trí GPS. Hãy chọn ảnh gốc chụp bằng camera có bật vị trí."
-                    capturedAt == null -> "Ảnh này không có giờ chụp. Hãy chọn ảnh gốc chụp bằng camera."
-                    else -> null
-                }
-            if (location == null || capturedAt == null) return
-            pendingPhoto = file
-            pendingDone = onDone
-            _galleryFix.value =
-                GpsFix(location.lat, location.lng, null, capturedAt, clock.elapsedRealtimeNanos())
+            when {
+                location == null -> reject(value, "Ảnh này không có vị trí GPS. Hãy chọn ảnh gốc có bật vị trí.")
+                capturedAt == null -> reject(value, "Ảnh này không có giờ chụp. Hãy chọn ảnh gốc chụp bằng camera.")
+                capturedAt.isAfter(
+                    clock.now().plusSeconds(300),
+                ) -> reject(value, "Giờ chụp của ảnh nằm trong tương lai.")
+                else ->
+                    applyDraft(
+                        value.copy(
+                            fix = GpsFix(location.lat, location.lng, null, capturedAt, clock.elapsedRealtimeNanos()),
+                        ),
+                    )
+            }
         }
 
         fun confirmGalleryPhoto() {
-            if (_isSaving.value) return
+            if (_state.value !is PoleGpsMeasureUiState.Success) return
+            if (_isSaving.value || _oldPhotoWarning.value != null) return
             val fix = _galleryFix.value ?: return
             val file = pendingPhoto ?: return
-            val onDone = pendingDone ?: return
+            val onDone = pendingDone ?: {}
             _isSaving.value = true
             captureJob =
                 viewModelScope.launch {
@@ -138,49 +290,53 @@ class PoleGpsMeasureViewModel
             if (locationJob?.isActive == true) return
             locationJob =
                 viewModelScope.launch {
-                    fixSource.fixes().catch { _locationMissing.value = true }.collect { fix ->
-                        if (fix.isUsable()) _currentFix.value = fix
-                    }
+                    fixSource.fixes()
+                        .catch {
+                            if (_cameraPhoto.value?.fix == null) _locationMissing.value = true
+                        }.collect { fix ->
+                            if (fix.isUsableAt(clock.elapsedRealtimeNanos())) _currentFix.value = fix
+                        }
                 }
         }
 
-        fun stopWatchingLocation() {
+        fun stopWatchingLocation(forgetFix: Boolean = false) {
             locationJob?.cancel()
             locationJob = null
-            captureJob?.cancel()
-            captureJob = null
-            _currentFix.value = null
-            _pendingConfirmation.value = null
-            _pendingCorridor.value = null
-            pendingCorridorFix = null
-            pendingPhoto = null
-            pendingDone = null
-            _galleryFix.value = null
-            _isSaving.value = false
+            if (forgetFix) _currentFix.value = null
         }
 
         fun onCameraFailure() {
             _state.value = PoleGpsMeasureUiState.Error("Không mở được camera. Vui lòng thử lại.")
         }
 
-        fun onPermissionGranted() {
-            viewModelScope.launch {
-                val reference = repository.poleReference(workOrderId, poleId)
-                _state.value =
-                    if (reference == null) {
-                        PoleGpsMeasureUiState.Empty
-                    } else {
-                        PoleGpsMeasureUiState.Success(
-                            poleLabel(reference),
-                            reference,
-                            repository.routeGeometry(workOrderId),
-                        )
+        fun onPermissionGranted() = loadMeasurementContext()
+
+        internal fun loadMeasurementContext() {
+            if (_state.value is PoleGpsMeasureUiState.Success || contextJob?.isActive == true) return
+            _state.value = PoleGpsMeasureUiState.Loading
+            contextJob =
+                viewModelScope.launch {
+                    try {
+                        val reference = repository.poleReference(workOrderId, poleId)
+                        _state.value =
+                            if (reference == null) {
+                                PoleGpsMeasureUiState.Empty
+                            } else {
+                                val geometry = repository.routeGeometry(workOrderId)
+                                _acceptsLampState.value = reference.acceptsLampState
+                                PoleGpsMeasureUiState.Success(poleLabel(reference), reference, geometry)
+                            }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        _state.value = PoleGpsMeasureUiState.Error("Không tải được thông tin cột và tuyến.")
                     }
-            }
+                }
         }
 
         fun onPermissionDenied() {
-            stopWatchingLocation()
+            contextJob?.cancel()
+            stopWatchingLocation(forgetFix = true)
             _state.value = PoleGpsMeasureUiState.Error("Cần cấp quyền vị trí để chụp ảnh cột đèn.")
         }
 
@@ -190,68 +346,81 @@ class PoleGpsMeasureViewModel
             return File(dir, "$poleId-${UUID.randomUUID()}.jpg")
         }
 
-        fun onPhotoCaptured(
+        fun onCameraPhotoReturned(
             file: File,
             hasLocationPermission: Boolean,
+            prepareForUpload: Boolean = false,
+        ) {
+            val returnedAtNanos = clock.elapsedRealtimeNanos()
+            if (_isSaving.value || savedPhoto == file.absolutePath) return
+            clearCameraPhoto()
+            val fix =
+                _currentFix.value?.takeIf { hasLocationPermission && it.isUsableAt(returnedAtNanos) }
+            applyDraft(
+                MeasurePhotoDraft(
+                    file.absolutePath,
+                    false,
+                    if (prepareForUpload) PhotoPhase.PREPARE else PhotoPhase.REVIEW,
+                    fix = fix,
+                    returnedAtNanos = returnedAtNanos,
+                ),
+            )
+        }
+
+        fun clearCameraPhoto() {
+            _cameraPhoto.value = null
+            _cameraSaveFailed.value = false
+            _locationMissing.value = false
+            dismissWarning()
+        }
+
+        fun hasFreshLocation(): Boolean = _currentFix.value?.isUsableAt(clock.elapsedRealtimeNanos()) == true
+
+        fun confirmCameraPhoto(
+            file: File,
             onDone: () -> Unit,
         ) {
             if (_isSaving.value || savedPhoto == file.absolutePath) return
-            _locationMissing.value = false
-            _pendingConfirmation.value = null
-            _pendingCorridor.value = null
-            pendingCorridorFix = null
-            pendingPhoto = file
-            pendingDone = onDone
-            if (!hasLocationPermission) {
-                stopWatchingLocation()
+            if (_state.value !is PoleGpsMeasureUiState.Success || pendingPhoto == null) return
+            if (draft.value?.phase != PhotoPhase.REVIEW) return
+            val sample = _cameraPhoto.value?.takeIf { it.filePath == file.absolutePath }
+            val fix = sample?.fix
+            if (sample == null || fix == null) {
                 _locationMissing.value = true
                 return
             }
-            startWatchingLocation()
-            _isSaving.value = true
-            captureJob =
-                viewModelScope.launch {
-                    try {
-                        val fix =
-                            withTimeoutOrNull(FIX_TIMEOUT_MILLIS) {
-                                currentFix.first { it?.isUsable() == true }
-                            }
-                        if (fix == null) {
-                            _locationMissing.value = true
-                        } else if (fix.quality(clock.elapsedRealtimeNanos()) == GpsFixQuality.LOW_ACCURACY) {
-                            _pendingConfirmation.value = fix
-                        } else {
-                            proceed(file, fix, onDone)
-                        }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        _locationMissing.value = true
-                    } finally {
-                        _isSaving.value = false
-                    }
-                }
+            dismissWarning()
+            _cameraSaveFailed.value = false
+            _locationMissing.value = false
+            pendingPhoto = file
+            pendingDone = onDone
+            if (fix.quality(sample.returnedAtNanos) == GpsFixQuality.LOW_ACCURACY) {
+                _pendingConfirmation.value = fix
+            } else {
+                saveCameraPhoto { proceed(file, fix, onDone) }
+            }
         }
 
         fun confirmLowAccuracy() {
+            if (_state.value !is PoleGpsMeasureUiState.Success) return
             if (_isSaving.value) return
             val fix = _pendingConfirmation.value ?: return
             val file = pendingPhoto ?: return
-            val onDone = pendingDone ?: return
+            val onDone = pendingDone ?: {}
             _pendingConfirmation.value = null
-            if (!fix.isUsable()) {
-                _locationMissing.value = true
-                return
-            }
+            saveCameraPhoto { proceed(file, fix, onDone) }
+        }
+
+        private fun saveCameraPhoto(save: suspend () -> Unit) {
             _isSaving.value = true
             captureJob =
                 viewModelScope.launch {
                     try {
-                        proceed(file, fix, onDone)
+                        save()
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {
-                        _locationMissing.value = true
+                        _cameraSaveFailed.value = true
                     } finally {
                         _isSaving.value = false
                     }
@@ -270,21 +439,22 @@ class PoleGpsMeasureViewModel
         }
 
         fun confirmOutsideCorridor() {
+            if (_state.value !is PoleGpsMeasureUiState.Success) return
             if (_isSaving.value) return
             val fix = pendingCorridorFix ?: return
             val file = pendingPhoto ?: return
-            val onDone = pendingDone ?: return
+            val onDone = pendingDone ?: {}
             _pendingCorridor.value = null
             pendingCorridorFix = null
-            if (fix.quality(clock.elapsedRealtimeNanos()) == GpsFixQuality.INVALID) {
-                _locationMissing.value = true
+            if (_galleryFix.value == null) {
+                saveCameraPhoto { persist(file, fix, onDone) }
                 return
             }
             _isSaving.value = true
             captureJob =
                 viewModelScope.launch {
                     try {
-                        persist(file, fix, onDone, requireFresh = false)
+                        persist(file, fix, onDone)
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {
@@ -315,37 +485,27 @@ class PoleGpsMeasureViewModel
             pendingCorridorFix = null
         }
 
-        fun retryMeasurement() {
-            val file = pendingPhoto ?: return
-            val onDone = pendingDone ?: return
-            _pendingConfirmation.value = null
-            _pendingCorridor.value = null
-            pendingCorridorFix = null
-            _currentFix.value = null
-            onPhotoCaptured(file, true, onDone)
-        }
-
-        private fun GpsFix.isUsable(): Boolean =
-            when (quality(clock.elapsedRealtimeNanos())) {
+        private fun GpsFix.isUsableAt(elapsedNanos: Long): Boolean =
+            when (quality(elapsedNanos)) {
                 GpsFixQuality.ACCEPTABLE, GpsFixQuality.LOW_ACCURACY -> true
                 GpsFixQuality.INVALID, GpsFixQuality.STALE -> false
             }
-
-        private fun GpsFix.passes(requireFresh: Boolean): Boolean =
-            if (requireFresh) isUsable() else quality(clock.elapsedRealtimeNanos()) != GpsFixQuality.INVALID
 
         private suspend fun persist(
             file: File,
             fix: GpsFix,
             onDone: () -> Unit,
-            requireFresh: Boolean = true,
         ) {
-            val fromGallery = _galleryFix.value != null
-            val fresh = requireFresh && !fromGallery
-            if (!fix.passes(fresh) || savedPhoto == file.absolutePath) {
-                _locationMissing.value = true
+            val selected = draft.value ?: return
+            if (!file.isFile) {
+                reject(selected, "Không tìm thấy ảnh đã chọn.")
                 return
             }
+            val fromGallery = _galleryFix.value != null
+            if (savedPhoto == file.absolutePath) return
+            val validatedAtNanos =
+                if (fromGallery) fix.elapsedRealtimeNanos else checkNotNull(_cameraPhoto.value).returnedAtNanos
+            require(fix.isUsableAt(validatedAtNanos))
             val (lat, lng) =
                 if (fromGallery) {
                     fix.lat to fix.lng
@@ -353,7 +513,7 @@ class PoleGpsMeasureViewModel
                     exif.write(file, fix.lat, fix.lng)
                     exif.read(file) ?: (fix.lat to fix.lng)
                 }
-            require(fix.copy(lat = lat, lng = lng).passes(fresh))
+            require(fix.copy(lat = lat, lng = lng).isUsableAt(validatedAtNanos))
             repository.saveCapturedPhoto(
                 workOrderId = workOrderId,
                 poleId = poleId,
@@ -364,9 +524,11 @@ class PoleGpsMeasureViewModel
                 capturedAt = fix.capturedAt,
                 observedLampState = lampState.value.takeIf { _acceptsLampState.value },
             )
+            if (fromGallery) File(file.absolutePath + ".original").delete()
             savedPhoto = file.absolutePath
             pendingPhoto = null
             pendingDone = null
+            savedStateHandle["photoCompleted"] = true
             onDone()
         }
 
@@ -374,7 +536,6 @@ class PoleGpsMeasureViewModel
             reference.position?.let { "Cột $it (${reference.displayCode})" } ?: reference.displayCode
 
         companion object {
-            const val FIX_TIMEOUT_MILLIS = 10_000L
             private const val LAMP_STATE_KEY = "observedLampState"
         }
     }

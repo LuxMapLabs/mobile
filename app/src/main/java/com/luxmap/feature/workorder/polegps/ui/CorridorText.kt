@@ -15,6 +15,11 @@ fun corridorListLabel(check: CorridorCheck): String? =
 fun corridorPreviewLabel(check: CorridorCheck): String =
     corridorListLabel(check) ?: "Chưa kiểm tra được hành lang tuyến"
 
+fun outsideCorridorLabel(
+    poleCode: String,
+    distanceM: Double,
+): String = "$poleCode · cách tuyến ${metres(distanceM)}"
+
 fun previousDistanceLabel(distanceM: Double?): String? = distanceM?.let { "Lệch vị trí cũ ${metres(it)}" }
 
 private fun metres(value: Double): String = "%.1f m".format(Locale.ROOT, value)
