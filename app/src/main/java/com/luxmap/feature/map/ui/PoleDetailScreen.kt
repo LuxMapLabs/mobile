@@ -19,15 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Directions
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Power
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,6 +48,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.common.openInMaps
+import com.luxmap.core.common.poleLampLabel
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
@@ -63,6 +64,7 @@ import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.feature.map.data.PoleAssetPhoto
 import com.luxmap.feature.map.data.PoleDetail
 import com.luxmap.feature.map.data.PoleDetailFault
 import com.luxmap.feature.map.data.PoleDetailFrame
@@ -104,7 +106,7 @@ fun PoleDetailScreen(
             LuxChildTopBar(
                 title = "Chi tiết cột đèn",
                 onBack = onBack,
-                subtitle = (uiState as? PoleDetailUiState.Success)?.detail?.poleId,
+                subtitle = (uiState as? PoleDetailUiState.Success)?.detail?.displayCode,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -168,6 +170,7 @@ private fun PoleDetailContent(
         }
         // Always shown, even when empty — a small empty state instead of skipping the
         // section entirely (Design System v3.0.1: "không để khoảng trống lớn").
+        AssetPhotosSection(photos = detail.assetPhotos)
         RecentFramesSection(frames = detail.recentFrames)
     }
 }
@@ -182,8 +185,8 @@ private fun PoleHeaderSection(detail: PoleDetail) {
         )
         Spacer(Modifier.height(Spacing.sm))
         StatusBadge(
-            text = detail.fixtureStatus.filterLabel(),
-            colors = detail.fixtureStatus.badgeColors(),
+            text = detail.lampState.label(),
+            colors = detail.lampState.badgeColors(),
             icon = Icons.Rounded.Lightbulb,
         )
         if (detail.determinedAt != null) {
@@ -219,7 +222,7 @@ private fun PriorityAlertCard(detail: PoleDetail) {
             body = dimAlertBody(detail)
         }
         AssetCondition.OUT -> {
-            title = "Cần xử lý ngay — đèn đang tắt"
+            title = "Cần xử lý ngay — đèn hỏng"
             body = outAlertBody(detail)
         }
         AssetCondition.NORMAL, AssetCondition.UNKNOWN -> return
@@ -280,25 +283,32 @@ private fun FixtureInfoSection(detail: PoleDetail) {
         Text(text = "Thông tin nhanh", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(Spacing.sm))
         if (detail.fixtureType == null) {
-            InfoRow(icon = Icons.Rounded.Bolt, label = "Bóng đèn", value = "Chưa lắp đèn")
+            InfoRow(icon = Icons.Rounded.Lightbulb, label = "Bộ đèn", value = "Chưa lắp đèn")
         } else {
-            InfoRow(icon = Icons.Rounded.Bolt, label = "Công suất", value = "${detail.lampWatt}W")
+            InfoRow(
+                icon = Icons.Rounded.Lightbulb,
+                label = "Bộ đèn",
+                value = poleLampLabel(detail.fixtureType, detail.lampWatt, detail.lampCount, null) ?: "—",
+            )
             InfoRow(
                 icon = if (detail.powerSource == "solar") Icons.Rounded.WbSunny else Icons.Rounded.Power,
                 label = "Nguồn điện",
                 value = if (detail.powerSource == "solar") "Năng lượng mặt trời" else "Lưới điện",
             )
             InfoRow(
+                icon = Icons.Rounded.Event,
+                label = "Lắp đặt",
+                value = detail.installDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "—",
+            )
+            InfoRow(
                 icon = Icons.Rounded.VerifiedUser,
                 label = "Bảo hành",
-                value = "Đến ${DateFormatUtils.formatPlainDate(detail.warrantyExpiry)}",
+                value = detail.warrantyExpiry?.let { "Đến ${DateFormatUtils.formatPlainDate(it)}" } ?: "—",
             )
+            detail.lifetimeAlert?.let {
+                InfoRow(icon = Icons.Rounded.HourglassBottom, label = "Tuổi thọ", value = it)
+            }
         }
-        InfoRow(
-            icon = Icons.Rounded.Wifi,
-            label = "IoT",
-            value = if (detail.hasIotNode) detail.toIotValueLabel() else "Không có",
-        )
         InfoRow(
             icon = Icons.Rounded.LocationOn,
             label = "Vị trí",
@@ -309,6 +319,9 @@ private fun FixtureInfoSection(detail: PoleDetail) {
                     "Chưa có toạ độ"
                 },
         )
+        if (detail.nearSensitivePoi) {
+            InfoRow(icon = Icons.Rounded.Warning, label = "Vị trí nhạy cảm", value = "Gần trường, cầu")
+        }
         if (detail.note != null) {
             Spacer(Modifier.height(Spacing.sm))
             Text(
@@ -318,22 +331,6 @@ private fun FixtureInfoSection(detail: PoleDetail) {
             )
         }
     }
-}
-
-private fun String.toIotStatusLabel(): String =
-    when (this) {
-        "online" -> "Trực tuyến"
-        "offline" -> "Mất kết nối"
-        else -> this
-    }
-
-// "Online, báo 06:00, 20/08/2026" — status label + last_report_at. Uses the absolute
-// formatter (not a relative "X giờ trước") to avoid adding separate duration-math logic; the
-// mockup's "báo 2 giờ trước" wording is a nice-to-have, not required for this pass.
-private fun PoleDetail.toIotValueLabel(): String {
-    val statusLabel = iotNodeStatus?.toIotStatusLabel() ?: "-"
-    val lastReport = DateFormatUtils.formatIsoInstant(iotLastReportAt)
-    return "$statusLabel, báo $lastReport"
 }
 
 // Icon (left) + label (small, secondary) above value (bold) — matches the "Thông tin nhanh"
@@ -435,6 +432,26 @@ private fun String.toFaultStatusLabel(): String =
         "resolved" -> "Đã xử lý"
         else -> this
     }
+
+@Composable
+private fun AssetPhotosSection(photos: List<PoleAssetPhoto>) {
+    if (photos.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(text = "Ảnh cột đèn", style = MaterialTheme.typography.titleMedium)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            items(photos) { photo ->
+                Box(modifier = Modifier.size(FRAME_THUMBNAIL_SIZE).clip(MaterialTheme.shapes.small)) {
+                    AsyncImage(
+                        model = photo.thumbnailUrl,
+                        contentDescription = "Ảnh cột đèn ${DateFormatUtils.formatIsoDateOnly(photo.createdAt)}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
+        }
+    }
+}
 
 // Always rendered, even with 0 frames — shows a small empty state instead of the section
 // disappearing entirely (Design System v3.0.1: "không để khoảng trống lớn").
