@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -32,6 +34,7 @@ import coil.compose.AsyncImage
 import com.luxmap.core.camera.readPhotoOrigin
 import com.luxmap.core.camera.shrinkPhotoForUpload
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
@@ -60,13 +63,16 @@ fun PolePhotoCaptureRoute(
     var isSaving by remember { mutableStateOf(false) }
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     var captureRequested by rememberSaveable { mutableStateOf(false) }
-    val locationMissing by viewModel.locationMissing.collectAsState()
+    val locationIssue by viewModel.locationIssue.collectAsState()
+    val locating by viewModel.locating.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
     val poleLabel = pole?.displayCode ?: poleId
     val saveFailed by viewModel.saveFailed.collectAsState()
     val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
     val galleryTimeNotice by viewModel.galleryTimeNotice.collectAsState()
+    val showGalleryNotices =
+        source != PolePhotoCaptureSource.CAMERA && (galleryLocationMissing || galleryTimeNotice != null)
     var observation by rememberSaveable { mutableStateOf<Observation?>(null) }
     var unrecordedLuxChoice by rememberSaveable { mutableStateOf<Observation?>(null) }
     val luxState by luxCardViewModel.uiState.collectAsState()
@@ -118,6 +124,7 @@ fun PolePhotoCaptureRoute(
     }
 
     LaunchedEffect(previewFile?.path) {
+        if (previewFile != null) viewModel.prefetchLocation()
         previewFile?.takeIf(File::isFile)?.let { shrinkPhotoForUpload(it) }
         if (source == PolePhotoCaptureSource.GALLERY) {
             previewFile?.takeIf(File::isFile)?.let { viewModel.onGalleryOrigin(readPhotoOrigin(it)) }
@@ -201,6 +208,7 @@ fun PolePhotoCaptureRoute(
     }
 
     LaunchedEffect(Unit) {
+        viewModel.prefetchLocation()
         if (captureRequested || previewFile != null) return@LaunchedEffect
         captureRequested = true
         when (source) {
@@ -239,14 +247,19 @@ fun PolePhotoCaptureRoute(
                         null
                     },
                 notices =
-                    if (source != PolePhotoCaptureSource.CAMERA &&
-                        (galleryLocationMissing || galleryTimeNotice != null)
-                    ) {
-                        { GalleryOriginNotices("ảnh", galleryLocationMissing, galleryTimeNotice) }
+                    if (locating || showGalleryNotices) {
+                        {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                if (locating) LocatingNotice()
+                                if (showGalleryNotices) {
+                                    GalleryOriginNotices("ảnh", galleryLocationMissing, galleryTimeNotice)
+                                }
+                            }
+                        }
                     } else {
                         null
                     },
-                isSaving = isSaving && !locationMissing && !saveFailed,
+                isSaving = isSaving && locationIssue == null && !saveFailed,
                 retakeLabel = if (source == PolePhotoCaptureSource.GALLERY) "Chọn ảnh khác" else "Chụp lại ảnh",
                 luxDone = luxState is LuxCardUiState.Recorded,
                 onObserve = { picked -> if (luxPending) unrecordedLuxChoice = picked else save(picked) },
@@ -297,17 +310,15 @@ fun PolePhotoCaptureRoute(
                     onDismiss = { unrecordedLuxChoice = null },
                 )
             }
-            if (locationMissing) {
-                LuxConfirmDialog(
-                    title = "Chưa lấy được vị trí",
-                    message = "Ảnh cột cần vị trí GPS thật. Bật định vị rồi thử lại, hoặc bỏ ảnh này.",
-                    confirmLabel = "Thử lại",
-                    onConfirm = ::retryLocation,
-                    onDismiss = {
+            locationIssue?.let { issue ->
+                LocationIssueDialog(
+                    issue = issue,
+                    discardLabel = "Bỏ ảnh",
+                    onRetry = ::retryLocation,
+                    onDiscard = {
                         isSaving = false
                         closePreview()
                     },
-                    dismissLabel = "Bỏ ảnh",
                 )
             }
         } else {

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.camera.MediaOrigin
+import com.luxmap.core.location.LocationFix
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -42,8 +42,11 @@ class PolePhotoCaptureViewModel
         private val source: String? = savedStateHandle["source"]
 
         private val photoFileName: String = UUID.randomUUID().toString()
-        private val _locationMissing = MutableStateFlow(false)
-        val locationMissing: StateFlow<Boolean> = _locationMissing.asStateFlow()
+        private val _locationIssue = MutableStateFlow<LocationFix?>(null)
+        val locationIssue: StateFlow<LocationFix?> = _locationIssue.asStateFlow()
+        private val _locating = MutableStateFlow(false)
+        val locating: StateFlow<Boolean> = _locating.asStateFlow()
+        private val locator = CaptureLocator(locationTracker, viewModelScope)
         private val _progress = MutableStateFlow<RouteProgress?>(null)
         val progress: StateFlow<RouteProgress?> = _progress.asStateFlow()
         private val _pole = MutableStateFlow<PoleListItem?>(null)
@@ -76,6 +79,10 @@ class PolePhotoCaptureViewModel
             _galleryTimeNotice.value = galleryTimeNotice(origin, Instant.now())
         }
 
+        fun prefetchLocation() {
+            locator.prefetch()
+        }
+
         fun hasSavedCapture(): Boolean = savedCapture != null
 
         fun resetSavedCapture() {
@@ -95,7 +102,7 @@ class PolePhotoCaptureViewModel
             lux: LuxCardUiState.Recorded? = null,
             onDone: () -> Unit,
         ) {
-            _locationMissing.value = false
+            _locationIssue.value = null
             _saveFailed.value = false
             viewModelScope.launch {
                 val origin = galleryOrigin
@@ -109,13 +116,15 @@ class PolePhotoCaptureViewModel
                     lat = checkNotNull(origin.lat)
                     lng = checkNotNull(origin.lng)
                 } else {
-                    val location = withTimeoutOrNull(LOCATION_TIMEOUT_MS) { locationTracker.getCurrentLocation() }
-                    if (location == null) {
-                        _locationMissing.value = true
+                    _locating.value = true
+                    val fix = locator.await()
+                    _locating.value = false
+                    if (fix !is LocationFix.Found) {
+                        _locationIssue.value = fix
                         return@launch
                     }
-                    lat = location.latitude
-                    lng = location.longitude
+                    lat = fix.latLng.latitude
+                    lng = fix.latLng.longitude
                 }
                 val saved =
                     savedCapture?.takeIf {
@@ -163,6 +172,5 @@ class PolePhotoCaptureViewModel
             const val WORK_ORDER_ID_ARG = "workOrderId"
             const val POLE_ID_ARG = "poleId"
             const val AFTER_AI_ARG = "afterAi"
-            private const val LOCATION_TIMEOUT_MS = 10_000L
         }
     }

@@ -12,7 +12,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -41,6 +43,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.luxmap.core.camera.readVideoOrigin
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
@@ -112,10 +115,13 @@ fun PoleVideoCaptureRoute(
 
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     var captureRequested by rememberSaveable { mutableStateOf(false) }
-    val locationMissing by viewModel.locationMissing.collectAsState()
+    val locationIssue by viewModel.locationIssue.collectAsState()
+    val locating by viewModel.locating.collectAsState()
     val saveFailed by viewModel.saveFailed.collectAsState()
     val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
     val galleryTimeNotice by viewModel.galleryTimeNotice.collectAsState()
+    val showGalleryNotices =
+        source != PoleVideoCaptureSource.CAMERA && (galleryLocationMissing || galleryTimeNotice != null)
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
 
@@ -162,6 +168,7 @@ fun PoleVideoCaptureRoute(
     }
 
     LaunchedEffect(previewFile?.path) {
+        if (previewFile != null) viewModel.prefetchLocation()
         if (source == PoleVideoCaptureSource.GALLERY) {
             previewFile?.takeIf(File::isFile)?.let { viewModel.onGalleryOrigin(readVideoOrigin(it)) }
         }
@@ -224,6 +231,7 @@ fun PoleVideoCaptureRoute(
     }
 
     LaunchedEffect(Unit) {
+        viewModel.prefetchLocation()
         if (captureRequested || previewFile != null) return@LaunchedEffect
         captureRequested = true
         when (source) {
@@ -274,14 +282,19 @@ fun PoleVideoCaptureRoute(
                         null
                     },
                 notices =
-                    if (source != PoleVideoCaptureSource.CAMERA &&
-                        (galleryLocationMissing || galleryTimeNotice != null)
-                    ) {
-                        { GalleryOriginNotices("video", galleryLocationMissing, galleryTimeNotice) }
+                    if (locating || showGalleryNotices) {
+                        {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                if (locating) LocatingNotice()
+                                if (showGalleryNotices) {
+                                    GalleryOriginNotices("video", galleryLocationMissing, galleryTimeNotice)
+                                }
+                            }
+                        }
                     } else {
                         null
                     },
-                isSaving = isSaving && !locationMissing && !saveFailed,
+                isSaving = isSaving && locationIssue == null && !saveFailed,
                 retakeLabel = if (source == PoleVideoCaptureSource.GALLERY) "Chọn video khác" else "Quay lại video",
                 luxDone = luxState is LuxCardUiState.Recorded,
                 onObserve = { picked -> if (luxPending) unrecordedLuxChoice = picked else save(picked) },
@@ -332,17 +345,15 @@ fun PoleVideoCaptureRoute(
                     onDismiss = { unrecordedLuxChoice = null },
                 )
             }
-            if (locationMissing) {
-                LuxConfirmDialog(
-                    title = "Chưa lấy được vị trí",
-                    message = "Video cột cần vị trí GPS thật. Bật định vị rồi thử lại, hoặc bỏ video này.",
-                    confirmLabel = "Thử lại",
-                    onConfirm = ::retryLocation,
-                    onDismiss = {
+            locationIssue?.let { issue ->
+                LocationIssueDialog(
+                    issue = issue,
+                    discardLabel = "Bỏ video",
+                    onRetry = ::retryLocation,
+                    onDiscard = {
                         isSaving = false
                         closePreview()
                     },
-                    dismissLabel = "Bỏ video",
                 )
             }
         } else {

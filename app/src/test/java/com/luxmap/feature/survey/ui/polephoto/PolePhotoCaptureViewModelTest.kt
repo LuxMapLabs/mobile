@@ -2,6 +2,7 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.lifecycle.SavedStateHandle
 import com.luxmap.core.camera.MediaOrigin
+import com.luxmap.core.location.LocationFix
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -83,7 +84,7 @@ class PolePhotoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -116,7 +117,7 @@ class PolePhotoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns null
+            coEvery { locationTracker.locate(any()) } returns LocationFix.NoSignal
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -140,7 +141,7 @@ class PolePhotoCaptureViewModelTest {
                     observation = any(),
                 )
             }
-            assertTrue(vm.locationMissing.value)
+            assertEquals(LocationFix.NoSignal, vm.locationIssue.value)
             assertFalse(done)
         }
 
@@ -149,7 +150,8 @@ class PolePhotoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returnsMany listOf(null, LatLng(10.0, 106.0))
+            coEvery { locationTracker.locate(any()) } returnsMany
+                listOf(LocationFix.NoSignal, LocationFix.Found(LatLng(10.0, 106.0)))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -176,7 +178,7 @@ class PolePhotoCaptureViewModelTest {
                     observation = "on",
                 )
             }
-            assertFalse(vm.locationMissing.value)
+            assertNull(vm.locationIssue.value)
             assertTrue(done)
         }
 
@@ -195,7 +197,7 @@ class PolePhotoCaptureViewModelTest {
                 )
             } throws RuntimeException("disk full")
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -242,7 +244,7 @@ class PolePhotoCaptureViewModelTest {
             } returns savedMedia()
             val luxRepository = mockk<LuxReadingRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -274,7 +276,7 @@ class PolePhotoCaptureViewModelTest {
             } returns savedMedia()
             val luxRepository = mockk<LuxReadingRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -306,7 +308,7 @@ class PolePhotoCaptureViewModelTest {
             } throws RuntimeException("disk full")
             val luxRepository = mockk<LuxReadingRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -365,7 +367,7 @@ class PolePhotoCaptureViewModelTest {
             dispatcher.scheduler.advanceUntilIdle()
 
             assertFalse(vm.galleryLocationMissing.value)
-            coVerify(exactly = 0) { locationTracker.getCurrentLocation() }
+            coVerify(exactly = 0) { locationTracker.locate(any()) }
             coVerify {
                 repository.capture(
                     workOrderId = WORK_ORDER_ID,
@@ -385,7 +387,7 @@ class PolePhotoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(),
@@ -412,6 +414,27 @@ class PolePhotoCaptureViewModelTest {
                     locationFromDevice = true,
                 )
             }
+        }
+
+    @Test
+    fun `when location is switched off the engineer is told that, not that GPS is missing`() =
+        runTest {
+            val locationTracker = mockk<LocationTracker>()
+            coEvery { locationTracker.locate(any()) } returns LocationFix.LocationOff
+            val vm =
+                PolePhotoCaptureViewModel(
+                    savedStateHandle(),
+                    mockk(relaxed = true),
+                    locationTracker,
+                    mockk(relaxed = true),
+                    poleListRepository(),
+                )
+
+            vm.onPhotoCaptured(File("x.jpg"), "on") {}
+            dispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(LocationFix.LocationOff, vm.locationIssue.value)
+            assertFalse(vm.locating.value)
         }
 
     @Test
@@ -526,7 +549,7 @@ class PolePhotoCaptureViewModelTest {
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val locationTracker = mockk<LocationTracker>()
-            coEvery { locationTracker.getCurrentLocation() } returns LatLng(10.0, 106.0)
+            coEvery { locationTracker.locate(any()) } returns LocationFix.Found(LatLng(10.0, 106.0))
             val vm =
                 PolePhotoCaptureViewModel(
                     savedStateHandle(afterAi = true),
