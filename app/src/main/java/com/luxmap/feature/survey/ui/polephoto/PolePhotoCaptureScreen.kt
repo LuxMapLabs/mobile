@@ -54,10 +54,12 @@ fun PolePhotoCaptureRoute(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingFile by remember { mutableStateOf<File?>(null) }
-    var previewFile by remember { mutableStateOf<File?>(null) }
+    var pendingFile by rememberSaveable(stateSaver = CaptureFileSaver) { mutableStateOf<File?>(null) }
+    var previewFile by rememberSaveable(stateSaver = CaptureFileSaver) { mutableStateOf<File?>(null) }
+    var pendingGalleryUri by rememberSaveable { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
     var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
+    var captureRequested by rememberSaveable { mutableStateOf(false) }
     val locationMissing by viewModel.locationMissing.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val pole by viewModel.pole.collectAsState()
@@ -65,8 +67,8 @@ fun PolePhotoCaptureRoute(
     val saveFailed by viewModel.saveFailed.collectAsState()
     val galleryLocationMissing by viewModel.galleryLocationMissing.collectAsState()
     val galleryTimeNotice by viewModel.galleryTimeNotice.collectAsState()
-    var observation by remember { mutableStateOf<Observation?>(null) }
-    var unrecordedLuxChoice by remember { mutableStateOf<Observation?>(null) }
+    var observation by rememberSaveable { mutableStateOf<Observation?>(null) }
+    var unrecordedLuxChoice by rememberSaveable { mutableStateOf<Observation?>(null) }
     val luxState by luxCardViewModel.uiState.collectAsState()
     val luxPending = luxState is LuxCardUiState.Live || luxState == LuxCardUiState.Connecting
 
@@ -77,11 +79,8 @@ fun PolePhotoCaptureRoute(
                 // Show the photo back to the field engineer first instead of saving right away -
                 // a bad shot (blur, wrong pole, auto-exposure washed it out) should not go to
                 // Room/sync_queue at all, so retake can simply overwrite this file.
-                scope.launch {
-                    shrinkPhotoForUpload(file)
-                    previewFile = file
-                    luxCardViewModel.expandIfPaired(hasPermission = context.hasLuxMeterPermissions())
-                }
+                previewFile = file
+                luxCardViewModel.expandIfPaired(hasPermission = context.hasLuxMeterPermissions())
             } else {
                 onDone()
             }
@@ -92,29 +91,48 @@ fun PolePhotoCaptureRoute(
             if (uri == null) {
                 onDone()
             } else {
-                val file = viewModel.outputFile(context.filesDir)
-                scope.launch {
-                    val copied = copyGalleryImageAsJpeg(context.contentResolver.openInputStream(uri), file)
-                    if (copied) {
-                        viewModel.onGalleryOrigin(readPhotoOrigin(file))
-                        shrinkPhotoForUpload(file)
-                        previewFile = file
-                    } else {
-                        file.delete()
-                        onDone()
-                    }
+                pendingFile = viewModel.outputFile(context.filesDir)
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
                 }
+                pendingGalleryUri = uri.toString()
             }
         }
 
+    LaunchedEffect(pendingGalleryUri) {
+        val uri = pendingGalleryUri ?: return@LaunchedEffect
+        val file = pendingFile ?: return@LaunchedEffect
+        val copied = copyGalleryImageAsJpeg(context.contentResolver.openInputStream(android.net.Uri.parse(uri)), file)
+        if (copied) {
+            viewModel.onGalleryOrigin(readPhotoOrigin(file))
+            previewFile = file
+            pendingGalleryUri = null
+        } else {
+            file.delete()
+            pendingGalleryUri = null
+            onDone()
+        }
+    }
+
+    LaunchedEffect(previewFile?.path) {
+        previewFile?.takeIf(File::isFile)?.let { shrinkPhotoForUpload(it) }
+        if (source == PolePhotoCaptureSource.GALLERY) {
+            previewFile?.takeIf(File::isFile)?.let { viewModel.onGalleryOrigin(readPhotoOrigin(it)) }
+        }
+    }
+
     fun closePreview() {
         luxCardViewModel.collapse()
-        previewFile?.delete()
+        if (!viewModel.hasSavedCapture()) previewFile?.delete()
         previewFile = null
         onDone()
     }
 
     fun launchCamera() {
+        viewModel.resetSavedCapture()
         luxCardViewModel.collapse()
         val file = viewModel.outputFile(context.filesDir)
         pendingFile = file
@@ -123,6 +141,7 @@ fun PolePhotoCaptureRoute(
     }
 
     fun launchGalleryPicker() {
+        viewModel.resetSavedCapture()
         pickMediaLauncher.launch(arrayOf("image/*"))
     }
 
@@ -182,6 +201,8 @@ fun PolePhotoCaptureRoute(
     }
 
     LaunchedEffect(Unit) {
+        if (captureRequested || previewFile != null) return@LaunchedEffect
+        captureRequested = true
         when (source) {
             PolePhotoCaptureSource.CAMERA -> requestCamera()
             PolePhotoCaptureSource.GALLERY -> {

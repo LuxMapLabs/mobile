@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.camera.MediaOrigin
-import com.luxmap.core.camera.isUsableVideoCaptureTime
 import com.luxmap.core.location.LocationTracker
 import com.luxmap.feature.survey.data.LuxReadingRepository
 import com.luxmap.feature.survey.data.PoleListItem
@@ -40,6 +39,7 @@ class PoleVideoCaptureViewModel
         val locationMissing: StateFlow<Boolean> = _locationMissing.asStateFlow()
         private val _saveFailed = MutableStateFlow(false)
         val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+        private var savedCapture: com.luxmap.feature.survey.data.entity.LocalPolePhotoEntity? = null
         private var galleryOrigin: MediaOrigin? = null
         private val _galleryLocationMissing = MutableStateFlow(false)
         val galleryLocationMissing: StateFlow<Boolean> = _galleryLocationMissing.asStateFlow()
@@ -66,6 +66,12 @@ class PoleVideoCaptureViewModel
             _galleryTimeNotice.value = galleryTimeNotice(origin, Instant.now())
         }
 
+        fun hasSavedCapture(): Boolean = savedCapture != null
+
+        fun resetSavedCapture() {
+            savedCapture = null
+        }
+
         fun outputFile(filesDir: File): File {
             val dir = File(filesDir, "pole-videos/$workOrderId")
             dir.mkdirs()
@@ -83,6 +89,10 @@ class PoleVideoCaptureViewModel
             _saveFailed.value = false
             viewModelScope.launch {
                 val origin = galleryOrigin
+                if (source.equals("gallery", ignoreCase = true) && origin?.capturedAt == null) {
+                    _saveFailed.value = true
+                    return@launch
+                }
                 val lat: Double
                 val lng: Double
                 if (origin?.hasLocation == true) {
@@ -98,7 +108,9 @@ class PoleVideoCaptureViewModel
                     lng = location.longitude
                 }
                 val saved =
-                    runCatching {
+                    savedCapture?.takeIf {
+                        it.filePath == file.absolutePath && it.engineerObservation == observation
+                    } ?: runCatching {
                         repository.captureVideo(
                             workOrderId = workOrderId,
                             poleId = poleId,
@@ -106,7 +118,7 @@ class PoleVideoCaptureViewModel
                             lat = lat,
                             lng = lng,
                             observation = observation,
-                            capturedAt = origin?.capturedAt?.takeIf { it.isUsableVideoCaptureTime(Instant.now()) },
+                            capturedAt = origin?.capturedAt,
                             fileCapturedAt = origin?.capturedAt,
                             locationFromDevice = origin != null && !origin.hasLocation,
                             observedAfterAi = observedAfterAi,
@@ -116,6 +128,7 @@ class PoleVideoCaptureViewModel
                     _saveFailed.value = true
                     return@launch
                 }
+                savedCapture = saved
                 if (lux != null) {
                     runCatching {
                         luxReadingRepository.record(
@@ -127,7 +140,10 @@ class PoleVideoCaptureViewModel
                             lux.samples,
                             lux.moduleId,
                         )
+                    }.onFailure {
+                        _saveFailed.value = true
                     }
+                    if (_saveFailed.value) return@launch
                 }
                 onDone()
             }

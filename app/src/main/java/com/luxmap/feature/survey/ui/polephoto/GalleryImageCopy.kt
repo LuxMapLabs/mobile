@@ -2,8 +2,10 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 
@@ -41,7 +43,22 @@ suspend fun copyGalleryImageAsJpeg(
                     destination.writeBytes(bytes)
                     true
                 } else {
-                    reencodeAsJpeg(bytes, destination)
+                    reencodeAsJpeg(bytes, destination).also { converted ->
+                        if (converted) {
+                            val source = ExifInterface(ByteArrayInputStream(bytes))
+                            val output = ExifInterface(destination)
+                            listOf(
+                                ExifInterface.TAG_DATETIME_ORIGINAL,
+                                ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+                                ExifInterface.TAG_GPS_LATITUDE,
+                                ExifInterface.TAG_GPS_LATITUDE_REF,
+                                ExifInterface.TAG_GPS_LONGITUDE,
+                                ExifInterface.TAG_GPS_LONGITUDE_REF,
+                                ExifInterface.TAG_ORIENTATION,
+                            ).forEach { tag -> output.setAttribute(tag, source.getAttribute(tag)) }
+                            output.saveAttributes()
+                        }
+                    }
                 }
             }.getOrDefault(false)
         }

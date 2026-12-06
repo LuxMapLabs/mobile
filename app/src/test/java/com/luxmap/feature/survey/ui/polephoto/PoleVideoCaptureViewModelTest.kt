@@ -329,7 +329,7 @@ class PoleVideoCaptureViewModelTest {
         }
 
     @Test
-    fun `a gallery clip older than the server accepts is saved with the time of saving`() =
+    fun `an old gallery clip preserves its recording time for server validation`() =
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val vm = videoViewModel(repository, mockk())
@@ -348,14 +348,14 @@ class PoleVideoCaptureViewModelTest {
                     lat = 10.97,
                     lng = 106.49,
                     observation = "on",
-                    capturedAt = null,
+                    capturedAt = takenAt,
                     fileCapturedAt = takenAt,
                 )
             }
         }
 
     @Test
-    fun `a gallery clip stamped in the future is saved with the time of saving`() =
+    fun `a future gallery clip preserves its recording time for server validation`() =
         runTest {
             val repository = mockk<PolePhotoRepository>(relaxed = true)
             val vm = videoViewModel(repository, mockk())
@@ -374,7 +374,7 @@ class PoleVideoCaptureViewModelTest {
                     lat = 10.97,
                     lng = 106.49,
                     observation = "on",
-                    capturedAt = null,
+                    capturedAt = takenAt,
                     fileCapturedAt = takenAt,
                 )
             }
