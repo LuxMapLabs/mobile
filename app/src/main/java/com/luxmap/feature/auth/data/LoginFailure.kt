@@ -19,8 +19,6 @@ enum class LoginFailureReason {
     // password field to blame here, so this gets its own banner-only message instead of being
     // folded into InvalidCredentials.
     GoogleSignInFailed,
-
-    WrongRole,
 }
 
 class LoginFailedException(

@@ -172,7 +172,7 @@ class RealAuthRepositoryTest {
         }
 
     @Test
-    fun `a manager account is turned away and its new session revoked`() =
+    fun `a manager account gets the same answer as a wrong password and its new session is revoked`() =
         runTest {
             val auth = mockk<AuthApi>()
             val tokens = mockk<TokenStore>(relaxed = true)
@@ -183,13 +183,15 @@ class RealAuthRepositoryTest {
                 RealAuthRepository(auth, tokens, mockk(relaxed = true), mockk(relaxed = true))
                     .login("engineer", "password", true)
 
-            assertEquals(LoginFailureReason.WrongRole, (result.exceptionOrNull() as LoginFailedException).reason)
+            val failure = result.exceptionOrNull() as LoginFailedException
+            assertEquals(LoginFailureReason.InvalidCredentials, failure.reason)
+            assertEquals("Sai tên đăng nhập hoặc mật khẩu.", failure.message)
             coVerify(exactly = 0) { tokens.saveSession(any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) { auth.logout(LogoutRequestDto("refresh-1")) }
         }
 
     @Test
-    fun `a manager Google account is turned away too`() =
+    fun `a manager Google account gets the same answer as an unknown Google account`() =
         runTest {
             val auth = mockk<AuthApi>()
             val tokens = mockk<TokenStore>(relaxed = true)
@@ -200,7 +202,10 @@ class RealAuthRepositoryTest {
                 RealAuthRepository(auth, tokens, mockk(relaxed = true), mockk(relaxed = true))
                     .loginWithGoogle("id-token", rememberMe = true, displayName = "m@luxmap.vn")
 
-            assertEquals(LoginFailureReason.WrongRole, (result.exceptionOrNull() as LoginFailedException).reason)
+            assertEquals(
+                LoginFailureReason.GoogleSignInFailed,
+                (result.exceptionOrNull() as LoginFailedException).reason,
+            )
             coVerify(exactly = 0) { tokens.saveSession(any(), any(), any(), any(), any()) }
         }
 

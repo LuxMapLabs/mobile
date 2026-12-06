@@ -32,7 +32,7 @@ class RealAuthRepository
         ): Result<Unit> {
             return runCatching { authApi.login(LoginRequestDto(identifier, password)) }
                 .fold(
-                    onSuccess = { tokens -> startSession(tokens, rememberMe, identifier) },
+                    onSuccess = { tokens -> startSession(tokens, rememberMe, identifier, isGoogle = false) },
                     onFailure = { error -> Result.failure(failureFor(error, isGoogle = false)) },
                 )
         }
@@ -44,7 +44,7 @@ class RealAuthRepository
         ): Result<Unit> {
             return runCatching { authApi.google(GoogleLoginRequestDto(idToken)) }
                 .fold(
-                    onSuccess = { tokens -> startSession(tokens, rememberMe, displayName) },
+                    onSuccess = { tokens -> startSession(tokens, rememberMe, displayName, isGoogle = true) },
                     onFailure = { error -> Result.failure(failureFor(error, isGoogle = true)) },
                 )
         }
@@ -76,10 +76,11 @@ class RealAuthRepository
             tokens: AuthTokenResponseDto,
             rememberMe: Boolean,
             displayName: String,
+            isGoogle: Boolean,
         ): Result<Unit> {
             if (!isFieldEngineer(tokens.access_token)) {
                 runCatching { authApi.logout(LogoutRequestDto(tokens.refresh_token)) }
-                return Result.failure(LoginFailedException(LoginFailureReason.WrongRole, WRONG_ROLE_MESSAGE))
+                return Result.failure(rejectedCredentials(isGoogle))
             }
             tokenStore.clearCachedUserId()
             historyCacheDao.clear()
@@ -93,6 +94,13 @@ class RealAuthRepository
             )
             return Result.success(Unit)
         }
+
+        private fun rejectedCredentials(isGoogle: Boolean): LoginFailedException =
+            if (isGoogle) {
+                LoginFailedException(LoginFailureReason.GoogleSignInFailed, GOOGLE_NOT_ELIGIBLE_MESSAGE)
+            } else {
+                LoginFailedException(LoginFailureReason.InvalidCredentials, "Sai tên đăng nhập hoặc mật khẩu.")
+            }
 
         private fun isFieldEngineer(accessToken: String): Boolean =
             jwtRole(accessToken)?.let { it == FIELD_ENGINEER_ROLE } ?: true
@@ -131,12 +139,7 @@ class RealAuthRepository
             isGoogle: Boolean,
         ): LoginFailedException =
             when (errorCodeFrom(error)) {
-                "INVALID_CREDENTIALS" ->
-                    if (isGoogle) {
-                        LoginFailedException(LoginFailureReason.GoogleSignInFailed, GOOGLE_NOT_ELIGIBLE_MESSAGE)
-                    } else {
-                        LoginFailedException(LoginFailureReason.InvalidCredentials, "Sai tên đăng nhập hoặc mật khẩu.")
-                    }
+                "INVALID_CREDENTIALS" -> rejectedCredentials(isGoogle)
                 "ACCOUNT_LOCKED" ->
                     LoginFailedException(
                         LoginFailureReason.AccountLocked,
@@ -170,8 +173,6 @@ class RealAuthRepository
             const val GENERIC_ERROR_MESSAGE = "Đăng nhập thất bại. Vui lòng thử lại."
             const val GENERIC_GOOGLE_ERROR_MESSAGE = "Đăng nhập bằng Google thất bại. Vui lòng thử lại."
             const val FIELD_ENGINEER_ROLE = "field_engineer"
-            const val WRONG_ROLE_MESSAGE =
-                "Tài khoản này không dùng cho ứng dụng hiện trường. Vui lòng đăng nhập LuxMap Web."
             const val GOOGLE_NOT_ELIGIBLE_MESSAGE =
                 "Tài khoản Google này chưa được cấp quyền truy cập LuxMap. Liên hệ quản trị viên."
         }

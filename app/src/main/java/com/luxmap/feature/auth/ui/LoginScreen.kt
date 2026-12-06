@@ -534,6 +534,5 @@ private fun errorPlacementFor(error: LoginUiState.Error): ErrorPlacement =
         LoginFailureReason.Network,
         LoginFailureReason.Unknown,
         LoginFailureReason.GoogleSignInFailed,
-        LoginFailureReason.WrongRole,
         -> ErrorPlacement(bannerMessage = error.message)
     }
