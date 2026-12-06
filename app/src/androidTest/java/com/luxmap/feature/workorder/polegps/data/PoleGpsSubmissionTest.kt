@@ -5,8 +5,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.luxmap.core.database.AppDatabase
 import com.luxmap.core.network.WorkOrdersApi
+import com.luxmap.core.network.dto.PagedResultDto
+import com.luxmap.core.security.TokenStore
 import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.feature.workorder.data.RealWorkOrderEvidenceRepository
+import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
+import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
+import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLocationDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.CompleteWorkOrderSyncHandler
@@ -15,6 +21,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,11 +32,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 
 class PoleGpsSubmissionTest {
     private lateinit var db: AppDatabase
     private lateinit var gps: PoleGpsRepository
+    private lateinit var evidenceApi: WorkOrdersApi
+    private lateinit var evidence: RealWorkOrderEvidenceRepository
+    private lateinit var detailSync: PoleGpsDetailSync
     private val files = mutableListOf<File>()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val report =
@@ -39,18 +50,43 @@ class PoleGpsSubmissionTest {
     @Before
     fun setup() {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
-        val sync = mockk<PoleGpsDetailSync>()
-        coEvery { sync.cached("WO-1") } returns
-            WorkOrderDetailDto(
-                "WO-1", "Đo GPS", "pole_gps_update", "in_progress", poleIds = listOf("P-1", "P-2"),
-                lampStatePoleIds = listOf("P-1"),
-            )
+        detailSync = PoleGpsDetailSync(db.poleGpsDao(), mockk(relaxed = true), mockk(relaxed = true))
+        val tokens = mockk<TokenStore>()
+        coEvery { tokens.identitySessionId() } returns "session"
+        coEvery { tokens.cachedUserId() } returns "crew-1"
+        evidenceApi = mockk<WorkOrdersApi>()
+        coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns PagedResultDto(1, 100, 0, emptyList())
+        evidence = RealWorkOrderEvidenceRepository(evidenceApi, db.offlineSnapshotDao(), tokens)
         gps =
             PoleGpsRepository(
-                db, db.poleGpsDao(), mockk(relaxed = true), mockk(relaxed = true), sync,
+                db, db.poleGpsDao(), mockk(relaxed = true), mockk(relaxed = true), detailSync,
                 db.poleListCacheDao(), db.workOrderCompletionDao(), mockk(relaxed = true), mockk(relaxed = true),
+                evidence,
             )
+        runTest { detailSync.store(gpsDetail()) }
     }
+
+    private fun gpsDetail(vararg locations: WorkOrderPoleLocationDto) =
+        WorkOrderDetailDto(
+            "WO-1",
+            "Đo GPS",
+            "pole_gps_update",
+            "in_progress",
+            poleIds = listOf("P-1", "P-2"),
+            lampStatePoleIds = listOf("P-1"),
+            poleLocations = locations.toList(),
+        )
+
+    private fun serverLocation(
+        poleId: String,
+        lat: Double,
+    ) = WorkOrderPoleLocationDto(poleId, lat, 106.0, 3.0, at.toString())
+
+    private fun serverPhoto(
+        id: String,
+        kind: String,
+        poleId: String,
+    ) = EvidenceItemDto(id, kind, at.toString(), 10.0, 106.0, "/thumb/$id", "/original/$id", poleId)
 
     @After
     fun cleanup() {
@@ -216,6 +252,138 @@ class PoleGpsSubmissionTest {
         }
 
     @Test
+    fun rework_on_another_device_reuses_page_two_photo() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(1, 100, 2, listOf(serverPhoto("wrong-pole", "observation", "P-2")))
+            coEvery { evidenceApi.evidence("WO-1", 2, 100) } returns
+                PagedResultDto(2, 100, 2, listOf(serverPhoto("right-photo", "observation", "P-1")))
+            evidence.refreshFromServer("WO-1")
+            measure(poleId = "P-2", lat = 11.0)
+            assertTrue(gps.stageCompletion(report))
+            val submitted = payload()
+            assertEquals(setOf("P-1", "P-2"), submitted.poleLocations!!.map { it.poleId }.toSet())
+            assertEquals(1, submitted.evidenceClientOpIds!!.size)
+            assertEquals(
+                "P-2",
+                db.workOrderCompletionDao().evidenceForCompletion("WO-1", "observation").single().poleId,
+            )
+        }
+
+    @Test
+    fun offline_rework_reuses_complete_cache_for_old_device_measurement_without_its_file() =
+        runTest {
+            val oldPhoto = File.createTempFile("prior-proof", ".jpg", context.cacheDir)
+            files += oldPhoto
+            gps.saveCapturedPhoto("WO-1", "P-1", oldPhoto.path, 10.0, 106.0, 3.0, at.plusNanos(234))
+            db.poleGpsDao().linkEvidence("WO-1", "P-1", "prior-upload")
+            oldPhoto.delete()
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(1, 100, 2, listOf(serverPhoto("wrong-type", "after", "P-1")))
+            coEvery { evidenceApi.evidence("WO-1", 2, 100) } returns
+                PagedResultDto(2, 100, 2, listOf(serverPhoto("right-photo", "observation", "P-1")))
+            evidence.refreshFromServer("WO-1")
+            coEvery { evidenceApi.evidence("WO-1", any(), any()) } throws IOException("offline")
+            measure(poleId = "P-2", lat = 11.0)
+            assertTrue(gps.stageCompletion(report))
+            assertEquals(setOf("P-1", "P-2"), payload().poleLocations!!.map { it.poleId }.toSet())
+            assertEquals(1, payload().evidenceClientOpIds!!.size)
+        }
+
+    @Test
+    fun a_fresh_photo_is_queued_even_when_its_exif_matches_the_prior_server_measurement() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(1, 100, 1, listOf(serverPhoto("prior", "observation", "P-1")))
+            evidence.refreshFromServer("WO-1")
+            measure()
+            assertTrue(gps.stageCompletion(report))
+            assertEquals(1, payload().evidenceClientOpIds!!.size)
+            assertEquals(2, db.syncQueueDao().queuedRows().size)
+        }
+
+    @Test
+    fun reopened_exact_exif_retake_keeps_its_unresolved_upload_dependency() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(1, 100, 1, listOf(serverPhoto("prior", "observation", "P-1")))
+            evidence.refreshFromServer("WO-1")
+            measure()
+            assertTrue(gps.stageCompletion(report))
+            val firstPhoto = payload().evidenceClientOpIds!!.single()
+            val complete = db.workOrderCompletionDao().submissionOperation("COMP-1", "complete_work_order")!!
+            db.syncQueueDao().updateStatus(complete.id, "failed", 0, "upload not complete", at)
+            db.workOrderCompletionDao().updateCompletionSubmitStatus("WO-1", "failed")
+
+            assertTrue(gps.reopenFailedCompletion("WO-1"))
+            assertTrue(gps.stageCompletion(report))
+            assertEquals(listOf(firstPhoto), payload().evidenceClientOpIds)
+        }
+
+    @Test
+    fun rejection_refresh_clears_only_retained_poles_with_confirmed_observations() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            measure(poleId = "P-2", lat = 11.0)
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(
+                    1, 100, 2,
+                    listOf(serverPhoto("P-1-old", "observation", "P-1"), serverPhoto("P-2-old", "observation", "P-2")),
+                )
+
+            gps.markPhotosMissingOnServer("WO-1", listOf("P-1", "P-2"))
+
+            assertEquals(
+                listOf("P-2"),
+                gps.allMeasurements("WO-1").filter { it.photoMissingOnServer }.map { it.poleId },
+            )
+        }
+
+    @Test
+    fun a_changed_server_location_preserves_the_missing_photo_marker() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            gps.markPhotosMissingOnServer("WO-1", listOf("P-1"))
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.5)))
+
+            val updated = gps.allMeasurements("WO-1").single()
+            assertEquals(10.5, updated.lat, 0.0)
+            assertTrue(updated.photoMissingOnServer)
+        }
+
+    @Test
+    fun wrong_kind_and_wrong_pole_cannot_cover_a_retained_measurement() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns
+                PagedResultDto(
+                    1, 100, 2,
+                    listOf(serverPhoto("wrong-type", "after", "P-1"), serverPhoto("wrong-pole", "observation", "P-2")),
+                )
+            evidence.refreshFromServer("WO-1")
+            measure(poleId = "P-2", lat = 11.0)
+            assertTrue(runCatching { gps.stageCompletion(report) }.exceptionOrNull() is IllegalStateException)
+            assertTrue(db.syncQueueDao().queuedRows().isEmpty())
+        }
+
+    @Test
+    fun refreshed_detail_replaces_server_rows_without_overwriting_device_measurements() =
+        runTest {
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0), serverLocation("P-2", 11.0)))
+            measure("P-2", 11.5)
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.5), serverLocation("P-2", 11.0)))
+            val rows = gps.allMeasurements("WO-1").associateBy { it.poleId }
+            assertEquals(10.5, rows.getValue("P-1").lat, 0.0)
+            assertEquals(11.5, rows.getValue("P-2").lat, 0.0)
+            detailSync.store(gpsDetail())
+            assertEquals(listOf("P-2"), gps.allMeasurements("WO-1").map { it.poleId })
+        }
+
+    @Test
     fun rework_resends_previous_server_coordinates_without_new_photos() =
         runTest {
             db.poleGpsDao().insertServerMeasurements(
@@ -269,6 +437,97 @@ class PoleGpsSubmissionTest {
             measure(lat = 10.5)
             assertTrue(gps.stageCompletion(report))
             assertEquals(10.5, payload().poleLocations!!.single().lat, 0.0)
+        }
+
+    @Test
+    fun conflicting_exact_exif_photo_still_requires_replacement_after_server_refresh() =
+        runTest {
+            val completion = db.workOrderCompletionDao()
+            val queue = db.syncQueueDao()
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            measure()
+            measure(poleId = "P-2", lat = 11.0)
+            assertTrue(gps.stageCompletion(report))
+            val conflictedId =
+                db.poleGpsDao().measurements("WO-1")
+                    .single { it.poleId == "P-1" }.evidenceClientOpId!!
+            val otherId =
+                db.poleGpsDao().measurements("WO-1")
+                    .single { it.poleId == "P-2" }.evidenceClientOpId!!
+            queue.claimUnowned("crew-1")
+            val submitted = completion.submissionOperation("COMP-1", "complete_work_order")!!
+            val photo = completion.submissionOperation(conflictedId, "upload_work_order_evidence")!!
+            val other = completion.submissionOperation(otherId, "upload_work_order_evidence")!!
+            queue.updateStatus(submitted.id, "conflict", 1, "conflict", at)
+            queue.updateStatus(photo.id, "conflict", 1, "conflict", at)
+            completion.updateCompletionSubmitStatus("WO-1", "conflict")
+
+            suspend fun reopen(
+                owner: String,
+                snapshot: String,
+            ) = completion.resolveEvidenceSubmission("WO-1", "COMP-1", false, owner, snapshot)
+
+            assertFalse(reopen("other-user", submitted.payloadJson))
+            assertFalse(reopen("crew-1", submitted.payloadJson))
+            queue.updateStatus(other.id, "syncing", 1, null, at)
+            assertFalse(reopen("crew-1", submitted.payloadJson))
+            queue.updateStatus(other.id, "done", 1, null, at)
+            assertFalse(reopen("crew-1", submitted.payloadJson + " "))
+            val foreignId = queue.insert(photo.copy(id = 0, status = "conflict", ownerUserId = "another-crew"))
+            assertFalse(reopen("crew-1", submitted.payloadJson))
+            completion.deleteTerminalSurveyOperation(foreignId)
+            assertTrue(reopen("crew-1", submitted.payloadJson))
+            assertEquals("superseded", queue.statusOf(conflictedId))
+
+            val oldPhoto = serverPhoto("OLD", "observation", "P-1")
+            coEvery { evidenceApi.evidence("WO-1", 1, 100) } returns PagedResultDto(1, 100, 1, listOf(oldPhoto))
+            val refreshed = evidence.refreshFromServer("WO-1").observationPoleIds()
+            assertEquals(setOf("P-1"), refreshed)
+            gps.confirmRetainedPhotos("WO-1", refreshed)
+            detailSync.store(gpsDetail(serverLocation("P-1", 10.0)))
+            assertTrue(gps.allMeasurements("WO-1").single { it.poleId == "P-1" }.photoReplacementRequired)
+            assertFalse(gps.allMeasurements("WO-1").single { it.poleId == "P-2" }.photoReplacementRequired)
+
+            val revised = report.copy(clientOpId = "COMP-2")
+            val failure = runCatching { gps.stageCompletion(revised) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException && failure.message.orEmpty().contains("P-1"))
+            measure()
+            assertTrue(gps.stageCompletion(revised))
+            val replacementId =
+                db.poleGpsDao().measurements("WO-1")
+                    .single { it.poleId == "P-1" }.evidenceClientOpId!!
+            assertTrue(replacementId != conflictedId)
+            assertEquals("queued", queue.statusOf(replacementId))
+        }
+
+    @Test
+    fun malformed_gps_snapshot_is_neither_accepted_nor_reopened_by_the_transaction() =
+        runTest {
+            measure()
+            assertTrue(gps.stageCompletion(report))
+
+            val completion = db.workOrderCompletionDao()
+            val queue = db.syncQueueDao()
+            queue.claimUnowned("crew-1")
+            val reportOp = completion.submissionOperation("COMP-1", "complete_work_order")!!
+            queue.updateStatus(reportOp.id, "conflict", 1, "conflict", at)
+            completion.updateCompletionSubmitStatus("WO-1", "conflict")
+            val valid = PoleLocationRequestDto("P-1", 10.0, 106.0, 3.0, at.toString())
+            val invalid =
+                listOf(
+                    valid.copy(lat = 91.0),
+                    valid.copy(lng = 181.0),
+                    valid.copy(accuracyM = -1.0),
+                    valid.copy(capturedAt = "invalid"),
+                    valid.copy(observedLampState = "unknown"),
+                )
+            for (location in invalid) {
+                val frozen = Json.encodeToString(CompletionSyncPayload("WO-1", poleLocations = listOf(location)))
+                completion.updateCompletionPayload("COMP-1", frozen)
+                assertFalse(completion.resolveEvidenceSubmission("WO-1", "COMP-1", true, "crew-1", frozen))
+                assertFalse(completion.resolveEvidenceSubmission("WO-1", "COMP-1", false, "crew-1", frozen))
+                assertEquals("conflict", completion.completionByWorkOrderId("WO-1")?.submitStatus)
+            }
         }
 
     @Test
@@ -347,7 +606,6 @@ class PoleGpsSubmissionTest {
     @Test
     fun interrupted_complete_is_selected_for_recovery() =
         runTest {
-            db.poleGpsDao().upsertOrder(LocalPoleGpsOrderEntity("WO-1", "{}", at))
             measure()
             gps.stageCompletion(report)
             val operation = db.workOrderCompletionDao().submissionOperation("COMP-1", "complete_work_order")!!
