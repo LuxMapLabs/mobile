@@ -68,7 +68,7 @@ fun PoleSurveySummaryRoute(
     }
     LaunchedEffect(viewModel) {
         viewModel.aiComparisonFailed.collect {
-            snackbarHostState.showSnackbar("Chưa lưu được trạng thái đã chốt. Vui lòng thử lại.")
+            snackbarHostState.showSnackbar("Chưa lưu được trạng thái đã xác nhận. Vui lòng thử lại.")
         }
     }
     (state as? PoleListUiState.Success)?.let { success ->
@@ -166,7 +166,7 @@ fun PoleSurveySummaryScreen(
                         else -> "Gửi khảo sát"
                     },
                 hint =
-                    "Còn ${state.unconfirmedCount} cột cần chốt"
+                    "Còn ${state.unconfirmedCount} cột cần xác nhận"
                         .takeIf { !canReopen && !state.isCompleted && state.unconfirmedCount > 0 },
                 enabled = state.canComplete || canReopen,
                 onClick = if (canReopen) onBack else ({ showConfirm = true }),
@@ -223,9 +223,9 @@ fun PoleSurveySummaryScreen(
             if (disputed.isNotEmpty()) {
                 item {
                     val settled = disputed.size - state.unconfirmedCount
-                    LuxSectionHeader(title = "Cần xử lý · đã chốt $settled/${disputed.size}")
+                    LuxSectionHeader(title = "Cần xử lý · đã xác nhận $settled/${disputed.size}")
                     Text(
-                        text = "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Chốt.",
+                        text = "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Xác nhận.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

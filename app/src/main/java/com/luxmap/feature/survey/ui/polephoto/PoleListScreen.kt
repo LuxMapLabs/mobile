@@ -760,7 +760,7 @@ private fun PoleProgress.badge(): Triple<BadgeColors, String, ImageVector> {
         PoleProgress.SYNCING -> sync(SyncStatus.SYNCING)
         PoleProgress.QUEUED_OFFLINE -> sync(SyncStatus.QUEUED_OFFLINE)
         PoleProgress.QUEUED_ONLINE -> sync(SyncStatus.QUEUED_ONLINE)
-        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã chốt", Icons.Rounded.EditNote)
+        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã xác nhận", Icons.Rounded.EditNote)
         PoleProgress.AWAITING_DECISION -> Triple(LuxTheme.status.kind, "Chờ duyệt", Icons.Rounded.HourglassEmpty)
         PoleProgress.UPLOADED -> sync(SyncStatus.DONE, "Đã tải lên")
     }

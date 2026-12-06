@@ -118,7 +118,7 @@ class VideoFrameThumbnailTest {
         }
         composeRule.onNodeWithTag("video_player_dialog").assertDoesNotExist()
 
-        composeRule.onNodeWithContentDescription("Video cột POLE-1").assertHasClickAction().performClick()
+        composeRule.onNodeWithContentDescription("Xem video cột POLE-1").assertHasClickAction().performClick()
 
         composeRule.onNodeWithTag("video_player_dialog").assertExists()
         composeRule.onNodeWithText("POLE-1").assertExists()

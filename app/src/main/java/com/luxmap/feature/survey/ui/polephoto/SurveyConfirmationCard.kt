@@ -1,5 +1,6 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,21 +8,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Help
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -36,9 +45,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
-import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.theme.icon
 import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSecondaryButton
@@ -72,7 +79,7 @@ internal fun SurveyConfirmationCard(
             return@LuxCard
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SurveyPoleHeader(row, seen, canPlayVideo = true, onRequestAuthorizationHeader)
+            SurveyPoleHeader(row, seen, canPlayVideo = true, onRequestAuthorizationHeader, showThumbnail = !expanded)
             if (!expanded) {
                 LuxTextButton(text = "Kiểm tra cột này", onClick = onExpand)
                 return@Column
@@ -110,9 +117,10 @@ private fun SurveyPoleHeader(
     canPlayVideo: Boolean,
     onRequestAuthorizationHeader: suspend () -> String? = { null },
     thumbSize: Dp = 88.dp,
+    showThumbnail: Boolean = true,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader, thumbSize)
+        if (showThumbnail) MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader, thumbSize)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 text = row.position?.let { "Cột $it · ${row.displayCode}" } ?: row.displayCode,
@@ -165,7 +173,7 @@ private fun StatusChoice(
         secondary = { LuxSecondaryButton(text = retakeLabel, onClick = onRetake, modifier = it) },
         primary = {
             PrimaryButton(
-                text = "Chốt",
+                text = "Xác nhận",
                 onClick = { selected?.let { onConfirm(it, note.takeIf(String::isNotBlank)) } },
                 enabled = selected != null,
                 modifier = it,
@@ -190,9 +198,9 @@ private fun ConfirmedRow(
                 style = MaterialTheme.typography.titleSmall,
             )
             StatusBadge(
-                text = "Đã chốt: ${status.label}",
-                colors = SyncStatus.DONE.badgeColors(),
-                icon = SyncStatus.DONE.icon(),
+                text = "Đã xác nhận: ${status.label}",
+                colors = status.condition.badgeColors(),
+                icon = Icons.Rounded.CheckCircle,
             )
         }
         if (canEdit) LuxTextButton(text = "Đổi", onClick = onChange)
@@ -239,6 +247,8 @@ private fun MediaThumbnail(
     }
 }
 
+private val PHOTO_MAX_HEIGHT = 260.dp
+
 private fun retakeLabel(row: PoleListRowState) = if (row.mediaType == "video") "Quay lại video" else "Chụp lại ảnh"
 
 internal fun aiLabel(row: PoleListRowState): String {
@@ -272,7 +282,12 @@ internal fun SurveyEvidencePreview(
             path = row.filePath,
             remoteFrameUrl = row.remoteFrameUrl,
             contentDescription = "Xem video cột ${row.displayCode}",
-            modifier = Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             onClick = { viewing = true },
         )
         if (viewing) {
@@ -285,14 +300,46 @@ internal fun SurveyEvidencePreview(
             )
         }
     } else {
-        AsyncImage(
-            model = row.filePath?.let(::File),
-            contentDescription = "Xem ảnh cột ${row.displayCode}",
-            contentScale = ContentScale.Fit,
-            modifier =
-                Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium)
-                    .clickable(onClickLabel = "Phóng to ảnh") { viewing = true },
-        )
+        var aspect by remember(row.filePath) { mutableStateOf<Float?>(null) }
+        val frame =
+            aspect?.let { ratio ->
+                Modifier.heightIn(max = PHOTO_MAX_HEIGHT).aspectRatio(ratio, matchHeightConstraintsFirst = true)
+            } ?: Modifier.fillMaxWidth().height(PHOTO_MAX_HEIGHT)
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier =
+                    frame
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(onClickLabel = "Phóng to ảnh") { viewing = true },
+            ) {
+                AsyncImage(
+                    model = row.filePath?.let(::File),
+                    contentDescription = "Xem ảnh cột ${row.displayCode}",
+                    contentScale = ContentScale.Fit,
+                    onSuccess = { loaded ->
+                        val size = loaded.painter.intrinsicSize
+                        if (size.width > 0f && size.height > 0f) aspect = size.width / size.height
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Icon(
+                    imageVector = Icons.Rounded.OpenInFull,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(Spacing.sm)
+                            .size(32.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                                CircleShape,
+                            )
+                            .padding(6.dp),
+                )
+            }
+        }
         if (viewing && row.filePath != null) {
             PhotoViewerDialog(filePath = row.filePath, onDismiss = { viewing = false })
         }

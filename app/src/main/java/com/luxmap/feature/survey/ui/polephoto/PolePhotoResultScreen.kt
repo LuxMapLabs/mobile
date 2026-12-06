@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -1031,9 +1032,9 @@ private fun ComparisonCard(
                 }
                 if (settledStatus != null) {
                     StatusBadge(
-                        text = "Đã chốt: ${settledStatus.label}",
-                        colors = SyncStatus.DONE.badgeColors(),
-                        icon = SyncStatus.DONE.icon(),
+                        text = "Đã xác nhận: ${settledStatus.label}",
+                        colors = settledStatus.condition.badgeColors(),
+                        icon = Icons.Rounded.CheckCircle,
                     )
                 }
                 state.luxValue?.let { lux -> FieldLuxRow(lux) }
