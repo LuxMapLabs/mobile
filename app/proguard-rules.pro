@@ -1,0 +1,3 @@
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keep,allowobfuscation,allowoptimization @kotlinx.serialization.Serializable class com.luxmap.**

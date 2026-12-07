@@ -1,0 +1,169 @@
+package com.luxmap.feature.workorder.ui.detail
+
+import com.luxmap.core.theme.SyncStatus
+import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.EvidenceReconciliation
+import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.polegps.data.CorridorCheck
+import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
+import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
+import com.luxmap.feature.workorder.polegps.data.PolePhotoStatus
+import com.luxmap.feature.workorder.polegps.data.PoleReference
+import com.luxmap.feature.workorder.polegps.data.isRetained
+import com.luxmap.feature.workorder.polegps.data.photoStatus
+
+sealed interface WorkOrderDetailUiState {
+    data object Loading : WorkOrderDetailUiState
+
+    data class Success(
+        val detail: WorkOrderDetail,
+        val localEvidence: List<LocalWorkOrderEvidenceEntity> = emptyList(),
+        val localCompletion: LocalWorkOrderCompletionEntity? = null,
+        val isOnline: Boolean = true,
+        val reportNote: String = detail.reportNote.orEmpty(),
+        val materialsUsed: String = detail.materialsUsed.orEmpty(),
+        val faultOutcomes: Map<String, String> = emptyMap(),
+        val isStarting: Boolean = false,
+        val startError: String? = null,
+        val isSubmitting: Boolean = false,
+        val submitError: String? = null,
+        val isRequestingCancellation: Boolean = false,
+        val cancellationError: String? = null,
+        val justSubmitted: Boolean = false,
+        val hasDraft: Boolean = false,
+        val draftError: String? = null,
+        val poleReferences: List<PoleReference> = emptyList(),
+        val poleMeasurements: List<PoleMeasurement> = emptyList(),
+        val poleAttachments: List<PoleGpsAttachment> = emptyList(),
+        val poleLabels: OrderPoleLabels = OrderPoleLabels(),
+        val serverAfterEvidenceCount: Int = 0,
+        val evidenceReconciliation: EvidenceReconciliation? = null,
+        val serverObservationPoleIds: Set<String>? = null,
+    ) : WorkOrderDetailUiState
+
+    data object Empty : WorkOrderDetailUiState
+
+    data class Error(val message: String, val isNetworkError: Boolean = false) : WorkOrderDetailUiState
+}
+
+fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
+    val noteValid = reportNote.trim().length >= 10
+    return when (detail.taskKind) {
+        "repair" -> noteValid && hasAfterEvidence()
+        "inspection" ->
+            noteValid && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
+        "pole_gps_update" ->
+            noteValid &&
+                poleMeasurements.any {
+                    it.poleId in detail.poleIds && it.source == MeasurementSource.DEVICE
+                } &&
+                polesMissingPhoto().isEmpty() && polesWithUnverifiedPhoto().isEmpty()
+        else -> false
+    }
+}
+
+internal fun WorkOrderDetailUiState.Success.hasAfterEvidence(): Boolean =
+    serverAfterEvidenceCount > 0 || localEvidence.any { it.kind == "after" && it.uploadStatus != "superseded" }
+
+fun WorkOrderDetailUiState.Success.polePhotoStatus(poleId: String): PolePhotoStatus? =
+    poleMeasurements.firstOrNull { it.poleId == poleId && poleId in detail.poleIds }?.let { measurement ->
+        measurement.photoStatus(
+            detail.poleLocations.firstOrNull { it.poleId == poleId },
+            serverObservationPoleIds,
+            localEvidence,
+        )
+    }
+
+fun WorkOrderDetailUiState.Success.polesMissingPhoto(): List<String> = polesWithPhotoStatus(PolePhotoStatus.MISSING)
+
+fun WorkOrderDetailUiState.Success.polesWithUnverifiedPhoto(): List<String> =
+    polesWithPhotoStatus(PolePhotoStatus.UNVERIFIED)
+
+private fun WorkOrderDetailUiState.Success.polesWithPhotoStatus(status: PolePhotoStatus): List<String> =
+    poleMeasurements.map { it.poleId }.distinct().filter { polePhotoStatus(it) == status }
+
+data class PoleGpsOutsidePole(val poleId: String, val distanceM: Double)
+
+data class PoleGpsReportSummary(
+    val assignedPoleIds: List<String>,
+    val newPoleIds: List<String>,
+    val retainedPoleIds: List<String>,
+    val notIncludedPoleIds: List<String>,
+    val missingPhotoPoleIds: List<String>,
+    val unverifiedPhotoPoleIds: List<String>,
+    val outsideCorridor: List<PoleGpsOutsidePole>,
+) {
+    val includedCount: Int get() = newPoleIds.size + retainedPoleIds.size
+
+    fun isReady(poleId: String): Boolean =
+        (poleId in newPoleIds || poleId in retainedPoleIds) &&
+            poleId !in missingPhotoPoleIds && poleId !in unverifiedPhotoPoleIds
+}
+
+fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary {
+    val assigned = detail.poleIds.distinct()
+    val measurements = poleMeasurements.filter { it.poleId in assigned }.associateBy { it.poleId }
+    val included = assigned.filter { it in measurements }
+    val retained =
+        included.filter { poleId ->
+            measurements.getValue(
+                poleId,
+            ).isRetained(detail.poleLocations.firstOrNull { it.poleId == poleId }, localEvidence)
+        }
+    val statuses = included.associateWith { polePhotoStatus(it) }
+    return PoleGpsReportSummary(
+        assignedPoleIds = assigned,
+        newPoleIds = included - retained.toSet(),
+        retainedPoleIds = retained,
+        notIncludedPoleIds = assigned - included.toSet(),
+        missingPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.MISSING },
+        unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },
+        outsideCorridor =
+            included.mapNotNull { poleId ->
+                (measurements.getValue(poleId).corridor as? CorridorCheck.Outside)?.let {
+                    PoleGpsOutsidePole(poleId, it.distanceM)
+                }
+            },
+    )
+}
+
+internal fun WorkOrderDetail.isClosed(): Boolean = woStatus == "verified" || woStatus == "cancelled"
+
+internal fun WorkOrderDetailUiState.Success.hasActiveLocalCompletion(): Boolean =
+    !detail.isClosed() && localCompletion?.let { it.submitStatus != "draft" && !isReturnedForRework(this) } == true
+
+fun WorkOrderDetailUiState.Success.syncStatus(): SyncStatus? =
+    when (localCompletion?.submitStatus.takeUnless { detail.isClosed() }) {
+        null -> null
+        "pending" -> if (isOnline) SyncStatus.QUEUED_ONLINE else SyncStatus.QUEUED_OFFLINE
+        "synced" -> SyncStatus.DONE
+        "failed" -> SyncStatus.FAILED
+        "conflict" -> SyncStatus.CONFLICT
+        else -> null
+    }
+
+data class OrderPoleLabels(
+    val poleCodes: Map<String, String> = emptyMap(),
+    val segmentLabels: List<String> = emptyList(),
+)
+
+internal fun orderPoleLabels(
+    detail: WorkOrderDetail,
+    poles: List<PoleListItem>,
+): OrderPoleLabels {
+    val wholeList = detail.taskKind == "survey" || detail.taskKind == "pole_gps_update"
+    val faultPoleIds = detail.faults.mapNotNull { it.poleId }.toSet()
+    val relevant =
+        if (wholeList) {
+            poles
+        } else {
+            poles.filter { it.poleId in faultPoleIds || (detail.segmentId != null && it.segmentId == detail.segmentId) }
+        }
+    return OrderPoleLabels(
+        poleCodes = poles.associate { it.poleId to it.displayCode },
+        segmentLabels = relevant.mapNotNull { it.segmentLabel }.distinct(),
+    )
+}

@@ -1,6 +1,11 @@
 # Build
 bin/
 obj/
+build/
+.gradle/
+.cxx/
+captures/
+local.properties
 
 # IDE
 .vs/
@@ -8,9 +13,9 @@ obj/
 .idea/
 *.user
 *.suo
+*.iml
 
 # Claude Code / AI — NEVER COMMIT
-CLAUDE.md
 .claude/
 
 # Other AI coding tools
@@ -34,6 +39,8 @@ AGENTS.md
 .env
 .env.*
 !.env.example
+*.jks
+*.keystore
 
 appsettings.Development.local.json
 appsettings.Production.json
@@ -41,3 +48,7 @@ appsettings.Production.json
 # Temporary migration artifacts
 migration-preview.sql
 *.sql.bak
+
+# Git worktrees (scratch space for subagent-driven-development)
+.worktrees/
+.superpowers/
