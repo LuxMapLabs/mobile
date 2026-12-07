@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.polegps.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.Instant
@@ -51,6 +52,8 @@ data class LocalPoleGpsMeasurementEntity(
     val evidenceClientOpId: String? = null,
     val evidenceUploadStatus: String? = null,
     val observedLampState: String? = null,
+    // PG-24: the engineer kept the pole's stored position, so only the lamp state is reported; lat and lng stay the photo's.
+    @ColumnInfo(defaultValue = "0") val keepPosition: Boolean = false,
 )
 
 @Entity(tableName = "local_pole_gps_route")

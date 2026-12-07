@@ -56,14 +56,17 @@ import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import com.luxmap.feature.workorder.polegps.data.keepsPosition
+import com.luxmap.feature.workorder.polegps.data.poleShiftMetres
 import com.luxmap.feature.workorder.polegps.ui.corridorListLabel
 import com.luxmap.feature.workorder.polegps.ui.measure.label
 import com.luxmap.feature.workorder.polegps.ui.outsideCorridorLabel
+import com.luxmap.feature.workorder.polegps.ui.poleShiftLabel
 import com.luxmap.feature.workorder.ui.detail.PoleGpsOutsidePole
 import com.luxmap.feature.workorder.ui.detail.PoleGpsReportSummary
 import kotlinx.coroutines.Dispatchers
@@ -178,7 +181,7 @@ internal fun PoleGpsSection(
                         onOpenMap = {
                             val lat = measurement?.lat
                             val lng = measurement?.lng
-                            val keeps = measurement?.keepsPosition(reference.keepsPosition) == true
+                            val keeps = measurement?.keepsPosition(reference.mayKeepPosition) == true
                             when {
                                 !keeps && lat != null && lng != null -> {
                                     onOpenMap(reference.poleId, lat, lng, true)
@@ -345,7 +348,7 @@ private fun PoleGpsItem(
             colors = badgeColors,
             modifier = Modifier.padding(horizontal = Spacing.lg),
         )
-        val keeps = measurement?.keepsPosition(reference.keepsPosition) == true
+        val keeps = measurement?.keepsPosition(reference.mayKeepPosition) == true
         reference.identification?.let { item ->
             PoleIdentificationDetails(
                 poleId = reference.poleId,
@@ -388,34 +391,41 @@ private fun PoleGpsItem(
                     modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
             }
-            corridorListLabel(it.corridor)?.takeUnless { keeps }?.let { label ->
-                val outside = it.corridor is CorridorCheck.Outside
-                Row(
-                    modifier = Modifier.padding(horizontal = Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    if (outside) {
-                        Icon(
-                            imageVector = Icons.Rounded.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color =
-                            if (outside) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
+            if (!keeps) {
+                poleShiftMetres(reference.lat, reference.lng, it.lat, it.lng)?.let { shift ->
+                    CheckLine(poleShiftLabel(shift), warn = shift > POLE_SHIFT_WARNING_METRES)
+                }
+                corridorListLabel(it.corridor)?.let { label ->
+                    CheckLine(label, warn = it.corridor is CorridorCheck.Outside)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CheckLine(
+    label: String,
+    warn: Boolean,
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = Spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        if (warn) {
+            Icon(
+                imageVector = Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

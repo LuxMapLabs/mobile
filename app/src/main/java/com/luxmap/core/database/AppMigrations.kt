@@ -257,7 +257,8 @@ val MIGRATION_40_41: Migration =
         }
     }
 
-// PG-24: a lamp-only report read back from the server has no position, so lat and lng become nullable.
+// PG-24: a lamp-only report read back from the server has no position, so lat and lng become nullable, and the
+// engineer's choice to keep a pole's stored position is recorded with the measurement.
 val MIGRATION_41_42: Migration =
     object : Migration(41, 42) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -266,7 +267,7 @@ val MIGRATION_41_42: Migration =
                     "poleId TEXT NOT NULL, lat REAL, lng REAL, accuracyM REAL, " +
                     "capturedAt INTEGER NOT NULL, source TEXT NOT NULL, photoFilePath TEXT, " +
                     "evidenceClientOpId TEXT, evidenceUploadStatus TEXT, observedLampState TEXT, " +
-                    "PRIMARY KEY(workOrderId, poleId))",
+                    "keepPosition INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(workOrderId, poleId))",
             )
             db.execSQL(
                 "INSERT INTO local_pole_gps_measurement_new (workOrderId, poleId, lat, lng, accuracyM, " +

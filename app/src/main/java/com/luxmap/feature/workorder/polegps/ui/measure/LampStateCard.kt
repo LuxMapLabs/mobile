@@ -44,13 +44,6 @@ internal fun LampStateCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            if (required) {
-                Text(
-                    text = "Cột đã có toạ độ: vị trí giữ nguyên, chỉ ghi trạng thái đèn.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             LuxSegmented(
                 segments = if (required) SEGMENTS.filter { it.value != null } else SEGMENTS,
                 selected = selected,

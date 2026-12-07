@@ -49,6 +49,8 @@ data class PoleMeasurement(
     val hasNewPhoto: Boolean = false,
     val evidenceClientOpId: String? = null,
     val photoReplacementRequired: Boolean = false,
+    // PG-24: the engineer kept the pole's stored position; lat and lng are then only where the photo was taken.
+    val keepPosition: Boolean = false,
 )
 
 data class PoleGpsAttachment(
@@ -66,15 +68,16 @@ data class PoleReference(
     val lng: Double?,
     val identification: com.luxmap.feature.survey.data.PoleListItem? = null,
     val acceptsLampState: Boolean = false,
-    // PG-24: the pole had a position when the order was created, so it is reported with its lamp state only.
-    val keepsPosition: Boolean = false,
+    // PG-24: the pole had a position when the order was created, so the engineer may keep it and report the lamp state only.
+    val mayKeepPosition: Boolean = false,
 ) {
     val displayCode: String get() = identification?.displayCode ?: poleId
 }
 
-// PG-24: a pole that had a position keeps it when it is reported with a lamp state. A measurement saved without one
-// (before PG-24) still sends the position it measured, so it is shown and checked as a move.
-fun PoleMeasurement.keepsPosition(gpsOptional: Boolean): Boolean = gpsOptional && observedLampState != null
+// PG-24: a pole that had a position keeps it only when the engineer chose so and gave a lamp state; otherwise the
+// position measured is sent, shown and checked as a move.
+fun PoleMeasurement.keepsPosition(gpsOptional: Boolean): Boolean =
+    gpsOptional && keepPosition && observedLampState != null
 
 private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
     PoleMeasurement(
@@ -91,6 +94,7 @@ private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
         hasNewPhoto = evidenceUploadStatus == "pending",
         evidenceClientOpId = evidenceClientOpId,
         photoReplacementRequired = evidenceUploadStatus == PHOTO_REPLACEMENT_REQUIRED,
+        keepPosition = keepPosition,
     )
 
 private fun LocalWorkOrderAttachmentEntity.toDomain() =
@@ -159,6 +163,7 @@ class PoleGpsRepository
             accuracyM: Double?,
             capturedAt: Instant,
             observedLampState: ObservedLampState? = null,
+            keepPosition: Boolean = false,
         ) {
             dao.upsertDeviceMeasurement(
                 LocalPoleGpsMeasurementEntity(
@@ -172,6 +177,7 @@ class PoleGpsRepository
                     photoFilePath = filePath,
                     evidenceUploadStatus = "pending",
                     observedLampState = observedLampState?.wire,
+                    keepPosition = keepPosition,
                 ),
             )
         }
@@ -255,7 +261,15 @@ class PoleGpsRepository
             fun code(poleId: String) = codes[poleId] ?: poleId
             val locations =
                 measurements.map {
-                    order.locationRequest(it.poleId, it.lat, it.lng, it.accuracyM, it.capturedAt, it.observedLampState)
+                    order.locationRequest(
+                        it.poleId,
+                        it.lat,
+                        it.lng,
+                        it.accuracyM,
+                        it.capturedAt,
+                        it.observedLampState,
+                        it.keepPosition,
+                    )
                 }
             locations.forEach { location ->
                 val lat = location.lat
@@ -398,7 +412,7 @@ class PoleGpsRepository
                     row?.lng,
                     identification = row?.toDomain(),
                     acceptsLampState = poleId in order.lampStatePoleIds,
-                    keepsPosition = poleId in order.gpsOptionalPoleIds,
+                    mayKeepPosition = poleId in order.gpsOptionalPoleIds,
                 )
             }
         }
@@ -417,6 +431,7 @@ class PoleGpsRepository
                         accuracyM = it.accuracyM,
                         capturedAt = capturedAt,
                         observedLampState = it.observedLampState?.wire,
+                        keepPosition = it.keepPosition,
                     )
                 }
         }
@@ -427,8 +442,8 @@ private fun WorkOrderDetailDto.lampLabelFor(
     state: ObservedLampState?,
 ): String? = state?.wire?.takeIf { poleId in lampStatePoleIds }
 
-// PG-24: a pole that had a position is reported with its lamp state only, so it keeps that position. Without a state (a
-// measurement taken before PG-24) it is reported with the position measured, as before.
+// PG-24: a pole that had a position is reported with its lamp state only when the engineer kept that position. Otherwise
+// it is reported with the position measured, which moves it.
 private fun WorkOrderDetailDto.locationRequest(
     poleId: String,
     lat: Double?,
@@ -436,9 +451,10 @@ private fun WorkOrderDetailDto.locationRequest(
     accuracyM: Double?,
     capturedAt: Instant,
     observedLampState: String?,
+    keepPosition: Boolean,
 ): PoleLocationRequestDto {
     val label = lampLabelFor(poleId, ObservedLampState.fromWire(observedLampState))
-    return if (poleId in gpsOptionalPoleIds && label != null) {
+    return if (keepPosition && poleId in gpsOptionalPoleIds && label != null) {
         PoleLocationRequestDto(poleId, null, null, null, capturedAt.toString(), label)
     } else {
         PoleLocationRequestDto(poleId, lat, lng, accuracyM, capturedAt.toString(), label)

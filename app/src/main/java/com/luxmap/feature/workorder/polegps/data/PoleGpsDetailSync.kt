@@ -52,6 +52,7 @@ class PoleGpsDetailSync
                             OffsetDateTime.parse(it.capturedAt).toInstant(),
                             MeasurementSourceColumn.SERVER,
                             observedLampState = it.observedLampState,
+                            keepPosition = true,
                         )
                     },
             )

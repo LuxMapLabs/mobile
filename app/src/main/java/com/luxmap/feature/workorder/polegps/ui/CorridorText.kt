@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.polegps.ui
 
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
+import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import java.util.Locale
 
@@ -21,5 +22,11 @@ fun outsideCorridorLabel(
 ): String = "$poleCode · cách tuyến ${metres(distanceM)}"
 
 fun previousDistanceLabel(distanceM: Double?): String? = distanceM?.let { "Lệch vị trí cũ ${metres(it)}" }
+
+fun poleShiftLabel(shiftM: Double): String = "Dời ${metres(shiftM)} so với vị trí hiện có"
+
+fun poleShiftWarning(shiftM: Double): String =
+    "Cột dời ${metres(shiftM)} so với vị trí hiện có, quá ${metres(POLE_SHIFT_WARNING_METRES)}. " +
+        "Kiểm tra đã chụp đúng cột chưa."
 
 private fun metres(value: Double): String = "%.1f m".format(Locale.ROOT, value)

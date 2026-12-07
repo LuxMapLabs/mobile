@@ -51,8 +51,10 @@ import com.luxmap.feature.survey.ui.polephoto.galleryTimeNoticeMessage
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.GpsFix
 import com.luxmap.feature.workorder.polegps.data.ObservedLampState
+import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import com.luxmap.feature.workorder.polegps.ui.corridorPreviewLabel
+import com.luxmap.feature.workorder.polegps.ui.poleShiftWarning
 import java.io.File
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -92,7 +94,9 @@ fun PoleGpsMeasureRoute(
     val galleryFix by viewModel.galleryFix.collectAsState()
     val galleryRejection by viewModel.galleryRejection.collectAsState()
     val acceptsLampState by viewModel.acceptsLampState.collectAsState()
-    val keepsPosition by viewModel.keepsPosition.collectAsState()
+    val mayKeepPosition by viewModel.mayKeepPosition.collectAsState()
+    val keepPosition by viewModel.keepPosition.collectAsState()
+    val keepsPosition = mayKeepPosition && keepPosition
     val lampState by viewModel.lampState.collectAsState()
     val fromGallery = draft?.gallery ?: (photoSource == PhotoSource.GALLERY)
 
@@ -286,11 +290,14 @@ fun PoleGpsMeasureRoute(
                 }
             },
             corridor = shownFix?.takeUnless { keepsPosition }?.let(viewModel::corridorFor),
-            previousDistanceM = shownFix?.let(viewModel::distanceFromPrevious),
+            stored = (state as? PoleGpsMeasureUiState.Success)?.previous?.let { it.lat to it.lng },
+            shiftM = shownFix?.let(viewModel::shiftFromStored),
             retakeLabel = if (fromGallery) "Chọn ảnh khác" else "Chụp lại",
             fromGallery = fromGallery,
             acceptsLampState = acceptsLampState,
-            keepsPosition = keepsPosition,
+            mayKeepPosition = mayKeepPosition,
+            keepPosition = keepPosition,
+            onKeepPositionChanged = viewModel::onKeepPositionChanged,
             lampState = lampState,
             onLampStateSelected = viewModel::onLampStateSelected,
         )
@@ -509,14 +516,18 @@ internal fun PhotoPreview(
     contextError: String? = null,
     onRetryContext: (() -> Unit)? = null,
     corridor: CorridorCheck? = null,
-    previousDistanceM: Double? = null,
+    stored: Pair<Double?, Double?>? = null,
+    shiftM: Double? = null,
     retakeLabel: String = "Chụp lại",
     fromGallery: Boolean = false,
     acceptsLampState: Boolean = false,
-    keepsPosition: Boolean = false,
+    mayKeepPosition: Boolean = false,
+    keepPosition: Boolean = false,
+    onKeepPositionChanged: (Boolean) -> Unit = {},
     lampState: ObservedLampState? = null,
     onLampStateSelected: (ObservedLampState?) -> Unit = {},
 ) {
+    val keepsPosition = mayKeepPosition && keepPosition
     PoleMediaPreviewFrame(
         poleId = poleLabel,
         isSaving = isSaving,
@@ -536,10 +547,11 @@ internal fun PhotoPreview(
                         onAction = onRetryContext,
                     )
                 }
+                if (mayKeepPosition) KeepPositionCard(keepPosition, onKeepPositionChanged, enabled = !isSaving)
                 if (acceptsLampState) {
                     LampStateCard(lampState, onLampStateSelected, enabled = !isSaving, required = keepsPosition)
                 }
-                MeasurementSummary(fix, corridor, previousDistanceM, fromGallery)
+                MeasurementSummary(fix, corridor, stored, shiftM, keepsPosition, fromGallery)
             }
         },
     ) {
@@ -556,18 +568,30 @@ internal fun PhotoPreview(
 private fun MeasurementSummary(
     fix: GpsFix?,
     corridor: CorridorCheck?,
-    previousDistanceM: Double?,
+    stored: Pair<Double?, Double?>?,
+    shiftM: Double?,
+    keepsPosition: Boolean,
     fromGallery: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (corridor is CorridorCheck.Outside) {
             LuxBanner(message = corridorPreviewLabel(corridor), tone = LuxBannerTone.WARNING)
         }
+        if (!keepsPosition && shiftM != null && shiftM > POLE_SHIFT_WARNING_METRES) {
+            LuxBanner(message = poleShiftWarning(shiftM), tone = LuxBannerTone.WARNING)
+        }
         LuxCard(contentPadding = PaddingValues(Spacing.md)) {
+            val (storedLat, storedLng) = stored ?: (null to null)
+            if (storedLat != null && storedLng != null) {
+                MeasurementRow("Vị trí hiện có", "%.6f, %.6f".format(Locale.ROOT, storedLat, storedLng))
+            }
+            fix?.let {
+                MeasurementRow("Vị trí mới (ảnh)", "%.6f, %.6f".format(Locale.ROOT, it.lat, it.lng))
+            }
+            shiftM?.let { MeasurementRow("Độ dời", "%.1f m".format(Locale.ROOT, it)) }
             fix?.let {
                 if (fromGallery) {
                     MeasurementRow("Nguồn vị trí", "GPS trong ảnh")
-                    MeasurementRow("Toạ độ", "%.6f, %.6f".format(Locale.ROOT, it.lat, it.lng))
                     MeasurementRow("Thời gian chụp", SAMPLE_TIME_FORMAT.format(it.capturedAt))
                 } else {
                     it.accuracyM?.let { accuracy ->
@@ -578,9 +602,6 @@ private fun MeasurementSummary(
             }
             if (corridor != null && corridor !is CorridorCheck.Outside) {
                 MeasurementRow("Hành lang tuyến", corridorPreviewLabel(corridor))
-            }
-            previousDistanceM?.let {
-                MeasurementRow("Lệch so với lần đo trước", "%.1f m".format(Locale.ROOT, it))
             }
         }
     }
