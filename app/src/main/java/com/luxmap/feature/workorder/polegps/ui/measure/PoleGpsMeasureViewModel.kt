@@ -81,6 +81,10 @@ class PoleGpsMeasureViewModel
 
         private val _acceptsLampState = MutableStateFlow(false)
         val acceptsLampState: StateFlow<Boolean> = _acceptsLampState.asStateFlow()
+        private val _keepsPosition = MutableStateFlow(false)
+
+        // PG-24: the pole had a position, so only its lamp state is reported and the corridor does not apply.
+        val keepsPosition: StateFlow<Boolean> = _keepsPosition.asStateFlow()
         val lampState: StateFlow<ObservedLampState?> =
             savedStateHandle.getStateFlow<ObservedLampState?>(LAMP_STATE_KEY, null)
 
@@ -324,6 +328,7 @@ class PoleGpsMeasureViewModel
                             } else {
                                 val geometry = repository.routeGeometry(workOrderId)
                                 _acceptsLampState.value = reference.acceptsLampState
+                                _keepsPosition.value = reference.keepsPosition
                                 PoleGpsMeasureUiState.Success(poleLabel(reference), reference, geometry)
                             }
                     } catch (error: CancellationException) {
@@ -470,7 +475,7 @@ class PoleGpsMeasureViewModel
             fix: GpsFix,
             onDone: () -> Unit,
         ) {
-            val corridor = corridorFor(fix)
+            val corridor = if (_keepsPosition.value) CorridorCheck.Unknown else corridorFor(fix)
             if (corridor is CorridorCheck.Outside) {
                 pendingCorridorFix = fix
                 _pendingCorridor.value = corridor
@@ -497,6 +502,7 @@ class PoleGpsMeasureViewModel
             onDone: () -> Unit,
         ) {
             val selected = draft.value ?: return
+            if (_keepsPosition.value && lampState.value == null) return
             if (!file.isFile) {
                 reject(selected, "Không tìm thấy ảnh đã chọn.")
                 return

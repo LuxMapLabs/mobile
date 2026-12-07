@@ -20,8 +20,9 @@ data class FaultOutcomeRequestDto(
 @Serializable
 data class PoleLocationRequestDto(
     @SerialName("pole_id") val poleId: String,
-    val lat: Double,
-    val lng: Double,
+    // Both null for a lamp-only report (PG-24): the pole keeps the position it already had.
+    val lat: Double?,
+    val lng: Double?,
     @SerialName("accuracy_m") val accuracyM: Double?,
     @SerialName("captured_at") val capturedAt: String,
     @SerialName("observed_lamp_state") val observedLampState: String? = null,

@@ -28,6 +28,9 @@ data class WorkOrderDetailDto(
     val attachments: List<WorkOrderAttachmentDto> = emptyList(),
     @SerialName("pole_locations") val poleLocations: List<WorkOrderPoleLocationDto> = emptyList(),
     @SerialName("lamp_state_pole_ids") val lampStatePoleIds: List<String> = emptyList(),
+    // PG-24: poles that had a position when the order was created. They are reported with their lamp state only.
+    @SerialName("gps_optional_pole_ids") val gpsOptionalPoleIds: List<String> = emptyList(),
+    @SerialName("pole_lamp_reports") val poleLampReports: List<WorkOrderPoleLampReportDto> = emptyList(),
 )
 
 @Serializable
@@ -68,6 +71,14 @@ data class WorkOrderPoleLocationDto(
     @SerialName("accuracy_m") val accuracyM: Double? = null,
     @SerialName("captured_at") val capturedAt: String,
     @SerialName("observed_lamp_state") val observedLampState: String? = null,
+)
+
+// PG-24: a pole reported with its lamp state only. Its position is the one it already had.
+@Serializable
+data class WorkOrderPoleLampReportDto(
+    @SerialName("pole_id") val poleId: String,
+    @SerialName("captured_at") val capturedAt: String,
+    @SerialName("observed_lamp_state") val observedLampState: String,
 )
 
 @Serializable

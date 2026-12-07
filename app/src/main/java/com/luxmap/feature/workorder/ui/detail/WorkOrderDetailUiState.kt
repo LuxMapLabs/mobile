@@ -121,8 +121,9 @@ fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary 
         notIncludedPoleIds = assigned - included.toSet(),
         missingPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.MISSING },
         unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },
+        // PG-24: a pole that keeps its position is not moved, so the corridor does not apply to it.
         outsideCorridor =
-            included.mapNotNull { poleId ->
+            (included - detail.gpsOptionalPoleIds.toSet()).mapNotNull { poleId ->
                 (measurements.getValue(poleId).corridor as? CorridorCheck.Outside)?.let {
                     PoleGpsOutsidePole(poleId, it.distanceM)
                 }

@@ -36,8 +36,9 @@ enum class AttachmentStatus { PENDING, DOWNLOADING, READY, FAILED }
 
 data class PoleMeasurement(
     val poleId: String,
-    val lat: Double,
-    val lng: Double,
+    // Null only for a lamp-only report read back from the server (PG-24).
+    val lat: Double?,
+    val lng: Double?,
     val accuracyM: Double?,
     val capturedAt: Instant,
     val source: MeasurementSource,
@@ -65,6 +66,8 @@ data class PoleReference(
     val lng: Double?,
     val identification: com.luxmap.feature.survey.data.PoleListItem? = null,
     val acceptsLampState: Boolean = false,
+    // PG-24: the pole had a position when the order was created, so it is reported with its lamp state only.
+    val keepsPosition: Boolean = false,
 ) {
     val displayCode: String get() = identification?.displayCode ?: poleId
 }
@@ -78,7 +81,7 @@ private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
         capturedAt = capturedAt,
         source = if (source == MeasurementSourceColumn.DEVICE) MeasurementSource.DEVICE else MeasurementSource.SERVER,
         photoFilePath = photoFilePath,
-        corridor = corridorCheck(geomWkt, lat, lng),
+        corridor = if (lat != null && lng != null) corridorCheck(geomWkt, lat, lng) else CorridorCheck.Unknown,
         photoMissingOnServer = evidenceUploadStatus == PHOTO_MISSING_ON_SERVER,
         observedLampState = ObservedLampState.fromWire(observedLampState),
         hasNewPhoto = evidenceUploadStatus == "pending",
@@ -246,11 +249,20 @@ class PoleGpsRepository
                 ).associate { it.poleId to poleDisplayCode(it.poleId, it.externalRef) }
 
             fun code(poleId: String) = codes[poleId] ?: poleId
-            measurements.forEach { measurement ->
+            val locations =
+                measurements.map {
+                    order.locationRequest(it.poleId, it.lat, it.lng, it.accuracyM, it.capturedAt, it.observedLampState)
+                }
+            locations.forEach { location ->
+                val lat = location.lat
+                val lng = location.lng
                 check(
-                    measurement.lat.isFinite() && measurement.lat in -90.0..90.0 &&
-                        measurement.lng.isFinite() && measurement.lng in -180.0..180.0 &&
-                        measurement.accuracyM.let { it == null || (it.isFinite() && it >= 0) },
+                    (lat == null && lng == null && location.observedLampState != null) ||
+                        (
+                            lat != null && lat.isFinite() && lat in -90.0..90.0 &&
+                                lng != null && lng.isFinite() && lng in -180.0..180.0 &&
+                                location.accuracyM.let { it == null || (it.isFinite() && it >= 0) }
+                        ),
                 ) { "Tọa độ cột không hợp lệ. Hãy đo lại." }
             }
             val evidence = completionDao.evidenceWithUploadStatus(workOrderId).filter { it.kind == "observation" }
@@ -286,8 +298,8 @@ class PoleGpsRepository
                                 kind = "observation",
                                 filePath = path,
                                 capturedAt = measurement.capturedAt,
-                                lat = measurement.lat,
-                                lng = measurement.lng,
+                                lat = checkNotNull(measurement.lat) { "Thiếu toạ độ ảnh cột. Hãy chụp lại." },
+                                lng = checkNotNull(measurement.lng) { "Thiếu toạ độ ảnh cột. Hãy chụp lại." },
                                 uploadStatus = "pending",
                                 poleId = measurement.poleId,
                             ).also { completionDao.insertEvidence(it) }
@@ -310,17 +322,7 @@ class PoleGpsRepository
             return CompletionSyncPayload(
                 workOrderId,
                 evidenceClientOpIds = ids,
-                poleLocations =
-                    measurements.map {
-                        PoleLocationRequestDto(
-                            it.poleId,
-                            it.lat,
-                            it.lng,
-                            it.accuracyM,
-                            it.capturedAt.toString(),
-                            order.lampLabelFor(it.poleId, ObservedLampState.fromWire(it.observedLampState)),
-                        )
-                    },
+                poleLocations = locations,
             )
         }
 
@@ -392,6 +394,7 @@ class PoleGpsRepository
                     row?.lng,
                     identification = row?.toDomain(),
                     acceptsLampState = poleId in order.lampStatePoleIds,
+                    keepsPosition = poleId in order.gpsOptionalPoleIds,
                 )
             }
         }
@@ -403,13 +406,13 @@ class PoleGpsRepository
                 .filter { it.poleId in order.poleIds }
                 .map {
                     val capturedAt = if (it.capturedAt.isAfter(now)) now else it.capturedAt
-                    PoleLocationRequestDto(
-                        it.poleId,
-                        it.lat,
-                        it.lng,
-                        it.accuracyM,
-                        capturedAt.toString(),
-                        order.lampLabelFor(it.poleId, it.observedLampState),
+                    order.locationRequest(
+                        poleId = it.poleId,
+                        lat = it.lat,
+                        lng = it.lng,
+                        accuracyM = it.accuracyM,
+                        capturedAt = capturedAt,
+                        observedLampState = it.observedLampState?.wire,
                     )
                 }
         }
@@ -419,6 +422,24 @@ private fun WorkOrderDetailDto.lampLabelFor(
     poleId: String,
     state: ObservedLampState?,
 ): String? = state?.wire?.takeIf { poleId in lampStatePoleIds }
+
+// PG-24: a pole that had a position is reported with its lamp state only, so it keeps that position. Without a state (a
+// measurement taken before PG-24) it is reported with the position measured, as before.
+private fun WorkOrderDetailDto.locationRequest(
+    poleId: String,
+    lat: Double?,
+    lng: Double?,
+    accuracyM: Double?,
+    capturedAt: Instant,
+    observedLampState: String?,
+): PoleLocationRequestDto {
+    val label = lampLabelFor(poleId, ObservedLampState.fromWire(observedLampState))
+    return if (poleId in gpsOptionalPoleIds && label != null) {
+        PoleLocationRequestDto(poleId, null, null, null, capturedAt.toString(), label)
+    } else {
+        PoleLocationRequestDto(poleId, lat, lng, accuracyM, capturedAt.toString(), label)
+    }
+}
 
 private fun queueRow(
     clientOpId: String,

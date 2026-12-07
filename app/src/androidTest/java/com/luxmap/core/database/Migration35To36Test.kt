@@ -43,7 +43,7 @@ class Migration35To36Test {
                     .build()
             val row = after.poleGpsDao().measurements("WO-1").single()
             assertEquals("P-1", row.poleId)
-            assertEquals(10.5, row.lat, 0.0)
+            assertEquals(10.5, row.lat!!, 0.0)
             assertEquals("/photo.jpg", row.photoFilePath)
             assertEquals("queued", row.evidenceUploadStatus)
             assertNull(row.observedLampState)

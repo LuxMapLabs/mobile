@@ -41,7 +41,19 @@ class PoleGpsDetailSync
                         MeasurementSourceColumn.SERVER,
                         observedLampState = it.observedLampState,
                     )
-                },
+                } +
+                    dto.poleLampReports.filter { it.poleId in dto.poleIds }.map {
+                        LocalPoleGpsMeasurementEntity(
+                            dto.workOrderId,
+                            it.poleId,
+                            null,
+                            null,
+                            null,
+                            OffsetDateTime.parse(it.capturedAt).toInstant(),
+                            MeasurementSourceColumn.SERVER,
+                            observedLampState = it.observedLampState,
+                        )
+                    },
             )
             if (dto.woStatus !in ACTIVE_STATUSES) {
                 files.deleteOrder(dto.workOrderId)

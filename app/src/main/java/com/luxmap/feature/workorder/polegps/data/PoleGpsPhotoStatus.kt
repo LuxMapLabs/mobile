@@ -17,7 +17,9 @@ fun PoleMeasurement.isRetained(
 ): Boolean {
     if (source == MeasurementSource.SERVER) return true
     if (prior == null || hasNewPhoto || hasUnresolvedLinkedPhoto(evidence)) return false
-    return poleId == prior.poleId && lat == prior.lat && lng == prior.lng && accuracyM == prior.accuracyM &&
+    // A lamp-only report (PG-24) holds no position: the photo's own position is not part of it.
+    val samePosition = prior.lat == null || (lat == prior.lat && lng == prior.lng && accuracyM == prior.accuracyM)
+    return poleId == prior.poleId && samePosition &&
         capturedAt.truncatedTo(ChronoUnit.MICROS) == prior.capturedAt.truncatedTo(ChronoUnit.MICROS) &&
         observedLampState?.wire == prior.observedLampState
 }

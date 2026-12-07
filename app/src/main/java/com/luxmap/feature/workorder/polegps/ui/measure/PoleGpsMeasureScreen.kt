@@ -92,6 +92,7 @@ fun PoleGpsMeasureRoute(
     val galleryFix by viewModel.galleryFix.collectAsState()
     val galleryRejection by viewModel.galleryRejection.collectAsState()
     val acceptsLampState by viewModel.acceptsLampState.collectAsState()
+    val keepsPosition by viewModel.keepsPosition.collectAsState()
     val lampState by viewModel.lampState.collectAsState()
     val fromGallery = draft?.gallery ?: (photoSource == PhotoSource.GALLERY)
 
@@ -267,7 +268,9 @@ fun PoleGpsMeasureRoute(
             fix = shownFix,
             contextError = (state as? PoleGpsMeasureUiState.Error)?.message,
             onRetryContext = viewModel::loadMeasurementContext,
-            confirmEnabled = state is PoleGpsMeasureUiState.Success && shownFix != null && oldPhotoWarning == null,
+            confirmEnabled =
+                state is PoleGpsMeasureUiState.Success && shownFix != null && oldPhotoWarning == null &&
+                    (!keepsPosition || lampState != null),
             onConfirm = {
                 if (fromGallery) {
                     viewModel.confirmGalleryPhoto()
@@ -282,11 +285,12 @@ fun PoleGpsMeasureRoute(
                     retakeCameraPhoto()
                 }
             },
-            corridor = shownFix?.let(viewModel::corridorFor),
+            corridor = shownFix?.takeUnless { keepsPosition }?.let(viewModel::corridorFor),
             previousDistanceM = shownFix?.let(viewModel::distanceFromPrevious),
             retakeLabel = if (fromGallery) "Chọn ảnh khác" else "Chụp lại",
             fromGallery = fromGallery,
             acceptsLampState = acceptsLampState,
+            keepsPosition = keepsPosition,
             lampState = lampState,
             onLampStateSelected = viewModel::onLampStateSelected,
         )
@@ -509,6 +513,7 @@ internal fun PhotoPreview(
     retakeLabel: String = "Chụp lại",
     fromGallery: Boolean = false,
     acceptsLampState: Boolean = false,
+    keepsPosition: Boolean = false,
     lampState: ObservedLampState? = null,
     onLampStateSelected: (ObservedLampState?) -> Unit = {},
 ) {
@@ -531,7 +536,9 @@ internal fun PhotoPreview(
                         onAction = onRetryContext,
                     )
                 }
-                if (acceptsLampState) LampStateCard(lampState, onLampStateSelected, enabled = !isSaving)
+                if (acceptsLampState) {
+                    LampStateCard(lampState, onLampStateSelected, enabled = !isSaving, required = keepsPosition)
+                }
                 MeasurementSummary(fix, corridor, previousDistanceM, fromGallery)
             }
         },

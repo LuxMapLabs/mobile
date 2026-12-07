@@ -41,8 +41,9 @@ data class LocalWorkOrderAttachmentEntity(
 data class LocalPoleGpsMeasurementEntity(
     val workOrderId: String,
     val poleId: String,
-    val lat: Double,
-    val lng: Double,
+    // Null only for a lamp-only report read back from the server (PG-24).
+    val lat: Double?,
+    val lng: Double?,
     val accuracyM: Double?,
     val capturedAt: Instant,
     val source: String,
