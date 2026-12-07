@@ -2,6 +2,7 @@ package com.luxmap.feature.workorder.polegps.data
 
 import com.luxmap.feature.workorder.data.dto.WorkOrderAttachmentDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
+import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLampReportDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLocationDto
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -69,6 +70,25 @@ class PoleGpsDetailSyncTest {
                 ),
             )
             assertEquals(listOf("off", null), prefill.captured.map { it.observedLampState })
+        }
+
+    @Test
+    fun `prefill stores a lamp-only report without a position`() =
+        runTest {
+            val prefill = slot<List<LocalPoleGpsMeasurementEntity>>()
+            coEvery { dao.replaceServerMeasurements(any(), capture(prefill)) } returns Unit
+            sync.store(
+                dto().copy(
+                    poleIds = listOf("P-1", "P-2"),
+                    poleLampReports = listOf(WorkOrderPoleLampReportDto("P-2", "2026-11-13T02:00:00Z", "off")),
+                ),
+            )
+            val lampOnly = prefill.captured.single { it.poleId == "P-2" }
+            assertNull(lampOnly.lat)
+            assertNull(lampOnly.lng)
+            assertNull(lampOnly.accuracyM)
+            assertEquals("off", lampOnly.observedLampState)
+            assertEquals(MeasurementSourceColumn.SERVER, lampOnly.source)
         }
 
     @Test
