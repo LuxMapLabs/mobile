@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-// PG-24: a pole that had a position is reported with its lamp state only.
+// PG-24: a pole that had a position is reported with its lamp state only when the engineer keeps that position.
 class PoleGpsLampOnlyReportTest {
     private val json = Json { ignoreUnknownKeys = true }
     private val capturedAt = "2026-12-07T12:00:00Z"
@@ -102,7 +102,7 @@ class PoleGpsLampOnlyReportTest {
     }
 
     @Test
-    fun `a measurement is retained against a lamp-only report whatever its photo position`() {
+    fun `a kept measurement is retained against a lamp-only report whatever its photo position`() {
         val prior = detail.toWorkOrderDetail().poleLocations.single { it.poleId == "P-OLD" }
         val measurement =
             PoleMeasurement(
@@ -113,12 +113,28 @@ class PoleGpsLampOnlyReportTest {
                 capturedAt = Instant.parse(capturedAt),
                 source = MeasurementSource.DEVICE,
                 observedLampState = ObservedLampState.OFF,
+                keepPosition = true,
             )
         assertTrue(measurement.isRetained(prior))
-        assertFalse(
-            measurement.copy(observedLampState = ObservedLampState.ON)
-                .isRetained(prior),
-        )
+        assertFalse(measurement.copy(observedLampState = ObservedLampState.ON).isRetained(prior))
+        assertFalse(measurement.copy(keepPosition = false).isRetained(prior))
+    }
+
+    @Test
+    fun `a kept measurement is not retained against a positioned report`() {
+        val prior = detail.toWorkOrderDetail().poleLocations.single { it.poleId == "P-NEW" }
+        val measurement =
+            PoleMeasurement(
+                poleId = "P-NEW",
+                lat = 10.5,
+                lng = 106.5,
+                accuracyM = 3.0,
+                capturedAt = Instant.parse(capturedAt),
+                source = MeasurementSource.DEVICE,
+                observedLampState = ObservedLampState.ON,
+            )
+        assertTrue(measurement.isRetained(prior))
+        assertFalse(measurement.copy(keepPosition = true).isRetained(prior))
     }
 
     @Test
@@ -129,8 +145,8 @@ class PoleGpsLampOnlyReportTest {
     }
 
     @Test
-    fun `only a measurement with a lamp state keeps the old position`() {
-        val withState =
+    fun `only a kept measurement with a lamp state keeps the old position`() {
+        val kept =
             PoleMeasurement(
                 poleId = "P-OLD",
                 lat = 10.7,
@@ -139,9 +155,11 @@ class PoleGpsLampOnlyReportTest {
                 capturedAt = Instant.parse(capturedAt),
                 source = MeasurementSource.DEVICE,
                 observedLampState = ObservedLampState.ON,
+                keepPosition = true,
             )
-        assertTrue(withState.keepsPosition(gpsOptional = true))
-        assertFalse(withState.keepsPosition(gpsOptional = false))
-        assertFalse(withState.copy(observedLampState = null).keepsPosition(gpsOptional = true))
+        assertTrue(kept.keepsPosition(gpsOptional = true))
+        assertFalse(kept.copy(keepPosition = false).keepsPosition(gpsOptional = true))
+        assertFalse(kept.keepsPosition(gpsOptional = false))
+        assertFalse(kept.copy(observedLampState = null).keepsPosition(gpsOptional = true))
     }
 }

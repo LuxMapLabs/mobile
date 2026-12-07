@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +50,7 @@ class Migration41To42Test {
                 assertEquals("E", row.evidenceClientOpId)
                 assertEquals("queued", row.evidenceUploadStatus)
                 assertEquals("off", row.observedLampState)
+                assertFalse(row.keepPosition)
                 after.openHelper.writableDatabase.execSQL(
                     "INSERT INTO local_pole_gps_measurement (workOrderId, poleId, lat, lng, accuracyM, capturedAt, " +
                         "source, observedLampState) VALUES ('WO-1', 'P-2', NULL, NULL, NULL, 2000, 'server', 'on')",

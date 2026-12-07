@@ -11,7 +11,9 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PoleGpsDetailSyncTest {
@@ -89,6 +91,8 @@ class PoleGpsDetailSyncTest {
             assertNull(lampOnly.accuracyM)
             assertEquals("off", lampOnly.observedLampState)
             assertEquals(MeasurementSourceColumn.SERVER, lampOnly.source)
+            assertTrue(lampOnly.keepPosition)
+            assertFalse(prefill.captured.single { it.poleId == "P-1" }.keepPosition)
         }
 
     @Test

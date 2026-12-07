@@ -114,6 +114,37 @@ class PoleGpsSubmissionTest {
         )
 
     @Test
+    fun a_pole_with_a_position_is_moved_unless_the_engineer_keeps_it() =
+        runTest {
+            detailSync.store(
+                gpsDetail().copy(lampStatePoleIds = listOf("P-1", "P-2"), gpsOptionalPoleIds = listOf("P-1", "P-2")),
+            )
+            for (poleId in listOf("P-1", "P-2")) {
+                val photo = File.createTempFile("gps-proof", ".jpg", context.cacheDir).apply { writeText("image") }
+                files += photo
+                gps.saveCapturedPhoto(
+                    "WO-1",
+                    poleId,
+                    photo.path,
+                    10.5,
+                    106.5,
+                    3.0,
+                    at,
+                    ObservedLampState.ON,
+                    keepPosition = poleId == "P-2",
+                )
+            }
+            assertTrue(gps.stageCompletion(report))
+            val sent = payload().poleLocations!!.associateBy { it.poleId }
+            assertEquals(10.5, sent.getValue("P-1").lat!!, 0.0)
+            assertEquals("on", sent.getValue("P-1").observedLampState)
+            assertNull(sent.getValue("P-2").lat)
+            assertNull(sent.getValue("P-2").accuracyM)
+            assertEquals("on", sent.getValue("P-2").observedLampState)
+            assertEquals(2, payload().evidenceClientOpIds!!.size)
+        }
+
+    @Test
     fun partial_report_is_snapshotted_with_photo_dependencies_and_duplicate_submit_is_ignored() =
         runTest {
             measure()
