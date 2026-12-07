@@ -14,9 +14,9 @@ import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.data.reportedPoleLocations
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EvidenceSyncPayload
-import com.luxmap.feature.workorder.data.toWorkOrderPoleLocation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -71,6 +71,10 @@ data class PoleReference(
 ) {
     val displayCode: String get() = identification?.displayCode ?: poleId
 }
+
+// PG-24: a pole that had a position keeps it when it is reported with a lamp state. A measurement saved without one
+// (before PG-24) still sends the position it measured, so it is shown and checked as a move.
+fun PoleMeasurement.keepsPosition(gpsOptional: Boolean): Boolean = gpsOptional && observedLampState != null
 
 private fun LocalPoleGpsMeasurementEntity.toDomain(geomWkt: String?) =
     PoleMeasurement(
@@ -266,7 +270,7 @@ class PoleGpsRepository
                 ) { "Tọa độ cột không hợp lệ. Hãy đo lại." }
             }
             val evidence = completionDao.evidenceWithUploadStatus(workOrderId).filter { it.kind == "observation" }
-            val previousLocations = order.poleLocations.associate { it.poleId to it.toWorkOrderPoleLocation() }
+            val previousLocations = order.reportedPoleLocations().associateBy { it.poleId }
             val uploadMeasurements =
                 measurements.map { it.toDomain(null) }.filter { measurement ->
                     val prior = previousLocations[measurement.poleId]
@@ -350,7 +354,7 @@ class PoleGpsRepository
             if (observationPoleIds.isEmpty()) return
             database.withTransaction {
                 val order = detailSync.cached(workOrderId) ?: return@withTransaction
-                val prior = order.poleLocations.associate { it.poleId to it.toWorkOrderPoleLocation() }
+                val prior = order.reportedPoleLocations().associateBy { it.poleId }
                 val evidence = completionDao.evidenceWithUploadStatus(workOrderId)
                 val confirmed =
                     dao.measurements(workOrderId).filter {

@@ -5,8 +5,10 @@ import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.isRetained
+import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -110,12 +112,36 @@ class PoleGpsLampOnlyReportTest {
                 accuracyM = 4.0,
                 capturedAt = Instant.parse(capturedAt),
                 source = MeasurementSource.DEVICE,
-                observedLampState = com.luxmap.feature.workorder.polegps.data.ObservedLampState.OFF,
+                observedLampState = ObservedLampState.OFF,
             )
         assertTrue(measurement.isRetained(prior))
         assertFalse(
-            measurement.copy(observedLampState = com.luxmap.feature.workorder.polegps.data.ObservedLampState.ON)
+            measurement.copy(observedLampState = ObservedLampState.ON)
                 .isRetained(prior),
         )
+    }
+
+    @Test
+    fun `the prior reports a rework is judged against include the lamp-only ones`() {
+        val prior = detail.reportedPoleLocations().associateBy { it.poleId }
+        assertEquals(setOf("P-NEW", "P-OLD"), prior.keys)
+        assertNull(prior.getValue("P-OLD").lat)
+    }
+
+    @Test
+    fun `only a measurement with a lamp state keeps the old position`() {
+        val withState =
+            PoleMeasurement(
+                poleId = "P-OLD",
+                lat = 10.7,
+                lng = 106.7,
+                accuracyM = 4.0,
+                capturedAt = Instant.parse(capturedAt),
+                source = MeasurementSource.DEVICE,
+                observedLampState = ObservedLampState.ON,
+            )
+        assertTrue(withState.keepsPosition(gpsOptional = true))
+        assertFalse(withState.keepsPosition(gpsOptional = false))
+        assertFalse(withState.copy(observedLampState = null).keepsPosition(gpsOptional = true))
     }
 }

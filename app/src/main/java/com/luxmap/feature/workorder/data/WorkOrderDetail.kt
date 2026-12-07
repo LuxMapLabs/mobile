@@ -101,10 +101,13 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
                     it.downloadUrl,
                 )
             },
-        poleLocations =
-            poleLocations.map { it.toWorkOrderPoleLocation() } + poleLampReports.map { it.toWorkOrderPoleLocation() },
+        poleLocations = reportedPoleLocations(),
         gpsOptionalPoleIds = gpsOptionalPoleIds,
     )
+
+// Every pole the server holds a report for: with a position, or with the lamp state only (PG-24).
+internal fun WorkOrderDetailDto.reportedPoleLocations(): List<WorkOrderPoleLocation> =
+    poleLocations.map { it.toWorkOrderPoleLocation() } + poleLampReports.map { it.toWorkOrderPoleLocation() }
 
 internal fun WorkOrderPoleLocationDto.toWorkOrderPoleLocation() =
     WorkOrderPoleLocation(poleId, lat, lng, accuracyM, OffsetDateTime.parse(capturedAt).toInstant(), observedLampState)

@@ -13,6 +13,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PolePhotoStatus
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.isRetained
+import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import com.luxmap.feature.workorder.polegps.data.photoStatus
 
 sealed interface WorkOrderDetailUiState {
@@ -123,8 +124,10 @@ fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary 
         unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },
         // PG-24: a pole that keeps its position is not moved, so the corridor does not apply to it.
         outsideCorridor =
-            (included - detail.gpsOptionalPoleIds.toSet()).mapNotNull { poleId ->
-                (measurements.getValue(poleId).corridor as? CorridorCheck.Outside)?.let {
+            included.mapNotNull { poleId ->
+                val measurement = measurements.getValue(poleId)
+                if (measurement.keepsPosition(poleId in detail.gpsOptionalPoleIds)) return@mapNotNull null
+                (measurement.corridor as? CorridorCheck.Outside)?.let {
                     PoleGpsOutsidePole(poleId, it.distanceM)
                 }
             },

@@ -60,6 +60,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
+import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import com.luxmap.feature.workorder.polegps.ui.corridorListLabel
 import com.luxmap.feature.workorder.polegps.ui.measure.label
 import com.luxmap.feature.workorder.polegps.ui.outsideCorridorLabel
@@ -177,8 +178,9 @@ internal fun PoleGpsSection(
                         onOpenMap = {
                             val lat = measurement?.lat
                             val lng = measurement?.lng
+                            val keeps = measurement?.keepsPosition(reference.keepsPosition) == true
                             when {
-                                !reference.keepsPosition && lat != null && lng != null -> {
+                                !keeps && lat != null && lng != null -> {
                                     onOpenMap(reference.poleId, lat, lng, true)
                                 }
                                 else -> onOpenMap(reference.poleId, reference.lat, reference.lng, false)
@@ -343,6 +345,7 @@ private fun PoleGpsItem(
             colors = badgeColors,
             modifier = Modifier.padding(horizontal = Spacing.lg),
         )
+        val keeps = measurement?.keepsPosition(reference.keepsPosition) == true
         reference.identification?.let { item ->
             PoleIdentificationDetails(
                 poleId = reference.poleId,
@@ -356,8 +359,8 @@ private fun PoleGpsItem(
                 lampCount = item.lampCount,
                 fixtureCount = item.fixtureCount,
                 nearSensitivePoi = item.nearSensitivePoi,
-                lat = measurement?.lat?.takeUnless { reference.keepsPosition } ?: reference.lat,
-                lng = measurement?.lng?.takeUnless { reference.keepsPosition } ?: reference.lng,
+                lat = measurement?.lat?.takeUnless { keeps } ?: reference.lat,
+                lng = measurement?.lng?.takeUnless { keeps } ?: reference.lng,
                 onOpenMap = onOpenMap,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
             )
@@ -370,7 +373,7 @@ private fun PoleGpsItem(
         )
         measurement?.let {
             Text(
-                if (reference.keepsPosition || it.lat == null || it.lng == null) {
+                if (keeps || it.lat == null || it.lng == null) {
                     "Giữ vị trí cũ, chỉ ghi trạng thái đèn"
                 } else {
                     "GPS đã ghi nhận: %.6f, %.6f".format(Locale.ROOT, it.lat, it.lng)
@@ -385,7 +388,7 @@ private fun PoleGpsItem(
                     modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
             }
-            corridorListLabel(it.corridor)?.takeUnless { reference.keepsPosition }?.let { label ->
+            corridorListLabel(it.corridor)?.takeUnless { keeps }?.let { label ->
                 val outside = it.corridor is CorridorCheck.Outside
                 Row(
                     modifier = Modifier.padding(horizontal = Spacing.lg),
