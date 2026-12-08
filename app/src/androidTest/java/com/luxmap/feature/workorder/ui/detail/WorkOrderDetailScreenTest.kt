@@ -1110,6 +1110,7 @@ class WorkOrderDetailScreenTest {
             uiState =
                 WorkOrderDetailUiState.Success(
                     detail = poleGpsDetail(poleIds = listOf("P-1", "P-2")).copy(gpsOptionalPoleIds = listOf("P-2")),
+                    reportNote = "Đã đo xong 2 cột",
                     serverObservationPoleIds = emptySet(),
                     poleReferences = listOf(PoleReference("P-1", 1, 10.0, 106.0), PoleReference("P-2", 2, 10.0, 106.0)),
                     poleMeasurements =
