@@ -13,7 +13,7 @@ import com.luxmap.core.ui.components.LuxSegmented
 
 private val CHOICES =
     listOf(
-        LuxSegment(false, "Cập nhật vị trí mới"),
+        LuxSegment(false, "Vị trí mới"),
         LuxSegment(true, "Giữ vị trí cũ"),
     )
 
