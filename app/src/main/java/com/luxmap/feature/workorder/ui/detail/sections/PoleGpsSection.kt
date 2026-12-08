@@ -433,7 +433,7 @@ internal enum class PoleReportStatus(val label: String, val ready: Boolean) {
     NOT_INCLUDED("Chưa đo", false),
     MISSING_PHOTO("Thiếu ảnh", false),
     UNVERIFIED_PHOTO("Chưa xác minh ảnh", false),
-    NEW("Đo lần này", true),
+    NEW("Đã đo", true),
     RETAINED("Giữ từ lần trước", true),
 }
 
