@@ -35,7 +35,7 @@ class Migration40To41Test {
             }
             val upgraded =
                 Room.databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(MIGRATION_40_41).build()
+                    .addMigrations(*chainToLatest(MIGRATION_40_41)).build()
             try {
                 assertEquals(12.0, upgraded.luxReadingDao().byId("L1")!!.luxValue, 0.0)
                 assertNull(upgraded.luxReadingDao().byId("L1")!!.waiverReason)

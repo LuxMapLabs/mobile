@@ -41,20 +41,37 @@ internal fun CompletionSyncPayload.hasValidGpsSnapshot(): Boolean {
     val locations = poleLocations ?: return false
     return locations.isNotEmpty() && locations.map { it.poleId }.toSet().size == locations.size &&
         locations.all { pole ->
-            pole.poleId.isNotBlank() && pole.lat in -90.0..90.0 && pole.lng in -180.0..180.0 &&
-                pole.accuracyM.let { it == null || (it.isFinite() && it >= 0) } &&
-                normalizedGpsTime(pole.capturedAt) != null &&
+            val lat = pole.lat
+            val lng = pole.lng
+            val position =
+                if (lat == null && lng == null) {
+                    // PG-24: a lamp-only report carries a state and no accuracy.
+                    pole.accuracyM == null && pole.observedLampState != null
+                } else {
+                    lat != null && lat in -90.0..90.0 && lng != null && lng in -180.0..180.0 &&
+                        pole.accuracyM.let { it == null || (it.isFinite() && it >= 0) }
+                }
+            pole.poleId.isNotBlank() && position && normalizedGpsTime(pole.capturedAt) != null &&
                 (pole.observedLampState == null || ObservedLampState.fromWire(pole.observedLampState) != null)
         }
 }
 
 private fun WorkOrderDetailDto.matchesGpsReport(expected: List<PoleLocationRequestDto>): Boolean {
-    if (poleLocations.size != expected.size) {
+    // PG-24: the server keeps lamp-only reports apart from the reports with a position.
+    val (positioned, lampOnly) = expected.partition { it.lat != null }
+    if (poleLocations.size != positioned.size || poleLampReports.size != lampOnly.size) {
         return false
     }
     val actual = poleLocations.associateBy { it.poleId }
-    return actual.size == expected.size &&
-        expected.all { sent ->
+    val lampReports = poleLampReports.associateBy { it.poleId }
+    return actual.size == positioned.size && lampReports.size == lampOnly.size &&
+        lampOnly.all { sent ->
+            val received = lampReports[sent.poleId]
+            val sentAt = normalizedGpsTime(sent.capturedAt)
+            received != null && sentAt != null && normalizedGpsTime(received.capturedAt) == sentAt &&
+                received.observedLampState == sent.observedLampState
+        } &&
+        positioned.all { sent ->
             val received = actual[sent.poleId]
             val sentAt = normalizedGpsTime(sent.capturedAt)
             received != null && sentAt != null && received.lat == sent.lat && received.lng == sent.lng &&

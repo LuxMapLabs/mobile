@@ -206,6 +206,70 @@ class PoleGpsMeasureViewModelTest {
             verifySavedLabel(null)
         }
 
+    private fun poleWithPosition() {
+        coEvery { repository.routeGeometry("WO-1") } returns route
+        coEvery { repository.poleReference("WO-1", "P-1") } returns
+            PoleReference("P-1", 3, 10.0, 106.0, acceptsLampState = true, mayKeepPosition = true)
+        fixesFlow = flowOf(GpsFix(10.0005, 106.0005, 4.0, Instant.ofEpochSecond(1), 1_000_000_000L))
+    }
+
+    @Test
+    fun `a pole with a position is moved by default and checked against the corridor`() =
+        runTest {
+            poleWithPosition()
+            val vm = viewModel()
+            vm.onPermissionGranted()
+            assertTrue(vm.mayKeepPosition.value)
+            assertFalse(vm.keepPosition.value)
+            vm.onLampStateSelected(ObservedLampState.ON)
+            vm.captureAndConfirm(testFile("p1.jpg"), hasLocationPermission = true) {}
+            assertTrue(vm.pendingCorridor.value is CorridorCheck.Outside)
+            vm.confirmOutsideCorridor()
+            coVerify(exactly = 1) {
+                repository.saveCapturedPhoto("WO-1", "P-1", any(), 10.0005, 106.0005, 4.0, any(), ObservedLampState.ON)
+            }
+        }
+
+    @Test
+    fun `a kept position skips the corridor and needs a lamp state`() =
+        runTest {
+            poleWithPosition()
+            val vm = viewModel()
+            vm.onPermissionGranted()
+            vm.onKeepPositionChanged(true)
+            vm.captureAndConfirm(testFile("p1.jpg"), hasLocationPermission = true) {}
+            assertNull(vm.pendingCorridor.value)
+            coVerify(exactly = 0) { repository.saveCapturedPhoto(any(), any(), any(), any(), any(), any(), any()) }
+            vm.onLampStateSelected(ObservedLampState.OFF)
+            vm.captureAndConfirm(testFile("p2.jpg"), hasLocationPermission = true) {}
+            coVerify(exactly = 1) {
+                repository.saveCapturedPhoto(
+                    "WO-1",
+                    "P-1",
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    ObservedLampState.OFF,
+                    keepPosition = true,
+                )
+            }
+        }
+
+    @Test
+    fun `a pole without a position cannot keep one`() =
+        runTest {
+            poleAccepting(true)
+            val vm = viewModel()
+            vm.onKeepPositionChanged(true)
+            assertFalse(vm.mayKeepPosition.value)
+            vm.captureAndConfirm(testFile("p1.jpg"), hasLocationPermission = true) {}
+            coVerify(exactly = 1) {
+                repository.saveCapturedPhoto(any(), any(), any(), any(), any(), any(), any(), null, false)
+            }
+        }
+
     @Test
     fun `a library photo keeps the chosen lamp label`() =
         runTest {
@@ -697,18 +761,18 @@ class PoleGpsMeasureViewModelTest {
         }
 
     @Test
-    fun `distance from the previous position is shown only when one exists`() =
+    fun `shift from the stored position is shown only when one exists`() =
         runTest {
             val fix = GpsFix(10.0001, 106.0, 4.0, Instant.ofEpochSecond(1), 1_000_000_000L)
             val vm = viewModel()
             vm.onPermissionGranted()
-            assertEquals(11.1, vm.distanceFromPrevious(fix)!!, 0.1)
+            assertEquals(11.1, vm.shiftFromStored(fix)!!, 0.1)
             coEvery { repository.poleReference("WO-1", "P-1") } returns PoleReference("P-1", 3, 0.0, 0.0)
             val zero = viewModel().also { it.onPermissionGranted() }
-            assertNull(zero.distanceFromPrevious(fix))
+            assertNull(zero.shiftFromStored(fix))
             coEvery { repository.poleReference("WO-1", "P-1") } returns PoleReference("P-1", 3, null, null)
             val missing = viewModel().also { it.onPermissionGranted() }
-            assertNull(missing.distanceFromPrevious(fix))
+            assertNull(missing.shiftFromStored(fix))
         }
 
     @Test

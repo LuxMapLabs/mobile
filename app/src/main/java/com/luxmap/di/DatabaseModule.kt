@@ -26,6 +26,7 @@ import com.luxmap.core.database.MIGRATION_37_38
 import com.luxmap.core.database.MIGRATION_38_39
 import com.luxmap.core.database.MIGRATION_39_40
 import com.luxmap.core.database.MIGRATION_40_41
+import com.luxmap.core.database.MIGRATION_41_42
 import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.core.sync.SyncQueueDao
 import com.luxmap.feature.history.data.dao.HistoryCacheDao
@@ -77,6 +78,7 @@ object DatabaseModule {
                 MIGRATION_38_39,
                 MIGRATION_39_40,
                 MIGRATION_40_41,
+                MIGRATION_41_42,
             )
             .build()
 

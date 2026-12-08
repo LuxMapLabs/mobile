@@ -29,20 +29,27 @@ private val SEGMENTS =
         LuxSegment<ObservedLampState?>(null, "Không rõ"),
     )
 
+// A pole that keeps its position (PG-24) is reported for its lamp state alone, so the state is required there.
 @Composable
 internal fun LampStateCard(
     selected: ObservedLampState?,
     onSelect: (ObservedLampState?) -> Unit,
     enabled: Boolean,
+    required: Boolean = false,
 ) {
     LuxCard(contentPadding = PaddingValues(Spacing.md)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
-                text = "Trạng thái đèn khi chụp (tuỳ chọn)",
+                text = if (required) "Trạng thái đèn khi chụp (bắt buộc)" else "Trạng thái đèn khi chụp (tuỳ chọn)",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            LuxSegmented(segments = SEGMENTS, selected = selected, onSelect = onSelect, enabled = enabled)
+            LuxSegmented(
+                segments = if (required) SEGMENTS.filter { it.value != null } else SEGMENTS,
+                selected = selected,
+                onSelect = onSelect,
+                enabled = enabled,
+            )
         }
     }
 }

@@ -29,7 +29,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsDao
 
 // Entities are added here task by task as each feature's Room schema lands —
 // keeping the list here is the single place that shows the whole local schema.
-const val DATABASE_VERSION = 41
+const val DATABASE_VERSION = 42
 
 @Database(
     entities = [

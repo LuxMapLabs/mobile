@@ -42,6 +42,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
@@ -1084,7 +1085,7 @@ class WorkOrderDetailScreenTest {
     fun a_reworked_gps_order_counts_new_kept_and_absent_poles_the_same_on_the_order_and_the_sheet() {
         setContent(uiState = reworkState(), compact = true)
 
-        composeRule.onNode(onOverview and hasText("Đo lần này") and hasText("2 cột")).performScrollTo()
+        composeRule.onNode(onOverview and hasText("Cập nhật vị trí") and hasText("2 cột")).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNode(onOverview and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(onOverview and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
@@ -1094,13 +1095,43 @@ class WorkOrderDetailScreenTest {
 
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
 
-        composeRule.onNode(inSheet and hasText("Đo lần này") and hasText("2 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Cập nhật vị trí") and hasText("2 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNode(inSheet and hasText("P-2 · cách tuyến 31.4 m")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun a_first_gps_report_splits_moved_and_kept_poles_and_hides_the_retained_row() {
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = poleGpsDetail(poleIds = listOf("P-1", "P-2")).copy(gpsOptionalPoleIds = listOf("P-2")),
+                    reportNote = "Đã đo xong 2 cột",
+                    serverObservationPoleIds = emptySet(),
+                    poleReferences = listOf(PoleReference("P-1", 1, 10.0, 106.0), PoleReference("P-2", 2, 10.0, 106.0)),
+                    poleMeasurements =
+                        listOf(
+                            gpsPole("P-1"),
+                            gpsPole("P-2").copy(keepPosition = true, observedLampState = ObservedLampState.ON),
+                        ),
+                ),
+            compact = true,
+        )
+
+        composeRule.onNode(onOverview and hasText("Cập nhật vị trí") and hasText("1 cột")).performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNode(onOverview and hasText("Giữ vị trí cũ") and hasText("1 cột")).assertExists()
+        composeRule.onNode(onOverview and hasText("Giữ từ lần trước")).assertDoesNotExist()
+
+        composeRule.onNodeWithText("Nộp báo cáo").performClick()
+
+        composeRule.onNode(inSheet and hasText("Cập nhật vị trí") and hasText("1 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Giữ vị trí cũ") and hasText("1 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Giữ từ lần trước")).assertDoesNotExist()
     }
 
     @Test

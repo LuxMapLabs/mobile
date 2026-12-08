@@ -13,6 +13,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PolePhotoStatus
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.isRetained
+import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import com.luxmap.feature.workorder.polegps.data.photoStatus
 
 sealed interface WorkOrderDetailUiState {
@@ -95,8 +96,11 @@ data class PoleGpsReportSummary(
     val missingPhotoPoleIds: List<String>,
     val unverifiedPhotoPoleIds: List<String>,
     val outsideCorridor: List<PoleGpsOutsidePole>,
+    val keptPositionPoleIds: List<String> = emptyList(),
 ) {
     val includedCount: Int get() = newPoleIds.size + retainedPoleIds.size
+
+    val movedPoleIds: List<String> get() = newPoleIds - keptPositionPoleIds.toSet()
 
     fun isReady(poleId: String): Boolean =
         (poleId in newPoleIds || poleId in retainedPoleIds) &&
@@ -114,16 +118,22 @@ fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary 
             ).isRetained(detail.poleLocations.firstOrNull { it.poleId == poleId }, localEvidence)
         }
     val statuses = included.associateWith { polePhotoStatus(it) }
+    val newPoles = included - retained.toSet()
     return PoleGpsReportSummary(
         assignedPoleIds = assigned,
-        newPoleIds = included - retained.toSet(),
+        newPoleIds = newPoles,
         retainedPoleIds = retained,
+        keptPositionPoleIds =
+            newPoles.filter { measurements.getValue(it).keepsPosition(it in detail.gpsOptionalPoleIds) },
         notIncludedPoleIds = assigned - included.toSet(),
         missingPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.MISSING },
         unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },
+        // PG-24: a pole that keeps its position is not moved, so the corridor does not apply to it.
         outsideCorridor =
             included.mapNotNull { poleId ->
-                (measurements.getValue(poleId).corridor as? CorridorCheck.Outside)?.let {
+                val measurement = measurements.getValue(poleId)
+                if (measurement.keepsPosition(poleId in detail.gpsOptionalPoleIds)) return@mapNotNull null
+                (measurement.corridor as? CorridorCheck.Outside)?.let {
                     PoleGpsOutsidePole(poleId, it.distanceM)
                 }
             },

@@ -114,6 +114,37 @@ class PoleGpsSubmissionTest {
         )
 
     @Test
+    fun a_pole_with_a_position_is_moved_unless_the_engineer_keeps_it() =
+        runTest {
+            detailSync.store(
+                gpsDetail().copy(lampStatePoleIds = listOf("P-1", "P-2"), gpsOptionalPoleIds = listOf("P-1", "P-2")),
+            )
+            for (poleId in listOf("P-1", "P-2")) {
+                val photo = File.createTempFile("gps-proof", ".jpg", context.cacheDir).apply { writeText("image") }
+                files += photo
+                gps.saveCapturedPhoto(
+                    "WO-1",
+                    poleId,
+                    photo.path,
+                    10.5,
+                    106.5,
+                    3.0,
+                    at,
+                    ObservedLampState.ON,
+                    keepPosition = poleId == "P-2",
+                )
+            }
+            assertTrue(gps.stageCompletion(report))
+            val sent = payload().poleLocations!!.associateBy { it.poleId }
+            assertEquals(10.5, sent.getValue("P-1").lat!!, 0.0)
+            assertEquals("on", sent.getValue("P-1").observedLampState)
+            assertNull(sent.getValue("P-2").lat)
+            assertNull(sent.getValue("P-2").accuracyM)
+            assertEquals("on", sent.getValue("P-2").observedLampState)
+            assertEquals(2, payload().evidenceClientOpIds!!.size)
+        }
+
+    @Test
     fun partial_report_is_snapshotted_with_photo_dependencies_and_duplicate_submit_is_ignored() =
         runTest {
             measure()
@@ -242,7 +273,7 @@ class PoleGpsSubmissionTest {
                 Json.decodeFromString<CompletionSyncPayload>(
                     db.workOrderCompletionDao().submissionOperation("COMP-2", "complete_work_order")!!.payloadJson,
                 )
-            assertEquals(11.0, next.poleLocations!!.single().lat, 0.0)
+            assertEquals(11.0, next.poleLocations!!.single().lat!!, 0.0)
             assertTrue(next.evidenceClientOpIds!!.single() != oldPhoto)
             assertEquals(
                 "done",
@@ -351,7 +382,7 @@ class PoleGpsSubmissionTest {
             detailSync.store(gpsDetail(serverLocation("P-1", 10.5)))
 
             val updated = gps.allMeasurements("WO-1").single()
-            assertEquals(10.5, updated.lat, 0.0)
+            assertEquals(10.5, updated.lat!!, 0.0)
             assertTrue(updated.photoMissingOnServer)
         }
 
@@ -377,8 +408,8 @@ class PoleGpsSubmissionTest {
             measure("P-2", 11.5)
             detailSync.store(gpsDetail(serverLocation("P-1", 10.5), serverLocation("P-2", 11.0)))
             val rows = gps.allMeasurements("WO-1").associateBy { it.poleId }
-            assertEquals(10.5, rows.getValue("P-1").lat, 0.0)
-            assertEquals(11.5, rows.getValue("P-2").lat, 0.0)
+            assertEquals(10.5, rows.getValue("P-1").lat!!, 0.0)
+            assertEquals(11.5, rows.getValue("P-2").lat!!, 0.0)
             detailSync.store(gpsDetail())
             assertEquals(listOf("P-2"), gps.allMeasurements("WO-1").map { it.poleId })
         }
@@ -408,7 +439,7 @@ class PoleGpsSubmissionTest {
             assertTrue(gps.stageCompletion(report))
             val submitted = payload()
             assertEquals(setOf("P-1", "P-2"), submitted.poleLocations!!.map { it.poleId }.toSet())
-            assertEquals(10.0, submitted.poleLocations!!.single { it.poleId == "P-1" }.lat, 0.0)
+            assertEquals(10.0, submitted.poleLocations!!.single { it.poleId == "P-1" }.lat!!, 0.0)
             assertEquals(1, submitted.evidenceClientOpIds!!.size)
         }
 
@@ -436,7 +467,7 @@ class PoleGpsSubmissionTest {
             assertNull(db.workOrderCompletionDao().completionByWorkOrderId("WO-1"))
             measure(lat = 10.5)
             assertTrue(gps.stageCompletion(report))
-            assertEquals(10.5, payload().poleLocations!!.single().lat, 0.0)
+            assertEquals(10.5, payload().poleLocations!!.single().lat!!, 0.0)
         }
 
     @Test
@@ -542,7 +573,7 @@ class PoleGpsSubmissionTest {
             assertTrue(gps.stageCompletion(report))
             val location = payload().poleLocations!!.single()
             assertEquals("P-1", location.poleId)
-            assertEquals(11.0, location.lat, 0.0)
+            assertEquals(11.0, location.lat!!, 0.0)
         }
 
     @Test
