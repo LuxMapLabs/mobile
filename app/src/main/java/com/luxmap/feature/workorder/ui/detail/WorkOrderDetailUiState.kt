@@ -96,8 +96,11 @@ data class PoleGpsReportSummary(
     val missingPhotoPoleIds: List<String>,
     val unverifiedPhotoPoleIds: List<String>,
     val outsideCorridor: List<PoleGpsOutsidePole>,
+    val keptPositionPoleIds: List<String> = emptyList(),
 ) {
     val includedCount: Int get() = newPoleIds.size + retainedPoleIds.size
+
+    val movedPoleIds: List<String> get() = newPoleIds - keptPositionPoleIds.toSet()
 
     fun isReady(poleId: String): Boolean =
         (poleId in newPoleIds || poleId in retainedPoleIds) &&
@@ -115,10 +118,13 @@ fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary 
             ).isRetained(detail.poleLocations.firstOrNull { it.poleId == poleId }, localEvidence)
         }
     val statuses = included.associateWith { polePhotoStatus(it) }
+    val newPoles = included - retained.toSet()
     return PoleGpsReportSummary(
         assignedPoleIds = assigned,
-        newPoleIds = included - retained.toSet(),
+        newPoleIds = newPoles,
         retainedPoleIds = retained,
+        keptPositionPoleIds =
+            newPoles.filter { measurements.getValue(it).keepsPosition(it in detail.gpsOptionalPoleIds) },
         notIncludedPoleIds = assigned - included.toSet(),
         missingPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.MISSING },
         unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },

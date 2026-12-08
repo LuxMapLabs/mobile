@@ -488,8 +488,11 @@ private fun PoleGpsReportOverview(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text("Kiểm tra trước khi nộp", style = MaterialTheme.typography.titleMedium)
-            PoleGpsReportRow("Đo lần này", poleCountLabel(summary.newPoleIds.size))
-            PoleGpsReportRow("Giữ từ lần trước", poleCountLabel(summary.retainedPoleIds.size))
+            PoleGpsReportRow("Cập nhật vị trí", poleCountLabel(summary.movedPoleIds.size))
+            PoleGpsReportRow("Giữ vị trí cũ", poleCountLabel(summary.keptPositionPoleIds.size))
+            if (summary.retainedPoleIds.isNotEmpty()) {
+                PoleGpsReportRow("Giữ từ lần trước", poleCountLabel(summary.retainedPoleIds.size))
+            }
             PoleGpsReportRow("Chưa đưa vào báo cáo", poleCountLabel(summary.notIncludedPoleIds.size))
             if (summary.notIncludedPoleIds.isNotEmpty()) {
                 Text(

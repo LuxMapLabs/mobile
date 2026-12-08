@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PinDrop
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
@@ -469,14 +470,25 @@ private fun submitSummaryRows(
     } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
         val summary = state.poleGpsReportSummary()
         val outside = summary.outsideCorridor.size
-        listOf(
-            SubmitSummaryRow(Icons.Rounded.PhotoCamera, primary, "Đo lần này", poleCountLabel(summary.newPoleIds.size)),
+        listOfNotNull(
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
+                "Cập nhật vị trí",
+                poleCountLabel(summary.movedPoleIds.size),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PinDrop,
+                primary,
+                "Giữ vị trí cũ",
+                poleCountLabel(summary.keptPositionPoleIds.size),
+            ),
             SubmitSummaryRow(
                 Icons.Rounded.CheckCircle,
                 primary,
                 "Giữ từ lần trước",
                 poleCountLabel(summary.retainedPoleIds.size),
-            ),
+            ).takeIf { summary.retainedPoleIds.isNotEmpty() },
             SubmitSummaryRow(
                 Icons.Rounded.Navigation,
                 MaterialTheme.colorScheme.onSurfaceVariant,
