@@ -190,7 +190,7 @@ Nguồn: `docs/asset-maintenance.md` mục "Maintenance work orders — Run B" t
 - Hôm nay và Lịch sử có tab/bộ lọc "Bảo trì". Màn chi tiết hiện danh sách tài sản từ `GET /work-orders/{id}/assets` (`MaintenanceAssetRepository`, bản offline trong `local_offline_snapshot` khoá `maintenance_assets:{id}`, Hôm nay tải trước). Lỗi thì hiện mã tài sản từ `asset_targets` của lệnh. `maintenance_status` chỉ hiện chữ/ngày, chưa có badge màu vì Design System chưa có token cho miền này.
 - Hoàn thành: `report_note` 10–2000 ký tự, `materials_used?`, `performed_at` (giờ máy lúc bấm, mili giây, lưu trong payload `sync_queue`, chỉ gửi cho phiếu bảo trì). Không gửi `fault_outcomes`/`pole_locations`. Ảnh `observation` tuỳ chọn cấp phiếu, đi chung luồng ảnh của lệnh kiểm tra. Không đổi Room.
 - **Khác hướng dẫn của BE, có chủ đích:** BE ghi "Android must request the default bundle" (`GET /sync/bundle`), nhưng mobile chưa từng dùng bundle — lấy lệnh từ `GET /work-orders` và tài sản từ `/assets`. Cần BE xác nhận cách này đủ.
-- **Chưa kiểm tra trên máy thật.**
+- **Đã thử trên máy thật (2026-12-10, SM-A075F, BE local nhánh PR #351):** tab Bảo trì, danh sách tài sản + chỉ đường, Bắt đầu, Hoàn thành online (server tạo 2 nhật ký, `performed_at` đúng giờ máy), nộp lúc offline rồi tự gửi khi có mạng (giờ hoàn thành là giờ bấm, không phải giờ đồng bộ), Quản lý trả về → thêm ảnh `observation` → nộp lại (không sinh nhật ký mới), Lịch sử. **Chưa thử thật:** Bắt đầu lúc offline (khi thử, kết nối `adb reverse` cũ vẫn sống nên lệnh vẫn tới server), banner "dữ liệu đã lưu" của danh sách tài sản, loại lệnh `UNKNOWN`.
 
 ### Bắt đầu/kết thúc sửa mạch trên lệnh sửa chữa (IOT-FEEDER-REPAIR) — THÊM 2026-12-01, đã code ở mobile
 
