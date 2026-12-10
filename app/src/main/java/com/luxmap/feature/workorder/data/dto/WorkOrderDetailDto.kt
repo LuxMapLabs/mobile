@@ -31,6 +31,8 @@ data class WorkOrderDetailDto(
     // PG-24: poles that had a position when the order was created. They are reported with their lamp state only.
     @SerialName("gps_optional_pole_ids") val gpsOptionalPoleIds: List<String> = emptyList(),
     @SerialName("pole_lamp_reports") val poleLampReports: List<WorkOrderPoleLampReportDto> = emptyList(),
+    @SerialName("asset_targets") val assetTargets: List<AssetTargetDto> = emptyList(),
+    @SerialName("maintenance_ids") val maintenanceIds: List<String> = emptyList(),
 )
 
 @Serializable

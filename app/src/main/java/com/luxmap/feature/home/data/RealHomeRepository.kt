@@ -6,6 +6,7 @@ import com.luxmap.core.offline.LocalOfflineSnapshotEntity
 import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.feature.auth.data.CurrentUserResponseDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderItemDto
+import com.luxmap.feature.workorder.maintenance.data.MaintenanceAssetRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
@@ -29,6 +30,7 @@ class RealHomeRepository
         private val userApi: UserApi,
         private val workOrdersApi: WorkOrdersApi,
         private val snapshots: OfflineSnapshotDao,
+        private val maintenanceAssets: MaintenanceAssetRepository,
     ) : HomeRepository {
         override fun observeHomeData(): Flow<HomeData> =
             flow {
@@ -50,6 +52,9 @@ class RealHomeRepository
                         return@flow
                     }
                 emit(snapshot.toHomeData(cachedAt = null))
+                maintenanceAssets.prefetch(
+                    snapshot.items.filter { it.taskKind == MAINTENANCE_KIND }.map { it.workOrderId },
+                )
             }
 
         private fun HomeSnapshot.toHomeData(cachedAt: Instant?): HomeData =
@@ -106,6 +111,7 @@ class RealHomeRepository
             const val SNAPSHOT_KEY = "home"
             val json = Json { ignoreUnknownKeys = true }
             const val ACTIVE_STATUSES = "assigned,in_progress"
+            const val MAINTENANCE_KIND = "maintenance"
             val TERMINAL_STATUSES = setOf("done", "verified", "cancelled")
         }
     }
