@@ -10,7 +10,7 @@ class MaintenanceCompletionRulesTest {
     private val detail =
         WorkOrderDetail(
             workOrderId = "WO-9",
-            title = "Bảo trì tủ chợ",
+            title = "Bảo dưỡng tủ chợ",
             woStatus = "in_progress",
             taskKind = "maintenance",
             dueDate = null,

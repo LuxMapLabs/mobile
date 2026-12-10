@@ -10,7 +10,7 @@ enum class HomeTaskTab(val wireKind: String, val label: String) {
     INSPECTION("inspection", "Kiểm tra"),
     SURVEY("survey", "Khảo sát"),
     POLE_GPS_UPDATE("pole_gps_update", "GPS cột"),
-    MAINTENANCE("maintenance", "Bảo trì"),
+    MAINTENANCE("maintenance", "Bảo dưỡng"),
 }
 
 private val ALWAYS_VISIBLE_TABS = setOf(HomeTaskTab.REPAIR, HomeTaskTab.INSPECTION)

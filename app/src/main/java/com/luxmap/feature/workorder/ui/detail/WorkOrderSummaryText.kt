@@ -12,7 +12,7 @@ fun workOrderHeaderTitle(kind: WorkOrderTaskKind): String =
         WorkOrderTaskKind.INSPECTION -> "Lệnh kiểm tra"
         WorkOrderTaskKind.SURVEY -> "Lệnh khảo sát"
         WorkOrderTaskKind.POLE_GPS_UPDATE -> "Lệnh đo GPS cột"
-        WorkOrderTaskKind.MAINTENANCE -> "Lệnh bảo trì"
+        WorkOrderTaskKind.MAINTENANCE -> "Lệnh bảo dưỡng"
         WorkOrderTaskKind.UNKNOWN -> "Chi tiết lệnh"
     }
 
@@ -22,7 +22,7 @@ fun workOrderScheduleLabel(kind: WorkOrderTaskKind): String =
         WorkOrderTaskKind.POLE_GPS_UPDATE -> "Lịch đo GPS"
         WorkOrderTaskKind.SURVEY -> "Lịch khảo sát"
         WorkOrderTaskKind.INSPECTION -> "Lịch kiểm tra"
-        WorkOrderTaskKind.MAINTENANCE -> "Lịch bảo trì"
+        WorkOrderTaskKind.MAINTENANCE -> "Lịch bảo dưỡng"
         WorkOrderTaskKind.UNKNOWN -> "Lịch làm việc"
     }
 

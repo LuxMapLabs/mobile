@@ -43,7 +43,7 @@ class WorkOrderTaskKindTest {
 
     @Test
     fun `maintenance and unknown kinds have Vietnamese labels`() {
-        assertEquals("Bảo trì", WorkOrderTaskKind.MAINTENANCE.label())
+        assertEquals("Bảo dưỡng", WorkOrderTaskKind.MAINTENANCE.label())
         assertEquals("Lệnh khác", WorkOrderTaskKind.UNKNOWN.label())
     }
 

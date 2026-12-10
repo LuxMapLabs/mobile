@@ -38,7 +38,7 @@ internal fun MaintenanceCompletionSection(
     val focusManager = LocalFocusManager.current
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        CountedSectionHeader(title = "Kết quả bảo trì", count = "${if (noteValid) 1 else 0}/1 bắt buộc")
+        CountedSectionHeader(title = "Kết quả bảo dưỡng", count = "${if (noteValid) 1 else 0}/1 bắt buộc")
         LuxCard(modifier = Modifier.fillMaxWidth()) {
             ReportNoteField(
                 title = "Ghi chú kết quả",

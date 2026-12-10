@@ -146,7 +146,7 @@ internal fun workOrderCtaState(
         }
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.MAINTENANCE ->
             WorkOrderCtaState(
-                text = "Hoàn thành bảo trì",
+                text = "Hoàn thành bảo dưỡng",
                 icon = if (canSubmitNow) Icons.Rounded.Check else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,

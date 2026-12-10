@@ -500,7 +500,7 @@ private fun submitSummaryRows(
             SubmitSummaryRow(
                 Icons.Rounded.Inventory2,
                 MaterialTheme.colorScheme.onSurfaceVariant,
-                "Tài sản bảo trì",
+                "Tài sản bảo dưỡng",
                 state.detail.assetTargets.size.toString(),
             ),
             SubmitSummaryRow(
@@ -1257,7 +1257,7 @@ private val PRE_START_ITEMS =
             ),
         WorkOrderTaskKind.MAINTENANCE to
             listOf(
-                PreStartItem(Icons.Rounded.EditNote, "Kết quả bảo trì", "Tối thiểu 10 ký tự", true),
+                PreStartItem(Icons.Rounded.EditNote, "Kết quả bảo dưỡng", "Tối thiểu 10 ký tự", true),
                 PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
                 PreStartItem(Icons.Rounded.Inventory2, "Vật tư đã dùng", "Ghi lại nếu có dùng vật tư", false),
             ),

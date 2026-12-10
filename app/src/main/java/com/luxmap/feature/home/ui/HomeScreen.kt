@@ -298,8 +298,8 @@ private fun TabEmptyState(tab: HomeTaskTab) {
             )
         HomeTaskTab.MAINTENANCE ->
             LuxEmptyState(
-                title = "Không có nhiệm vụ bảo trì",
-                message = "Lệnh bảo trì tủ điện và IoT node được giao sẽ hiện ở đây.",
+                title = "Không có nhiệm vụ bảo dưỡng",
+                message = "Lệnh bảo dưỡng tủ điện và IoT node được giao sẽ hiện ở đây.",
                 icon = WorkOrderTaskKind.MAINTENANCE.icon(),
             )
     }

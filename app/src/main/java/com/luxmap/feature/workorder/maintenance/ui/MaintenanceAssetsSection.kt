@@ -50,7 +50,7 @@ fun MaintenanceAssetsSection(
     ) {
         val count = (state as? MaintenanceAssetsUiState.Success)?.assets?.size ?: targets.size
         Text(
-            text = "Tài sản cần bảo trì ($count)",
+            text = "Tài sản cần bảo dưỡng ($count)",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -147,7 +147,7 @@ private fun MaintenanceAsset.toRow(): AssetRow {
     if (isRemoved) {
         lines += "Đã gỡ khỏi hệ thống"
     } else {
-        lines += "Bảo trì gần nhất: " + (lastMaintainedAt?.let { DateFormatUtils.formatIsoDateOnly(it) } ?: "Chưa có")
+        lines += "Bảo dưỡng gần nhất: " + (lastMaintainedAt?.let { DateFormatUtils.formatIsoDateOnly(it) } ?: "Chưa có")
         nextMaintenanceDue?.let { lines += "Hạn kế tiếp: " + DateFormatUtils.formatPlainDate(it) }
         if (lat == null || lng == null) lines += "Chưa có vị trí"
     }
