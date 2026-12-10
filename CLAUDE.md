@@ -181,6 +181,17 @@ Xác nhận trực tiếp bằng cách đọc source `luxmap_backend` (`dev`, PR
 - **Mobile:** nút "Nộp báo cáo" khoá tới khi mọi cột đã đo đều có ảnh; `CompleteWorkOrderSyncHandler` chờ mọi op ảnh `done` (`WaitingForDependency`), ảnh lỗi thì `Failed`; gặp `POLE_EVIDENCE_REQUIRED` thì `PoleGpsRepository.markPhotosMissingOnServer(poleIds)` mở lại báo cáo. Test: `CompleteWorkOrderSyncHandlerTest`, `GpsCompletionSnapshotTest`.
 - **Đã kiểm tra trên máy thật (2026-11-25, BE local):** online: 2 × `POST /evidence` 201 rồi `POST /complete` 200. Offline (WO-0076): đo 2 cột + nộp khi mất mạng → "Đã nộp — Chờ đồng bộ", không có request nào; bật lại mạng → 2 × `evidence` 201 rồi `complete` 200, đúng thứ tự. **Chưa kiểm tra:** nhánh 409 thật, `verify` + job chép ảnh (máy cách tuyến ~35 km nên `verify` sẽ `POLE_OFF_SEGMENT`).
 
+### Phiếu bảo trì tủ điện / IoT node (`task_kind = maintenance`) — THÊM 2026-12-10, đã code ở mobile
+
+Nguồn: `docs/asset-maintenance.md` mục "Maintenance work orders — Run B" trên nhánh `feat/ASSET-MAINTENANCE` của `luxmap_backend` (PR #351, **chưa merge**, BE chờ WP5/WP6 xác nhận rồi mới merge). BE tự ký **SELF-SIGNED** (AM-B1…10).
+
+- `task_kind` có giá trị thứ 5 `maintenance`. Đích chỉ là tủ điện và IoT node, không có cột/sự cố/tuyến (`segment_id` null). Quản lý tạo và giao; kỹ sư chỉ Bắt đầu và Hoàn thành. Hoàn thành lần đầu thì server tự ghi nhật ký bảo trì cho từng tài sản; trả về rồi nộp lại không ghi thêm. Phiếu bảo trì không thay bóng đèn.
+- `workOrderTaskKindFromWire`: giá trị lạ giờ là `UNKNOWN` (trước là `INSPECTION`). Màn chi tiết của loại lạ chỉ hiện banner "Cập nhật ứng dụng", không có nút thao tác.
+- Hôm nay và Lịch sử có tab/bộ lọc "Bảo trì". Màn chi tiết hiện danh sách tài sản từ `GET /work-orders/{id}/assets` (`MaintenanceAssetRepository`, bản offline trong `local_offline_snapshot` khoá `maintenance_assets:{id}`, Hôm nay tải trước). Lỗi thì hiện mã tài sản từ `asset_targets` của lệnh. `maintenance_status` chỉ hiện chữ/ngày, chưa có badge màu vì Design System chưa có token cho miền này.
+- Hoàn thành: `report_note` 10–2000 ký tự, `materials_used?`, `performed_at` (giờ máy lúc bấm, mili giây, lưu trong payload `sync_queue`, chỉ gửi cho phiếu bảo trì). Không gửi `fault_outcomes`/`pole_locations`. Ảnh `observation` tuỳ chọn cấp phiếu, đi chung luồng ảnh của lệnh kiểm tra. Không đổi Room.
+- **Khác hướng dẫn của BE, có chủ đích:** BE ghi "Android must request the default bundle" (`GET /sync/bundle`), nhưng mobile chưa từng dùng bundle — lấy lệnh từ `GET /work-orders` và tài sản từ `/assets`. Cần BE xác nhận cách này đủ.
+- **Chưa kiểm tra trên máy thật.**
+
 ### Bắt đầu/kết thúc sửa mạch trên lệnh sửa chữa (IOT-FEEDER-REPAIR) — THÊM 2026-12-01, đã code ở mobile
 
 Xác nhận bằng cách đọc source `luxmap_backend` (`dev`, commit `27a8067`, `WorkOrderFeederRepair.cs`, `docs/IOT-FEEDER-REPAIR.md`, drift IOT-FEEDER-REPAIR-1) và chạy thật trên máy SM-A075F với BE local. BE tự ghi là **SELF-SIGNED**, chờ maintainer review. Quyết định của chủ dự án (2026-12-01): **làm đúng theo BE đang có**, không thêm nghiệp vụ ở mobile.
