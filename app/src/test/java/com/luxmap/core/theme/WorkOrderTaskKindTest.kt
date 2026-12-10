@@ -20,8 +20,8 @@ class WorkOrderTaskKindTest {
     }
 
     @Test
-    fun `an unknown wire value falls back to Inspection, not a crash`() {
-        assertEquals(WorkOrderTaskKind.INSPECTION, workOrderTaskKindFromWire("something_new"))
+    fun `an unknown wire value maps to Unknown, not to a known workflow`() {
+        assertEquals(WorkOrderTaskKind.UNKNOWN, workOrderTaskKindFromWire("something_new"))
     }
 
     @Test
@@ -37,8 +37,14 @@ class WorkOrderTaskKindTest {
     }
 
     @Test
-    fun `unknown wire value still falls back to INSPECTION`() {
-        assertEquals(WorkOrderTaskKind.INSPECTION, workOrderTaskKindFromWire("something_new"))
+    fun `maintenance wire value maps to Maintenance`() {
+        assertEquals(WorkOrderTaskKind.MAINTENANCE, workOrderTaskKindFromWire("maintenance"))
+    }
+
+    @Test
+    fun `maintenance and unknown kinds have Vietnamese labels`() {
+        assertEquals("Bảo trì", WorkOrderTaskKind.MAINTENANCE.label())
+        assertEquals("Lệnh khác", WorkOrderTaskKind.UNKNOWN.label())
     }
 
     @Test

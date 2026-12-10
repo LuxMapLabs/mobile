@@ -281,7 +281,7 @@ private fun TabEmptyState(tab: HomeTaskTab) {
         HomeTaskTab.REPAIR ->
             LuxEmptyState(
                 title = "Không có nhiệm vụ sửa chữa",
-                message = "Lệnh sửa chữa và bảo trì được giao sẽ hiện ở đây.",
+                message = "Lệnh sửa chữa được giao sẽ hiện ở đây.",
                 icon = WorkOrderTaskKind.REPAIR.icon(),
             )
         HomeTaskTab.SURVEY ->
@@ -295,6 +295,12 @@ private fun TabEmptyState(tab: HomeTaskTab) {
                 title = "Không có nhiệm vụ cập nhật GPS cột",
                 message = "Lệnh đo lại vị trí cột đèn được giao sẽ hiện ở đây.",
                 icon = WorkOrderTaskKind.POLE_GPS_UPDATE.icon(),
+            )
+        HomeTaskTab.MAINTENANCE ->
+            LuxEmptyState(
+                title = "Không có nhiệm vụ bảo trì",
+                message = "Lệnh bảo trì tủ điện và IoT node được giao sẽ hiện ở đây.",
+                icon = WorkOrderTaskKind.MAINTENANCE.icon(),
             )
     }
 }

@@ -75,6 +75,7 @@ internal fun workOrderCtaState(
     val submitLock = scheduleSubmitLock(scheduleWindow)
     val canSubmitNow = state.canSubmit() && !state.isSubmitting && submitLock == null
     return when {
+        kind == WorkOrderTaskKind.UNKNOWN -> null
         "start" in detail.allowedActions && scheduleWindow.canActOnSchedule &&
             detail.cancellationRequestStatus == "pending" ->
             WorkOrderCtaState(

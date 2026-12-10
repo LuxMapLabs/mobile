@@ -8,6 +8,8 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.HomeRepairService
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -187,7 +189,7 @@ fun workOrderStatusFromWire(value: String): WorkOrderStatus =
         else -> WorkOrderStatus.OPEN
     }
 
-enum class WorkOrderTaskKind { INSPECTION, REPAIR, SURVEY, POLE_GPS_UPDATE }
+enum class WorkOrderTaskKind { INSPECTION, REPAIR, SURVEY, POLE_GPS_UPDATE, MAINTENANCE, UNKNOWN }
 
 fun WorkOrderTaskKind.label(): String =
     when (this) {
@@ -195,6 +197,8 @@ fun WorkOrderTaskKind.label(): String =
         WorkOrderTaskKind.REPAIR -> "Sửa chữa"
         WorkOrderTaskKind.SURVEY -> "Khảo sát"
         WorkOrderTaskKind.POLE_GPS_UPDATE -> "Cập nhật GPS cột"
+        WorkOrderTaskKind.MAINTENANCE -> "Bảo trì"
+        WorkOrderTaskKind.UNKNOWN -> "Lệnh khác"
     }
 
 fun WorkOrderTaskKind.icon(): ImageVector =
@@ -203,19 +207,22 @@ fun WorkOrderTaskKind.icon(): ImageVector =
         WorkOrderTaskKind.REPAIR -> Icons.Rounded.Build
         WorkOrderTaskKind.SURVEY -> Icons.Rounded.Videocam
         WorkOrderTaskKind.POLE_GPS_UPDATE -> Icons.Rounded.LocationOn
+        WorkOrderTaskKind.MAINTENANCE -> Icons.Rounded.HomeRepairService
+        WorkOrderTaskKind.UNKNOWN -> Icons.Rounded.HelpOutline
     }
 
 @Composable
 @ReadOnlyComposable
 fun WorkOrderTaskKind.badgeColors(): BadgeColors = LuxTheme.status.kind
 
-// task_kind arrives from the backend as a snake_case wire string ("inspection"/"repair"/
-// "survey") - an unknown value falls back to Inspection (the non-destructive one) rather than
-// crashing.
+// task_kind arrives from the backend as a snake_case wire string. A kind this app does not know yet
+// maps to UNKNOWN so the detail screen can refuse to act on it instead of guessing a workflow.
 fun workOrderTaskKindFromWire(value: String): WorkOrderTaskKind =
     when (value) {
+        "inspection" -> WorkOrderTaskKind.INSPECTION
         "repair" -> WorkOrderTaskKind.REPAIR
         "survey" -> WorkOrderTaskKind.SURVEY
         "pole_gps_update" -> WorkOrderTaskKind.POLE_GPS_UPDATE
-        else -> WorkOrderTaskKind.INSPECTION
+        "maintenance" -> WorkOrderTaskKind.MAINTENANCE
+        else -> WorkOrderTaskKind.UNKNOWN
     }

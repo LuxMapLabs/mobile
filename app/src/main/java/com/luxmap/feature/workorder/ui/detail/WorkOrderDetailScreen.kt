@@ -724,7 +724,15 @@ private fun WorkOrderDetailContent(
             if (messages.notes.isNotEmpty()) {
                 WorkOrderNotesCard(notes = messages.notes)
             }
-            if (kind == WorkOrderTaskKind.SURVEY) {
+            if (kind == WorkOrderTaskKind.UNKNOWN) {
+                LuxBanner(
+                    title = "Ứng dụng chưa hỗ trợ loại lệnh này",
+                    message = "Cập nhật ứng dụng lên bản mới nhất để xử lý lệnh này.",
+                    tone = LuxBannerTone.NEUTRAL,
+                )
+            } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
+                Unit
+            } else if (kind == WorkOrderTaskKind.SURVEY) {
                 SurveySection(
                     started = status == WorkOrderStatus.IN_PROGRESS,
                     canStart = "start" in detail.allowedActions,
