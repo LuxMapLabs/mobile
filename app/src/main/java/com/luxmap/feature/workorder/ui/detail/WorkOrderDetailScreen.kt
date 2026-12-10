@@ -114,6 +114,8 @@ import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
@@ -145,8 +147,14 @@ fun WorkOrderDetailRoute(
     viewModel: WorkOrderDetailViewModel = hiltViewModel(),
     feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
     surveyProgressViewModel: SurveyProgressViewModel = hiltViewModel(),
+    maintenanceAssetsViewModel: MaintenanceAssetsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val maintenanceAssetsState by maintenanceAssetsViewModel.uiState.collectAsState()
+    val isMaintenance = (uiState as? WorkOrderDetailUiState.Success)?.detail?.taskKind == "maintenance"
+    LaunchedEffect(isMaintenance) {
+        if (isMaintenance) maintenanceAssetsViewModel.start()
+    }
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val feederRepairState by feederRepairViewModel.uiState.collectAsState()
     val surveyProgress by surveyProgressViewModel.progress.collectAsState()
@@ -239,9 +247,25 @@ fun WorkOrderDetailRoute(
                 onDismissChoice = feederRepairViewModel::dismissChoice,
             )
         },
+        maintenanceAssets = {
+            MaintenanceAssetsSection(
+                state = maintenanceAssetsState,
+                targets = (uiState as? WorkOrderDetailUiState.Success)?.detail?.assetTargets.orEmpty(),
+                onNavigate = { lat, lng ->
+                    scope.launch {
+                        viewModel.flushDraft()
+                        openInMaps(context, lat, lng)
+                    }
+                },
+                onRetry = maintenanceAssetsViewModel::refresh,
+            )
+        },
         modifier = modifier,
         isRefreshing = isRefreshing,
-        onPullRefresh = viewModel::onPullRefresh,
+        onPullRefresh = {
+            viewModel.onPullRefresh()
+            maintenanceAssetsViewModel.refresh()
+        },
     )
 }
 
@@ -273,6 +297,7 @@ fun WorkOrderDetailScreen(
     surveyProgress: SurveyProgress? = null,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
+    maintenanceAssets: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
     onPullRefresh: () -> Unit = {},
@@ -372,6 +397,7 @@ fun WorkOrderDetailScreen(
                             },
                             onOpenMap = onOpenMap,
                             feederRepair = feederRepair,
+                            maintenanceAssets = maintenanceAssets,
                             poleFocus = poleFocus,
                             onShowPole = showPole,
                         )
@@ -653,6 +679,7 @@ private fun WorkOrderDetailContent(
     onAttachmentFeedback: (String) -> Unit,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit,
     feederRepair: @Composable () -> Unit,
+    maintenanceAssets: @Composable () -> Unit = {},
     poleFocus: PoleFocusRequest? = null,
     onShowPole: (String) -> Unit = {},
 ) {
@@ -731,7 +758,7 @@ private fun WorkOrderDetailContent(
                     tone = LuxBannerTone.NEUTRAL,
                 )
             } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
-                Unit
+                maintenanceAssets()
             } else if (kind == WorkOrderTaskKind.SURVEY) {
                 SurveySection(
                     started = status == WorkOrderStatus.IN_PROGRESS,
