@@ -353,6 +353,44 @@ class RealWorkOrderCompletionRepositoryTest {
         }
 
     @Test
+    fun `submitCompletion for maintenance stages optional observation photos with the finish time`() =
+        runTest {
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val syncQueueManager =
+                mockk<SyncQueueManager>(relaxed = true) { coEvery { pendingStartOf(any()) } returns null }
+            coEvery { dao.stageEvidenceCompletion(any(), "observation", false, any()) } returns true
+            val repository =
+                RealWorkOrderCompletionRepository(
+                    dao,
+                    syncQueueManager,
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    evidenceRepository = mockk(relaxed = true),
+                    tokenStore = mockk(relaxed = true),
+                )
+            val before = Instant.now().minusSeconds(1)
+
+            repository.submitCompletion(
+                workOrderId = "WO-9",
+                taskKind = "maintenance",
+                reportNote = "Đã vệ sinh tủ và siết đầu cốt",
+                materialsUsed = null,
+                faultOutcomes = null,
+            )
+
+            coVerify {
+                dao.stageEvidenceCompletion(
+                    match { it.workOrderId == "WO-9" && it.faultOutcomesJson == null },
+                    "observation",
+                    false,
+                    match { Instant.parse(it).isAfter(before) },
+                )
+                syncQueueManager.triggerSync()
+            }
+        }
+
+    @Test
     fun `observeEvidence and observeCompletion pass the DAO flows through unchanged`() =
         runTest {
             val dao = mockk<WorkOrderCompletionDao>()

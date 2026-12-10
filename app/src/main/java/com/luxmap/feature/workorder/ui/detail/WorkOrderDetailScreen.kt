@@ -114,6 +114,9 @@ import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceCompletionSection
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
@@ -145,8 +148,14 @@ fun WorkOrderDetailRoute(
     viewModel: WorkOrderDetailViewModel = hiltViewModel(),
     feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
     surveyProgressViewModel: SurveyProgressViewModel = hiltViewModel(),
+    maintenanceAssetsViewModel: MaintenanceAssetsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val maintenanceAssetsState by maintenanceAssetsViewModel.uiState.collectAsState()
+    val isMaintenance = (uiState as? WorkOrderDetailUiState.Success)?.detail?.taskKind == "maintenance"
+    LaunchedEffect(isMaintenance) {
+        if (isMaintenance) maintenanceAssetsViewModel.start()
+    }
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val feederRepairState by feederRepairViewModel.uiState.collectAsState()
     val surveyProgress by surveyProgressViewModel.progress.collectAsState()
@@ -206,7 +215,8 @@ fun WorkOrderDetailRoute(
         onCaptureEvidence = {
             val state = uiState as? WorkOrderDetailUiState.Success
             when (state?.detail?.taskKind) {
-                "inspection" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.OBSERVATION }
+                "inspection", "maintenance" ->
+                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.OBSERVATION }
                 "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.AFTER }
                 else -> Unit
             }
@@ -239,9 +249,25 @@ fun WorkOrderDetailRoute(
                 onDismissChoice = feederRepairViewModel::dismissChoice,
             )
         },
+        maintenanceAssets = {
+            MaintenanceAssetsSection(
+                state = maintenanceAssetsState,
+                targets = (uiState as? WorkOrderDetailUiState.Success)?.detail?.assetTargets.orEmpty(),
+                onNavigate = { lat, lng ->
+                    scope.launch {
+                        viewModel.flushDraft()
+                        openInMaps(context, lat, lng)
+                    }
+                },
+                onRetry = maintenanceAssetsViewModel::refresh,
+            )
+        },
         modifier = modifier,
         isRefreshing = isRefreshing,
-        onPullRefresh = viewModel::onPullRefresh,
+        onPullRefresh = {
+            viewModel.onPullRefresh()
+            maintenanceAssetsViewModel.refresh()
+        },
     )
 }
 
@@ -273,6 +299,7 @@ fun WorkOrderDetailScreen(
     surveyProgress: SurveyProgress? = null,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
+    maintenanceAssets: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
     onPullRefresh: () -> Unit = {},
@@ -372,6 +399,7 @@ fun WorkOrderDetailScreen(
                             },
                             onOpenMap = onOpenMap,
                             feederRepair = feederRepair,
+                            maintenanceAssets = maintenanceAssets,
                             poleFocus = poleFocus,
                             onShowPole = showPole,
                         )
@@ -466,6 +494,22 @@ private fun submitSummaryRows(
                 "Ảnh hiện trường",
                 "${state.localEvidence.count { it.kind == "observation" }} ảnh",
             ),
+        )
+    } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
+        listOf(
+            SubmitSummaryRow(
+                Icons.Rounded.Inventory2,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                "Tài sản bảo dưỡng",
+                state.detail.assetTargets.size.toString(),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
+                "Ảnh hiện trường",
+                "${state.localEvidence.count { it.kind == "observation" }} ảnh",
+            ),
+            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
         )
     } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
         val summary = state.poleGpsReportSummary()
@@ -653,6 +697,7 @@ private fun WorkOrderDetailContent(
     onAttachmentFeedback: (String) -> Unit,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit,
     feederRepair: @Composable () -> Unit,
+    maintenanceAssets: @Composable () -> Unit = {},
     poleFocus: PoleFocusRequest? = null,
     onShowPole: (String) -> Unit = {},
 ) {
@@ -708,7 +753,7 @@ private fun WorkOrderDetailContent(
             if (
                 state.localCompletion?.submitStatus in setOf("failed", "conflict") &&
                 (
-                    detail.taskKind in setOf("inspection", "repair") ||
+                    detail.taskKind in setOf("inspection", "repair", "maintenance") ||
                         (
                             kind == WorkOrderTaskKind.POLE_GPS_UPDATE &&
                                 state.localCompletion?.submitStatus == "conflict"
@@ -724,7 +769,35 @@ private fun WorkOrderDetailContent(
             if (messages.notes.isNotEmpty()) {
                 WorkOrderNotesCard(notes = messages.notes)
             }
-            if (kind == WorkOrderTaskKind.SURVEY) {
+            if (kind == WorkOrderTaskKind.UNKNOWN) {
+                LuxBanner(
+                    title = "Ứng dụng chưa hỗ trợ loại lệnh này",
+                    message = "Cập nhật ứng dụng lên bản mới nhất để xử lý lệnh này.",
+                    tone = LuxBannerTone.NEUTRAL,
+                )
+            } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
+                maintenanceAssets()
+                if (status == WorkOrderStatus.ASSIGNED) {
+                    PreStartRequirementsPreview(kind = kind)
+                }
+                val photos = state.localEvidence.filter { it.kind == "observation" }
+                val saved = state.localCompletion?.takeIf { hasActiveLocalCompletion }
+                val savedNote = saved?.reportNote ?: detail.reportNote
+                val savedMaterials = saved?.materialsUsed ?: detail.materialsUsed
+                if (canComplete || photos.isNotEmpty() || !savedNote.isNullOrBlank()) {
+                    MaintenanceCompletionSection(
+                        photos = photos,
+                        reportNote = if (canComplete) state.reportNote else savedNote.orEmpty(),
+                        materialsUsed =
+                            if (canComplete) state.materialsUsed else savedMaterials.orEmpty(),
+                        locked = !canComplete || state.isSubmitting,
+                        onReportNoteChanged = onReportNoteChanged,
+                        onMaterialsUsedChanged = onMaterialsUsedChanged,
+                        onCaptureEvidence = onCaptureEvidence,
+                        onRemoveEvidence = onRemoveEvidence,
+                    )
+                }
+            } else if (kind == WorkOrderTaskKind.SURVEY) {
                 SurveySection(
                     started = status == WorkOrderStatus.IN_PROGRESS,
                     canStart = "start" in detail.allowedActions,
@@ -1181,6 +1254,12 @@ private val PRE_START_ITEMS =
                 ),
                 PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
                 PreStartItem(Icons.Rounded.EditNote, "Ghi chú kiểm tra", "Tối thiểu 10 ký tự", true),
+            ),
+        WorkOrderTaskKind.MAINTENANCE to
+            listOf(
+                PreStartItem(Icons.Rounded.EditNote, "Kết quả bảo dưỡng", "Tối thiểu 10 ký tự", true),
+                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
+                PreStartItem(Icons.Rounded.Inventory2, "Vật tư đã dùng", "Ghi lại nếu có dùng vật tư", false),
             ),
     )
 

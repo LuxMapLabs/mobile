@@ -9,6 +9,7 @@ data class CompleteWorkOrderRequestDto(
     @SerialName("materials_used") val materialsUsed: String? = null,
     @SerialName("fault_outcomes") val faultOutcomes: List<FaultOutcomeRequestDto>? = null,
     @SerialName("pole_locations") val poleLocations: List<PoleLocationRequestDto>? = null,
+    @SerialName("performed_at") val performedAt: String? = null,
 )
 
 @Serializable

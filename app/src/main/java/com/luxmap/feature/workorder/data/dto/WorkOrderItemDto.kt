@@ -31,4 +31,5 @@ data class WorkOrderItemDto(
     @SerialName("due_date") val dueDate: String? = null,
     @SerialName("scheduled_date") val scheduledDate: String? = null,
     @SerialName("pole_ids") val poleIds: List<String> = emptyList(),
+    @SerialName("asset_targets") val assetTargets: List<AssetTargetDto> = emptyList(),
 )

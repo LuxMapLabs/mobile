@@ -30,6 +30,8 @@ import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
+import com.luxmap.feature.workorder.maintenance.data.MaintenanceAssetRepository
+import com.luxmap.feature.workorder.maintenance.data.RealMaintenanceAssetRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -63,6 +65,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWorkOrderDetailRepository(impl: RealWorkOrderDetailRepository): WorkOrderDetailRepository
+
+    @Binds
+    abstract fun bindMaintenanceAssetRepository(impl: RealMaintenanceAssetRepository): MaintenanceAssetRepository
 
     @Binds
     abstract fun bindFeederRepairRepository(impl: RealFeederRepairRepository): FeederRepairRepository

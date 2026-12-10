@@ -28,12 +28,18 @@ data class WorkOrderDetail(
     val attachments: List<WorkOrderAttachment> = emptyList(),
     val poleLocations: List<WorkOrderPoleLocation> = emptyList(),
     val gpsOptionalPoleIds: List<String> = emptyList(),
+    val assetTargets: List<WorkOrderAssetTarget> = emptyList(),
     // Started on this device without signal: the start is queued and sent when the network
     // returns. The order is shown as in progress meanwhile.
     val startPendingSync: Boolean = false,
     val startFailed: Boolean = false,
     val updatedAt: String? = null,
     val isStale: Boolean = false,
+)
+
+data class WorkOrderAssetTarget(
+    val assetKind: String,
+    val assetId: String,
 )
 
 data class WorkOrderAttachment(
@@ -103,6 +109,7 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
             },
         poleLocations = reportedPoleLocations(),
         gpsOptionalPoleIds = gpsOptionalPoleIds,
+        assetTargets = assetTargets.map { WorkOrderAssetTarget(it.assetKind, it.assetId) },
     )
 
 // Every pole the server holds a report for: with a position, or with the lamp state only (PG-24).

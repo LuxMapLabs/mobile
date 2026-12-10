@@ -50,12 +50,15 @@ sealed interface WorkOrderDetailUiState {
     data class Error(val message: String, val isNetworkError: Boolean = false) : WorkOrderDetailUiState
 }
 
+internal const val MAX_REPORT_NOTE_LENGTH = 2000
+
 fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
     val noteValid = reportNote.trim().length >= 10
     return when (detail.taskKind) {
         "repair" -> noteValid && hasAfterEvidence()
         "inspection" ->
             noteValid && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
+        "maintenance" -> noteValid && reportNote.trim().length <= MAX_REPORT_NOTE_LENGTH
         "pole_gps_update" ->
             noteValid &&
                 poleMeasurements.any {

@@ -8,6 +8,7 @@ enum class HistoryFilter(val wireKind: String?, val label: String) {
     INSPECTION("inspection", "Kiểm tra"),
     SURVEY("survey", "Khảo sát"),
     POLE_GPS_UPDATE("pole_gps_update", "GPS cột"),
+    MAINTENANCE("maintenance", "Bảo dưỡng"),
 }
 
 fun List<HistoryItem>.countFor(filter: HistoryFilter): Int =
