@@ -199,6 +199,27 @@ class CompleteWorkOrderSyncHandlerTest {
         }
 
     @Test
+    fun `maintenance completion sends the finish time and no fault or pole fields`() =
+        runTest {
+            val api = orderApi()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+            val body = slot<CompleteWorkOrderRequestDto>()
+            coEvery { api.complete("WO-1", capture(body)) } returns detailDto()
+            val payload = CompletionSyncPayload("WO-1", emptyList(), performedAt = "2026-12-10T02:30:00.123Z")
+
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+                    .handle(Json.encodeToString(payload))
+
+            assertEquals(SyncOpResult.Done, result)
+            assertEquals("2026-12-10T02:30:00.123Z", body.captured.performedAt)
+            val sent = Json.encodeToString(body.captured)
+            assertTrue(sent.contains("\"performed_at\""))
+            assertTrue(!sent.contains("fault_outcomes") && !sent.contains("pole_locations"))
+        }
+
+    @Test
     fun `completion waits for the older photo when the newer photo has already synced`() =
         runTest {
             val api = orderApi()

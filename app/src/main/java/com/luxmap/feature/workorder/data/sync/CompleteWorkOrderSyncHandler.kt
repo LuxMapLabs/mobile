@@ -150,6 +150,7 @@ class CompleteWorkOrderSyncHandler
                             materialsUsed = completion.materialsUsed,
                             faultOutcomes = outcomes?.map { FaultOutcomeRequestDto(it.faultId, it.outcome) },
                             poleLocations = payload.poleLocations,
+                            performedAt = payload.performedAt,
                         ),
                 )
                 dao.updateCompletionSubmitStatus(payload.workOrderId, "synced")

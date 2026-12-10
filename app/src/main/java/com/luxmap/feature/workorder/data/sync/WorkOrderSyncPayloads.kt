@@ -26,4 +26,5 @@ data class CompletionSyncPayload(
     @SerialName("pole_locations") val poleLocations: List<PoleLocationRequestDto>? = null,
     @SerialName("post_started") val postStarted: Boolean = false,
     @SerialName("baseline_updated_at") val baselineUpdatedAt: String? = null,
+    @SerialName("performed_at") val performedAt: String? = null,
 )

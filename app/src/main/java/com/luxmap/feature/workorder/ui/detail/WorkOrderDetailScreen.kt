@@ -116,6 +116,7 @@ import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceCompletionSection
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
@@ -214,7 +215,8 @@ fun WorkOrderDetailRoute(
         onCaptureEvidence = {
             val state = uiState as? WorkOrderDetailUiState.Success
             when (state?.detail?.taskKind) {
-                "inspection" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.OBSERVATION }
+                "inspection", "maintenance" ->
+                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.OBSERVATION }
                 "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.AFTER }
                 else -> Unit
             }
@@ -493,6 +495,22 @@ private fun submitSummaryRows(
                 "${state.localEvidence.count { it.kind == "observation" }} ảnh",
             ),
         )
+    } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
+        listOf(
+            SubmitSummaryRow(
+                Icons.Rounded.Inventory2,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                "Tài sản bảo trì",
+                state.detail.assetTargets.size.toString(),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
+                "Ảnh hiện trường",
+                "${state.localEvidence.count { it.kind == "observation" }} ảnh",
+            ),
+            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
+        )
     } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
         val summary = state.poleGpsReportSummary()
         val outside = summary.outsideCorridor.size
@@ -735,7 +753,7 @@ private fun WorkOrderDetailContent(
             if (
                 state.localCompletion?.submitStatus in setOf("failed", "conflict") &&
                 (
-                    detail.taskKind in setOf("inspection", "repair") ||
+                    detail.taskKind in setOf("inspection", "repair", "maintenance") ||
                         (
                             kind == WorkOrderTaskKind.POLE_GPS_UPDATE &&
                                 state.localCompletion?.submitStatus == "conflict"
@@ -759,6 +777,26 @@ private fun WorkOrderDetailContent(
                 )
             } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
                 maintenanceAssets()
+                if (status == WorkOrderStatus.ASSIGNED) {
+                    PreStartRequirementsPreview(kind = kind)
+                }
+                val photos = state.localEvidence.filter { it.kind == "observation" }
+                val saved = state.localCompletion?.takeIf { hasActiveLocalCompletion }
+                val savedNote = saved?.reportNote ?: detail.reportNote
+                val savedMaterials = saved?.materialsUsed ?: detail.materialsUsed
+                if (canComplete || photos.isNotEmpty() || !savedNote.isNullOrBlank()) {
+                    MaintenanceCompletionSection(
+                        photos = photos,
+                        reportNote = if (canComplete) state.reportNote else savedNote.orEmpty(),
+                        materialsUsed =
+                            if (canComplete) state.materialsUsed else savedMaterials.orEmpty(),
+                        locked = !canComplete || state.isSubmitting,
+                        onReportNoteChanged = onReportNoteChanged,
+                        onMaterialsUsedChanged = onMaterialsUsedChanged,
+                        onCaptureEvidence = onCaptureEvidence,
+                        onRemoveEvidence = onRemoveEvidence,
+                    )
+                }
             } else if (kind == WorkOrderTaskKind.SURVEY) {
                 SurveySection(
                     started = status == WorkOrderStatus.IN_PROGRESS,
@@ -1216,6 +1254,12 @@ private val PRE_START_ITEMS =
                 ),
                 PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
                 PreStartItem(Icons.Rounded.EditNote, "Ghi chú kiểm tra", "Tối thiểu 10 ký tự", true),
+            ),
+        WorkOrderTaskKind.MAINTENANCE to
+            listOf(
+                PreStartItem(Icons.Rounded.EditNote, "Kết quả bảo trì", "Tối thiểu 10 ký tự", true),
+                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
+                PreStartItem(Icons.Rounded.Inventory2, "Vật tư đã dùng", "Ghi lại nếu có dùng vật tư", false),
             ),
     )
 

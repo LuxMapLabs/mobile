@@ -73,6 +73,7 @@ interface WorkOrderCompletionDao {
         completion: LocalWorkOrderCompletionEntity,
         kind: String,
         hasServerAfterEvidence: Boolean = false,
+        performedAt: String? = null,
     ): Boolean {
         val workOrderId = completion.workOrderId
         val previous = completionByWorkOrderId(workOrderId)
@@ -100,7 +101,8 @@ interface WorkOrderCompletionDao {
                         ),
                     )
                 }
-                val payload = CompletionSyncPayload(workOrderId, evidence.map { it.clientOpId })
+                val payload =
+                    CompletionSyncPayload(workOrderId, evidence.map { it.clientOpId }, performedAt = performedAt)
                 val payloadJson = Json.encodeToString(payload)
                 add(submissionQueueRow(completion.clientOpId, "complete_work_order", payloadJson, now, start))
             }

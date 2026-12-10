@@ -24,6 +24,7 @@ import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -160,7 +161,7 @@ class RealWorkOrderCompletionRepository
             }
             val gps = remote.taskKind == "pole_gps_update"
             if (remote.workOrderId != workOrderId ||
-                remote.taskKind !in setOf("inspection", "repair", "pole_gps_update") ||
+                remote.taskKind !in setOf("inspection", "repair", "pole_gps_update", "maintenance") ||
                 (!gps && payload.poleLocations != null)
             ) {
                 return EvidenceReconciliation.Blocked("Loại công việc trên máy chủ đã thay đổi.")
@@ -354,13 +355,16 @@ class RealWorkOrderCompletionRepository
             val evidenceKind =
                 when (taskKind) {
                     "repair" -> EvidenceKind.AFTER
-                    "inspection" -> EvidenceKind.OBSERVATION
+                    "inspection", "maintenance" -> EvidenceKind.OBSERVATION
                     else -> null
                 }
             if (evidenceKind != null) {
                 val hasServerAfterEvidence =
                     taskKind == "repair" && evidenceRepository.cached(workOrderId).any { it.kind == "after" }
-                if (dao.stageEvidenceCompletion(completion, evidenceKind.wireValue, hasServerAfterEvidence)) {
+                val performedAt = if (taskKind == "maintenance") nowMillis() else null
+                val staged =
+                    dao.stageEvidenceCompletion(completion, evidenceKind.wireValue, hasServerAfterEvidence, performedAt)
+                if (staged) {
                     syncQueueManager.triggerSync()
                 }
                 return
@@ -384,6 +388,8 @@ class RealWorkOrderCompletionRepository
                 dao.deleteEvidence(clientOpId)
             }
         }
+
+        private fun nowMillis() = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()
 
         private companion object {
             val json = Json { ignoreUnknownKeys = true }

@@ -463,7 +463,7 @@ class WorkOrderDetailViewModel
         fun recoverEvidenceSubmission(replace: Boolean) {
             val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
             val requiresReconciliation =
-                current.detail.taskKind in setOf("inspection", "repair", "pole_gps_update") &&
+                current.detail.taskKind in setOf("inspection", "repair", "pole_gps_update", "maintenance") &&
                     (
                         current.localCompletion?.submitStatus == "conflict" ||
                             current.localEvidence.any { it.uploadStatus == "conflict" }
@@ -617,7 +617,7 @@ class WorkOrderDetailViewModel
 
         private suspend fun prepareReworkIfNeeded(state: WorkOrderDetailUiState.Success) {
             val previous = state.localCompletion ?: return
-            if (state.detail.taskKind !in listOf("repair", "inspection", "pole_gps_update")) return
+            if (state.detail.taskKind !in listOf("repair", "inspection", "pole_gps_update", "maintenance")) return
             if (previous.submitStatus == "synced" && isReturnedForRework(state)) {
                 completionRepository.prepareEvidenceRework(workOrderId, previous.clientOpId)
             }
