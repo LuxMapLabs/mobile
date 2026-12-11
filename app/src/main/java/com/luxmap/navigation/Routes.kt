@@ -7,6 +7,10 @@ sealed interface Routes {
         override val route = "auth/login"
     }
 
+    data object ForgotPassword : Routes {
+        override val route = "auth/forgot-password"
+    }
+
     data object Home : Routes {
         override val route = "home"
     }

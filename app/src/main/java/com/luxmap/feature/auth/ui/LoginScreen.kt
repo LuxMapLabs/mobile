@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,7 +73,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.luxmap.R
@@ -91,6 +91,7 @@ import com.luxmap.feature.auth.data.LoginFailureReason
 fun LoginScreen(
     onLoginSuccess: () -> Unit,
     modifier: Modifier = Modifier,
+    onForgotPassword: () -> Unit = {},
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -115,6 +116,7 @@ fun LoginScreen(
         onLogin = viewModel::onLoginClick,
         onGoogleSignIn = { viewModel.onGoogleSignInClick(context) },
         modifier = modifier,
+        onForgotPassword = onForgotPassword,
     )
 }
 
@@ -134,6 +136,7 @@ internal fun LoginContent(
     onLogin: () -> Unit,
     onGoogleSignIn: () -> Unit,
     modifier: Modifier = Modifier,
+    onForgotPassword: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -365,16 +368,13 @@ internal fun LoginContent(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(Spacing.lg))
 
-            // Support flow is not specified yet (no destination/handler in the spec), so this
-            // is plain text, not link-styled (no underline/link color) — styling it like a
-            // working link when nothing happens on tap would be misleading.
-            Text(
-                text = "Cần hỗ trợ đăng nhập?",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            TextButton(
+                onClick = onForgotPassword,
+                enabled = !isSubmitting,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.minTouchTarget),
+            ) {
+                Text(text = "Quên mật khẩu?", style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }
