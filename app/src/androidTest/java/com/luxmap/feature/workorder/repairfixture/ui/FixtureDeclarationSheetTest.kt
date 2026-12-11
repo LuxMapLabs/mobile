@@ -1,0 +1,81 @@
+package com.luxmap.feature.workorder.repairfixture.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
+import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+
+class FixtureDeclarationSheetTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val today = LocalDate.of(2026, 12, 11)
+    private val saved = mutableListOf<FixtureDeclaration>()
+    private var dismissed = 0
+
+    private fun show(pole: PoleListItem? = PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1)) {
+        rule.setContent {
+            LuxMapTheme {
+                FixtureDeclarationSheet(
+                    poleId = "P-1",
+                    poleLabel = "Cột 01",
+                    initial = null,
+                    pole = pole,
+                    today = today,
+                    contextFor = { FixtureContext(today, null, hasFixture = null, hasLabelPhoto = true) },
+                    labelPhotos = emptyList(),
+                    onCaptureLabel = {},
+                    onRemoveLabel = {},
+                    onSave = { saved += it },
+                    onDismiss = { dismissed++ },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun choosingReplacedShowsTheDateAndPrefillsTheWatt() {
+        show()
+        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText("Ngày thay").assertIsDisplayed()
+        rule.onNode(hasSetTextAction() and hasText("100")).assertExists()
+    }
+
+    @Test
+    fun savingWithoutAManufacturerShowsTheErrorAndKeepsTheSheetOpen() {
+        show()
+        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText("Lưu khai báo").performScrollTo().performClick()
+        rule.onNodeWithText("Nhập hãng, hoặc chọn \"Không rõ\"").performScrollTo().assertIsDisplayed()
+        assertEquals(1, saved.size)
+        assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun theUnknownChipFillsTheManufacturer() {
+        show()
+        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText("Không rõ").performScrollTo().performClick()
+        rule.onNodeWithText("Lưu khai báo").performScrollTo().performClick()
+        assertEquals("Không rõ", saved.single().manufacturer)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun anOldFixtureUnderWarrantyShowsTheReminder() {
+        show(PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1, warrantyExpiry = "2027-01-01"))
+        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNode(hasText("Mang bộ cũ về", substring = true)).performScrollTo().assertIsDisplayed()
+    }
+}
