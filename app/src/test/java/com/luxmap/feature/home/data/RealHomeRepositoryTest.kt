@@ -62,7 +62,7 @@ class RealHomeRepositoryTest {
         coEvery {
             workOrdersApi.list(assignedTo = USER_ID, woStatus = "assigned,in_progress", page = 1, pageSize = 200)
         } returns PagedResultDto(page = 1, pageSize = 200, total = items.size, items = items)
-        return RealHomeRepository(userApi, workOrdersApi, snapshots, maintenanceAssets)
+        return RealHomeRepository(userApi, workOrdersApi, snapshots, maintenanceAssets, mockk(relaxed = true))
     }
 
     private fun workOrder(
@@ -238,7 +238,13 @@ class RealHomeRepositoryTest {
             }
             val offlineUser = mockk<UserApi> { coEvery { me() } throws IOException("offline") }
 
-            RealHomeRepository(offlineUser, mockk(), snapshots, maintenanceAssets).observeHomeData().test {
+            RealHomeRepository(
+                offlineUser,
+                mockk(),
+                snapshots,
+                maintenanceAssets,
+                mockk(relaxed = true),
+            ).observeHomeData().test {
                 val data = awaitItem()
                 assertNotNull(data.cachedAt)
                 assertEquals("Khảo sát tuyến", data.clusters.single().items.single().title)
