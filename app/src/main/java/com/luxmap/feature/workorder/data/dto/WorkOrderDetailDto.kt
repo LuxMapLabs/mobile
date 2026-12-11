@@ -15,6 +15,7 @@ data class WorkOrderDetailDto(
     val note: String? = null,
     @SerialName("review_note") val reviewNote: String? = null,
     @SerialName("report_note") val reportNote: String? = null,
+    @SerialName("materials_note") val materialsNote: String? = null,
     @SerialName("materials_used") val materialsUsed: String? = null,
     @SerialName("allowed_actions") val allowedActions: List<String> = emptyList(),
     @SerialName("cancellation_request_status") val cancellationRequestStatus: String = "none",

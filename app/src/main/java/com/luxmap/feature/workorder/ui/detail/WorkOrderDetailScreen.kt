@@ -125,6 +125,7 @@ import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
 import com.luxmap.feature.workorder.ui.detail.sections.FeederRepairSection
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionOutcomeBadge
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionSection
+import com.luxmap.feature.workorder.ui.detail.sections.MaterialsNoteCard
 import com.luxmap.feature.workorder.ui.detail.sections.PoleFocusRequest
 import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsOutsideList
 import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsSection
@@ -832,6 +833,9 @@ private fun WorkOrderDetailContent(
             if (messages.notes.isNotEmpty()) {
                 WorkOrderNotesCard(notes = messages.notes)
             }
+            detail.materialsNote
+                ?.takeIf { it.isNotBlank() && kind in setOf(WorkOrderTaskKind.REPAIR, WorkOrderTaskKind.MAINTENANCE) }
+                ?.let { MaterialsNoteCard(materialsNote = it.trim()) }
             if (kind == WorkOrderTaskKind.UNKNOWN) {
                 LuxBanner(
                     title = "Ứng dụng chưa hỗ trợ loại lệnh này",

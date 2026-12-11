@@ -161,6 +161,7 @@ class WorkOrderDetailMappingTest {
                 note = null,
                 reviewNote = "Chưa đủ ảnh sau, bổ sung thêm",
                 reportNote = "Đã thay bóng đèn",
+                materialsNote = "2 bóng LED 30W, 1 aptomat 16A",
                 materialsUsed = "1 bóng LED 30W",
                 allowedActions = listOf("complete"),
                 faults = emptyList(),
@@ -171,6 +172,7 @@ class WorkOrderDetailMappingTest {
         assertEquals("Chưa đủ ảnh sau, bổ sung thêm", detail.reviewNote)
         assertEquals("Đã thay bóng đèn", detail.reportNote)
         assertEquals("1 bóng LED 30W", detail.materialsUsed)
+        assertEquals("2 bóng LED 30W, 1 aptomat 16A", detail.materialsNote)
     }
 
     @Test
@@ -193,6 +195,7 @@ class WorkOrderDetailMappingTest {
         assertEquals(null, detail.reviewNote)
         assertEquals(null, detail.reportNote)
         assertEquals(null, detail.materialsUsed)
+        assertEquals(null, detail.materialsNote)
     }
 
     @Test
