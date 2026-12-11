@@ -57,9 +57,10 @@ class RealHomeRepository
                 maintenanceAssets.prefetch(
                     snapshot.items.filter { it.taskKind == MAINTENANCE_KIND }.map { it.workOrderId },
                 )
-                snapshot.items
-                    .filter { it.taskKind == "repair" && it.woStatus in REPAIR_PREFETCH_STATUSES }
-                    .forEach { poleLists.poles(it.workOrderId) }
+                for (item in snapshot.items) {
+                    if (item.taskKind != "repair" || item.woStatus !in REPAIR_PREFETCH_STATUSES) continue
+                    if (poleLists.poles(item.workOrderId).isFailure) break
+                }
             }
 
         private fun HomeSnapshot.toHomeData(cachedAt: Instant?): HomeData =
