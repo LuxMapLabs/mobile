@@ -28,6 +28,7 @@ import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
@@ -170,6 +171,10 @@ class WorkOrderDetailViewModelTest {
                 coEvery { it.load(any(), any()) } returns null
             },
             evidenceRepository = evidenceRepository,
+            repairFixtureRepository =
+                mockk<RepairFixtureRepository>(relaxed = true).also {
+                    every { it.observe(any()) } returns flowOf(emptyList())
+                },
         )
     }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
+import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
@@ -12,9 +13,12 @@ import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
+import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.observationPoleIds
+import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -54,6 +58,7 @@ class WorkOrderDetailViewModel
         private val connectivityObserver: ConnectivityObserver,
         private val draftRepository: WorkOrderDraftRepository,
         private val evidenceRepository: WorkOrderEvidenceRepository,
+        private val repairFixtureRepository: RepairFixtureRepository,
     ) : ViewModel() {
         private val workOrderId: String = checkNotNull(savedStateHandle[WORK_ORDER_ID_ARG])
 
@@ -70,6 +75,8 @@ class WorkOrderDetailViewModel
         private val poleReferencesState =
             MutableStateFlow<List<com.luxmap.feature.workorder.polegps.data.PoleReference>>(emptyList())
         private val poleLabelsState = MutableStateFlow(OrderPoleLabels())
+        private val orderPolesState = MutableStateFlow<List<PoleListItem>>(emptyList())
+        private val serverLabelPoleIds = MutableStateFlow<Set<String>>(emptySet())
 
         private val _startedSurveyWorkOrderId = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val startedSurveyWorkOrderId: SharedFlow<String> = _startedSurveyWorkOrderId.asSharedFlow()
@@ -136,8 +143,12 @@ class WorkOrderDetailViewModel
             }
             if (detail.taskKind != "repair") return
             try {
-                serverAfterEvidenceCount.value = evidenceRepository.cached(workOrderId).count { it.kind == "after" }
-                serverAfterEvidenceCount.value = evidenceRepository.refresh(workOrderId).count { it.kind == "after" }
+                val cached = evidenceRepository.cached(workOrderId)
+                serverAfterEvidenceCount.value = cached.count { it.kind == "after" }
+                serverLabelPoleIds.value = cached.labelPoleIds()
+                val fresh = evidenceRepository.refresh(workOrderId)
+                serverAfterEvidenceCount.value = fresh.count { it.kind == "after" }
+                serverLabelPoleIds.value = fresh.labelPoleIds()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpException) {
@@ -165,9 +176,13 @@ class WorkOrderDetailViewModel
             if (!hasPoles) return
             try {
                 val cached = poleListRepository.cachedPoles(workOrderId)
-                if (cached.isNotEmpty()) poleLabelsState.value = orderPoleLabels(detail, cached)
+                if (cached.isNotEmpty()) {
+                    poleLabelsState.value = orderPoleLabels(detail, cached)
+                    orderPolesState.value = cached
+                }
                 poleListRepository.poles(workOrderId).onSuccess {
                     poleLabelsState.value = orderPoleLabels(detail, it.poles)
+                    orderPolesState.value = it.poles
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -200,6 +215,9 @@ class WorkOrderDetailViewModel
                             poleReferencesState.value = poleGpsRepository.poleReferences(workOrderId)
                         }
                         detailState.value = detail
+                        if (detail.taskKind == "repair" && "complete" in detail.allowedActions) {
+                            launch { repairFixtureRepository.seedFromServer(workOrderId, detail.fixtureChanges) }
+                        }
                         if (detail.taskKind == "pole_gps_update") {
                             launch {
                                 evidenceRepository.observeCachedSnapshot(workOrderId).collect {
@@ -247,7 +265,15 @@ class WorkOrderDetailViewModel
                     }
                     .combine(serverAfterEvidenceCount) { data, count -> data to count }
                     .combine(serverObservationPoleIds) { data, poleIds -> data to poleIds }
-                    .collect { (serverData, observationPoleIds) ->
+                    .combine(
+                        combine(
+                            repairFixtureRepository.observe(workOrderId),
+                            orderPolesState,
+                            serverLabelPoleIds,
+                        ) { declarations, poles, labels -> FixtureData(declarations, poles, labels) },
+                    ) { data, fixtures -> data to fixtures }
+                    .collect { (withObservations, fixtures) ->
+                        val (serverData, observationPoleIds) = withObservations
                         val (data, serverCount) = serverData
                         val (latestDetail, evidence, completion, isOnline, poleGpsData) = data
                         if (latestDetail != null) {
@@ -270,6 +296,9 @@ class WorkOrderDetailViewModel
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
                                     poleLabels = poleGpsData.labels,
+                                    fixtureDeclarations = fixtures.declarations,
+                                    orderPoles = fixtures.poles,
+                                    serverLabelPoleIds = fixtures.labelPoleIds,
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
@@ -281,6 +310,9 @@ class WorkOrderDetailViewModel
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
                                     poleLabels = poleGpsData.labels,
+                                    fixtureDeclarations = fixtures.declarations,
+                                    orderPoles = fixtures.poles,
+                                    serverLabelPoleIds = fixtures.labelPoleIds,
                                 )
                             val restoredDraft =
                                 completion?.takeIf {
@@ -541,6 +573,23 @@ class WorkOrderDetailViewModel
             }
         }
 
+        fun saveFixtureDeclaration(declaration: FixtureDeclaration) {
+            viewModelScope.launch { repairFixtureRepository.save(workOrderId, declaration) }
+        }
+
+        fun captureFixtureLabel(
+            declaration: FixtureDeclaration,
+            onReady: () -> Unit,
+        ) {
+            val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
+            viewModelScope.launch {
+                repairFixtureRepository.save(workOrderId, declaration)
+                flushDraft()
+                prepareReworkIfNeeded(current)
+                onReady()
+            }
+        }
+
         fun prepareEvidenceCapture(onReady: () -> Unit) {
             val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
             viewModelScope.launch {
@@ -651,3 +700,12 @@ class WorkOrderDetailViewModel
             const val WORK_ORDER_ID_ARG = "workOrderId"
         }
     }
+
+private data class FixtureData(
+    val declarations: List<FixtureDeclaration>,
+    val poles: List<PoleListItem>,
+    val labelPoleIds: Set<String>,
+)
+
+private fun List<EvidenceItemDto>.labelPoleIds(): Set<String> =
+    filter { it.kind == "fixture_label" }.mapNotNull { it.poleId }.toSet()

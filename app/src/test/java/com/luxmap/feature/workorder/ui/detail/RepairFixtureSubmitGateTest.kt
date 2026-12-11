@@ -1,0 +1,117 @@
+package com.luxmap.feature.workorder.ui.detail
+
+import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
+import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+
+class RepairFixtureSubmitGateTest {
+    private val today = LocalDate.of(2026, 12, 11)
+
+    private fun fault(
+        id: String,
+        poleId: String?,
+    ) = WorkOrderFaultDetail(id, poleId, 10.0, 106.0, "lamp_out", "in_progress", "high", null)
+
+    private val detail =
+        WorkOrderDetail(
+            workOrderId = "WO-1",
+            title = "Sửa đèn",
+            woStatus = "in_progress",
+            taskKind = "repair",
+            dueDate = null,
+            scheduledDate = null,
+            note = null,
+            allowedActions = listOf("complete"),
+            faults = listOf(fault("F-1", "P-1"), fault("F-2", "P-1"), fault("F-3", "P-2"), fault("F-4", null)),
+            assignedAt = Instant.parse("2026-12-09T01:00:00Z"),
+        )
+
+    private val after =
+        LocalWorkOrderEvidenceEntity("A-1", "WO-1", "after", "/f", Instant.EPOCH, 0.0, 0.0, "draft")
+
+    private fun state(declarations: List<FixtureDeclaration>) =
+        WorkOrderDetailUiState.Success(
+            detail = detail,
+            localEvidence = listOf(after),
+            reportNote = "Đã thay bộ đèn cột 1",
+            fixtureDeclarations = declarations,
+            orderPoles = listOf(PoleListItem("P-1", 1, null, null, "out", fixtureId = "FX-1")),
+            serverLabelPoleIds = setOf("P-1"),
+            today = today,
+        )
+
+    private val p1 =
+        FixtureDeclaration(
+            "P-1",
+            FixtureChangeAction.REPLACED,
+            today,
+            manufacturer = "Philips",
+            lampWatt = 60,
+            lampCount = 1,
+        )
+
+    @Test
+    fun `fixture poles are the distinct poles of the order's faults`() {
+        assertEquals(listOf("P-1", "P-2"), state(emptyList()).fixturePoleIds())
+    }
+
+    @Test
+    fun `a repair cannot be submitted until every fault pole is declared without problems`() {
+        assertFalse(state(listOf(p1)).canSubmit())
+        assertFalse(state(listOf(p1, FixtureDeclaration("P-2", FixtureChangeAction.NOT_FIXED))).canSubmit())
+        assertTrue(
+            state(listOf(p1, FixtureDeclaration("P-2", FixtureChangeAction.NOT_FIXED, note = "Thiếu xe nâng")))
+                .canSubmit(),
+        )
+    }
+
+    @Test
+    fun `the context knows the pole's fixture, the assignment day and the label photo`() {
+        val context = state(emptyList()).fixtureContext("P-1")
+        assertEquals(true, context.hasFixture)
+        assertEquals(LocalDate.of(2026, 12, 9), context.assignedOn)
+        assertTrue(context.hasLabelPhoto)
+        assertNull(state(emptyList()).fixtureContext("P-2").hasFixture)
+    }
+
+    @Test
+    fun `a local label photo of the pole counts`() {
+        val label =
+            LocalWorkOrderEvidenceEntity("L-1", "WO-1", "fixture_label", "/l", Instant.EPOCH, 0.0, 0.0, "draft", "P-2")
+        val withLabel = state(emptyList()).copy(localEvidence = listOf(after, label))
+        assertTrue(withLabel.fixtureContext("P-2").hasLabelPhoto)
+    }
+
+    @Test
+    fun `a fixture error hides resend`() {
+        val failed =
+            state(
+                listOf(
+                    FixtureDeclaration(
+                        "P-1",
+                        FixtureChangeAction.REPAIRED_IN_PLACE,
+                        serverErrorCode = "FIXTURE_CHANGES_REQUIRED",
+                    ),
+                ),
+            )
+        assertTrue(failed.hasFixtureServerError())
+        assertEquals(
+            listOf(CompletionRecovery.EDIT_REPORT),
+            completionRecoveryActions(
+                "repair",
+                listOf("synced"),
+                photoMissingOnServer = failed.hasFixtureServerError(),
+            ),
+        )
+    }
+}
