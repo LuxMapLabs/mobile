@@ -156,6 +156,29 @@ class WorkOrderCompletionDaoTest {
         }
 
     @Test
+    fun reopeningReturnsAFailedLabelPhotoToDraftSoItOnlyUploadsIfStillNeeded() =
+        runTest {
+            dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
+            dao.insertDraftEvidence(
+                evidence("label-1").copy(kind = "fixture_label", poleId = "P-1", uploadStatus = "draft"),
+            )
+            dao.stageEvidenceCompletion(completion(), "after", labelPoleIds = setOf("P-1"))
+            database.openHelper.writableDatabase.execSQL(
+                "UPDATE sync_queue SET status = 'failed', lastError = 'timeout' " +
+                    "WHERE clientOpId IN ('label-1', 'COMP-1')",
+            )
+            dao.updateCompletionSubmitStatus("WO-1", "failed")
+
+            dao.reopenEvidenceSubmission("WO-1")
+
+            assertNull(dao.submissionOperation("label-1", "upload_work_order_evidence"))
+            assertEquals("draft", dao.evidenceByClientOpId("label-1")?.uploadStatus)
+            dao.stageEvidenceCompletion(completion(clientOpId = "COMP-2"), "after")
+            val queued = database.syncQueueDao().queuedRows().map { it.clientOpId }
+            assertFalse("label-1" in queued)
+        }
+
+    @Test
     fun stagingCompletionEnqueuesAllDraftsAndKeepsLegacyUploads() =
         runTest {
             dao.insertEvidence(evidence("existing").copy(uploadStatus = "synced"))

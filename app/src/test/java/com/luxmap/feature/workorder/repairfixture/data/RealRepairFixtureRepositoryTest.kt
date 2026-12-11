@@ -8,7 +8,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -38,28 +40,52 @@ class RealRepairFixtureRepositoryTest {
         }
 
     @Test
-    fun `seeds declarations from the server report when the device has none`() =
+    fun `seeds the server report as submitted rows in one transaction`() =
         runTest {
-            coEvery { dao.all("U", "WO-1") } returns emptyList()
             repository.seedFromServer("WO-1", listOf(report("P-1", "Thiếu xe nâng")))
             coVerify {
-                dao.upsert(match { it.poleId == "P-1" && it.action == "not_fixed" && it.note == "Thiếu xe nâng" })
+                dao.replaceWhen(
+                    "U",
+                    "WO-1",
+                    match { rows ->
+                        rows.single().let { it.poleId == "P-1" && it.action == "not_fixed" && it.submitted }
+                    },
+                    any(),
+                )
             }
         }
 
     @Test
-    fun `does not overwrite declarations already on the device`() =
+    fun `the server copy replaces only drafts that were all submitted without errors`() {
+        assertTrue(canReplaceWithServer(emptyList()))
+        assertTrue(canReplaceWithServer(listOf(entity("P-1").copy(submitted = true))))
+        assertFalse(canReplaceWithServer(listOf(entity("P-1").copy(submitted = true), entity("P-2"))))
+        assertFalse(
+            canReplaceWithServer(listOf(entity("P-1").copy(submitted = true, serverErrorCode = "LAMP_CODE_TAKEN"))),
+        )
+    }
+
+    @Test
+    fun `server errors are written on the named poles of the signed-in user`() =
         runTest {
-            coEvery { dao.all("U", "WO-1") } returns listOf(entity("P-1"))
-            repository.seedFromServer("WO-1", listOf(report("P-1", "x")))
-            coVerify(exactly = 0) { dao.upsert(any()) }
+            repository.markServerErrors("WO-1", "LAMP_CODE_TAKEN", listOf("P-1", "P-2"))
+            coVerify { dao.markError("U", "WO-1", listOf("P-1", "P-2"), "LAMP_CODE_TAKEN") }
         }
 
     @Test
-    fun `server errors are written on the named poles`() =
+    fun `a saved edit is no longer marked as submitted`() =
         runTest {
-            repository.markServerErrors("WO-1", "LAMP_CODE_TAKEN", listOf("P-1", "P-2"))
-            coVerify { dao.markError("WO-1", listOf("P-1", "P-2"), "LAMP_CODE_TAKEN") }
+            val row = slot<LocalRepairFixtureChangeEntity>()
+            coEvery { dao.upsert(capture(row)) } returns Unit
+            repository.save("WO-1", FixtureDeclaration("P-1", FixtureChangeAction.REPAIRED_IN_PLACE))
+            assertFalse(row.captured.submitted)
+        }
+
+    @Test
+    fun `submitting marks the drafts as submitted`() =
+        runTest {
+            repository.markSubmitted("WO-1")
+            coVerify { dao.markSubmitted("U", "WO-1") }
         }
 
     @Test

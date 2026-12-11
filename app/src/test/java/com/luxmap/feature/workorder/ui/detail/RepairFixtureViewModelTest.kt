@@ -66,4 +66,22 @@ class RepairFixtureViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf(declaration), vm.success.fixtureDeclarations)
         }
+
+    @Test
+    fun `a report still waiting to be sent keeps the drafts on the device`() =
+        runTest {
+            val fixture = DetailViewModelFixture()
+            fixture.completion.value =
+                com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity(
+                    "W",
+                    "Đã thay bộ đèn",
+                    null,
+                    null,
+                    "C-1",
+                    "failed",
+                )
+            fixture.create(fixture.detail("repair").copy(fixtureChanges = listOf(report)))
+            advanceUntilIdle()
+            coVerify(exactly = 0) { fixture.repairFixtures.seedFromServer(any(), any()) }
+        }
 }

@@ -271,7 +271,13 @@ interface WorkOrderCompletionDao {
         val operation = failedEvidenceCompletion(workOrderId) ?: return null
         val failed = failedPhotoOperations(operation)
         val (rejected, resendable) = failed.partition { it.lastError == EVIDENCE_REPLACEMENT_REQUIRED }
-        if (resendable.isNotEmpty()) resetFailedOperations(resendable.map { it.clientOpId }, Instant.now())
+        val (labels, photos) =
+            resendable.partition { evidenceByClientOpId(it.clientOpId)?.kind == EvidenceKind.FIXTURE_LABEL.wireValue }
+        if (photos.isNotEmpty()) resetFailedOperations(photos.map { it.clientOpId }, Instant.now())
+        for (label in labels) {
+            deleteFailedOperation(label.id)
+            updateEvidenceUploadStatus(label.clientOpId, "draft")
+        }
         val files = rejected.mapNotNull { evidenceByClientOpId(it.clientOpId)?.filePath }
         for (photo in rejected) {
             deleteFailedOperation(photo.id)

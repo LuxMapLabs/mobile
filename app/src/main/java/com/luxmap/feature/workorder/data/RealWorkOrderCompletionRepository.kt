@@ -382,6 +382,7 @@ class RealWorkOrderCompletionRepository
                         declarations.filter { it.action.installsFixture }.map { it.poleId }.toSet(),
                     )
                 if (staged) {
+                    if (declarations.isNotEmpty()) repairFixtureRepository.markSubmitted(workOrderId)
                     syncQueueManager.triggerSync()
                 }
                 return

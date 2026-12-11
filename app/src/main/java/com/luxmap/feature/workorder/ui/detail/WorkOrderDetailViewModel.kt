@@ -91,6 +91,7 @@ class WorkOrderDetailViewModel
         private var draftDirty = false
         private var draftLoaded = false
         private var draftOwner: String? = null
+        private var fixtureSeedKey: String? = null
 
         init {
             load()
@@ -215,9 +216,6 @@ class WorkOrderDetailViewModel
                             poleReferencesState.value = poleGpsRepository.poleReferences(workOrderId)
                         }
                         detailState.value = detail
-                        if (detail.taskKind == "repair" && "complete" in detail.allowedActions) {
-                            launch { repairFixtureRepository.seedFromServer(workOrderId, detail.fixtureChanges) }
-                        }
                         if (detail.taskKind == "pole_gps_update") {
                             launch {
                                 evidenceRepository.observeCachedSnapshot(workOrderId).collect {
@@ -336,6 +334,7 @@ class WorkOrderDetailViewModel
                                         justSubmitted = false,
                                     )
                                 }
+                            seedFixturesFromServer(next)
                             if (!draftLoaded) {
                                 draftLoaded = true
                                 restoreDraft()
@@ -574,6 +573,16 @@ class WorkOrderDetailViewModel
                     updateSuccess { it.copy(isSubmitting = false) }
                 }
             }
+        }
+
+        private fun seedFixturesFromServer(state: WorkOrderDetailUiState.Success) {
+            val detail = state.detail
+            if (detail.taskKind != "repair" || "complete" !in detail.allowedActions) return
+            if (state.localCompletion?.submitStatus in setOf("pending", "failed", "conflict")) return
+            val key = detail.updatedAt ?: detail.workOrderId
+            if (key == fixtureSeedKey) return
+            fixtureSeedKey = key
+            viewModelScope.launch { repairFixtureRepository.seedFromServer(workOrderId, detail.fixtureChanges) }
         }
 
         fun saveFixtureDeclaration(declaration: FixtureDeclaration) {

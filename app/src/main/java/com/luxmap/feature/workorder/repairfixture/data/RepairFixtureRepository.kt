@@ -35,6 +35,8 @@ interface RepairFixtureRepository {
         code: String,
         poleIds: List<String>,
     )
+
+    suspend fun markSubmitted(workOrderId: String)
 }
 
 @Singleton
@@ -80,8 +82,16 @@ class RealRepairFixtureRepository
             reports: List<WorkOrderFixtureChange>,
         ) {
             val owner = tokenStore.cachedUserId() ?: return
-            if (reports.isEmpty() || dao.all(owner, workOrderId).isNotEmpty()) return
-            reports.mapNotNull { it.toDeclaration() }.forEach { dao.upsert(it.toEntity(owner, workOrderId)) }
+            if (reports.isEmpty()) return
+            val rows =
+                reports.mapNotNull { it.toDeclaration() }.map {
+                    it.toEntity(
+                        owner,
+                        workOrderId,
+                        submitted = true,
+                    )
+                }
+            dao.replaceWhen(owner, workOrderId, rows, ::canReplaceWithServer)
         }
 
         override suspend fun markServerErrors(
@@ -89,13 +99,23 @@ class RealRepairFixtureRepository
             code: String,
             poleIds: List<String>,
         ) {
-            if (poleIds.isNotEmpty()) dao.markError(workOrderId, poleIds, code)
+            val owner = tokenStore.cachedUserId() ?: return
+            if (poleIds.isNotEmpty()) dao.markError(owner, workOrderId, poleIds, code)
+        }
+
+        override suspend fun markSubmitted(workOrderId: String) {
+            val owner = tokenStore.cachedUserId() ?: return
+            dao.markSubmitted(owner, workOrderId)
         }
     }
+
+internal fun canReplaceWithServer(rows: List<LocalRepairFixtureChangeEntity>): Boolean =
+    rows.all { it.submitted && it.serverErrorCode == null }
 
 private fun FixtureDeclaration.toEntity(
     owner: String,
     workOrderId: String,
+    submitted: Boolean = false,
 ) = LocalRepairFixtureChangeEntity(
     ownerUserId = owner,
     workOrderId = workOrderId,
@@ -111,6 +131,7 @@ private fun FixtureDeclaration.toEntity(
     labelPhotoMissingReason = labelPhotoMissingReason,
     note = note,
     serverErrorCode = serverErrorCode,
+    submitted = submitted,
 )
 
 private fun LocalRepairFixtureChangeEntity.toDeclaration(): FixtureDeclaration? {

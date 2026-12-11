@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.repairfixture.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 
 @Entity(tableName = "local_repair_fixture_change", primaryKeys = ["ownerUserId", "workOrderId", "poleId"])
@@ -18,4 +19,5 @@ data class LocalRepairFixtureChangeEntity(
     val labelPhotoMissingReason: String,
     val note: String,
     val serverErrorCode: String?,
+    @ColumnInfo(defaultValue = "0") val submitted: Boolean = false,
 )

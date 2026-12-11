@@ -288,7 +288,8 @@ val MIGRATION_42_43: Migration =
                     "workOrderId TEXT NOT NULL, poleId TEXT NOT NULL, action TEXT NOT NULL, replacedOn TEXT, " +
                     "manufacturer TEXT NOT NULL, lampModel TEXT NOT NULL, lampCode TEXT NOT NULL, lampWatt INTEGER, " +
                     "lampCount INTEGER, warrantyMonths INTEGER, labelPhotoMissingReason TEXT NOT NULL, " +
-                    "note TEXT NOT NULL, serverErrorCode TEXT, PRIMARY KEY(ownerUserId, workOrderId, poleId))",
+                    "note TEXT NOT NULL, serverErrorCode TEXT, submitted INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(ownerUserId, workOrderId, poleId))",
             )
             db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN fixtureId TEXT")
             db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN warrantyExpiry TEXT")

@@ -107,6 +107,7 @@ class RealWorkOrderCompletionRepositoryTest {
             assertEquals(listOf("P-1", "P-2"), changes.captured.map { it.poleId })
             assertEquals(setOf("P-1"), labels.captured)
             assertTrue(Instant.parse(performed.captured) <= Instant.now())
+            coVerify { repairFixtures.markSubmitted("WO-1") }
         }
 
     @Test
