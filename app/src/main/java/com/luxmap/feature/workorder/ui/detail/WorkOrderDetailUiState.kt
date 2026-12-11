@@ -53,7 +53,7 @@ sealed interface WorkOrderDetailUiState {
         val fixtureDeclarations: List<FixtureDeclaration> = emptyList(),
         val orderPoles: List<PoleListItem> = emptyList(),
         val serverLabelPoleIds: Set<String> = emptySet(),
-        val today: LocalDate = LocalDate.now(),
+        val today: LocalDate = serverToday(),
         val submissionError: String? = null,
     ) : WorkOrderDetailUiState
 
@@ -82,6 +82,8 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
 }
 
 private val serverZone: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
+
+internal fun serverToday(): LocalDate = LocalDate.now(serverZone)
 
 fun WorkOrderDetailUiState.Success.fixturePoleIds(): List<String> =
     if (detail.taskKind == "repair") detail.faults.mapNotNull { it.poleId }.distinct() else emptyList()
@@ -112,6 +114,11 @@ fun WorkOrderDetailUiState.Success.fixtureOutcomeCounts(): FixtureOutcomeCounts 
     val declared = fixtureDeclarations.filter { it.poleId in fixturePoleIds() }
     val notFixed = declared.count { it.action == FixtureChangeAction.NOT_FIXED }
     return FixtureOutcomeCounts(fixed = declared.size - notFixed, notFixed = notFixed)
+}
+
+fun WorkOrderDetailUiState.Success.staleFixturePoleIds(): List<String> {
+    val current = fixturePoleIds().toSet()
+    return fixtureDeclarations.map { it.poleId }.filterNot { it in current }
 }
 
 fun WorkOrderDetailUiState.Success.hasFixtureServerError(): Boolean =

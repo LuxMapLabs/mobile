@@ -178,7 +178,8 @@ class CompleteWorkOrderSyncHandler
                     }
                     payload.fixtureChanges != null && error != null && error.isFixtureReportError() -> {
                         if (error.code == FIXTURE_LABEL_REQUIRED) evidenceRepository.invalidate(payload.workOrderId)
-                        repairFixtures.markServerErrors(payload.workOrderId, error.code, error.poleIds())
+                        val poleCode = error.field()?.let { "${error.code}:$it" } ?: error.code
+                        repairFixtures.markServerErrors(payload.workOrderId, poleCode, error.poleIds())
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(error.code)
                     }

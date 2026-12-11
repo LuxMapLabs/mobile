@@ -719,6 +719,27 @@ class CompleteWorkOrderSyncHandlerTest {
         }
 
     @Test
+    fun `a per-pole validation error keeps the field it names`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws
+                HttpException(
+                    Response.error<Any>(
+                        400,
+                        (
+                            """{"error":{"code":"VALIDATION_FAILED","message":"x",""" +
+                                """"details":{"field":"replaced_on","pole_ids":["P-1"]}}}"""
+                        ).toResponseBody("application/json".toMediaType()),
+                    ),
+                )
+
+            val result = fixtureHandler(api).handle(fixturePayload())
+
+            assertEquals(SyncOpResult.Failed("VALIDATION_FAILED"), result)
+            coVerify { fixtureRepository.markServerErrors("WO-1", "VALIDATION_FAILED:replaced_on", listOf("P-1")) }
+        }
+
+    @Test
     fun `a validation error without poles stays a plain failure`() =
         runTest {
             val api = orderApi()

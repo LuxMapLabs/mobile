@@ -503,6 +503,13 @@ class WorkOrderDetailScreenTest {
                 detail = repairDetail(allowedActions = listOf("complete")),
                 reportNote = "Đã sửa chữa và kiểm tra đèn",
                 serverAfterEvidenceCount = 2,
+                fixtureDeclarations =
+                    listOf(
+                        com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration(
+                            "POLE-0047",
+                            com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction.REPAIRED_IN_PLACE,
+                        ),
+                    ),
             )
         setContent(uiState = state)
 

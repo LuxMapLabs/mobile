@@ -147,4 +147,10 @@ class RepairFixtureSubmitGateTest {
         assertFalse(state(emptyList()).copy(submissionError = "HTTP 503").resendBlocked())
         assertFalse(state(emptyList()).resendBlocked())
     }
+
+    @Test
+    fun `declarations of poles no longer on the order are dropped before submitting`() {
+        val gone = FixtureDeclaration("P-9", FixtureChangeAction.REPAIRED_IN_PLACE)
+        assertEquals(listOf("P-9"), state(listOf(p1, gone)).staleFixturePoleIds())
+    }
 }

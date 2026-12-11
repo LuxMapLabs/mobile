@@ -68,4 +68,14 @@ class FixtureChangeTextTest {
         assertEquals("Thay bộ đèn · Philips · 2 × 60W · Không bảo hành", declaration.copy(warrantyMonths = 0).summary())
         assertEquals("Sửa tại chỗ", FixtureDeclaration("P-1", FixtureChangeAction.REPAIRED_IN_PLACE).summary())
     }
+
+    @Test
+    fun `a validation error naming a field explains that field`() {
+        assertEquals(FixtureField.REPLACED_ON.message(), fixtureServerErrorMessage("VALIDATION_FAILED:replaced_on"))
+        assertEquals(FixtureField.LAMP_WATT.message(), fixtureServerErrorMessage("VALIDATION_FAILED:lamp_watt"))
+        assertEquals(
+            fixtureServerErrorMessage("VALIDATION_FAILED"),
+            fixtureServerErrorMessage("VALIDATION_FAILED:fixture_changes"),
+        )
+    }
 }

@@ -299,6 +299,7 @@ class WorkOrderDetailViewModel
                                     orderPoles = fixtures.poles,
                                     serverLabelPoleIds = fixtures.labelPoleIds,
                                     submissionError = fixtures.submissionError,
+                                    today = serverToday(),
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
@@ -314,6 +315,7 @@ class WorkOrderDetailViewModel
                                     orderPoles = fixtures.poles,
                                     serverLabelPoleIds = fixtures.labelPoleIds,
                                     submissionError = fixtures.submissionError,
+                                    today = serverToday(),
                                 )
                             val restoredDraft =
                                 completion?.takeIf {
@@ -412,6 +414,9 @@ class WorkOrderDetailViewModel
                 try {
                     draftJob?.cancelAndJoin()
                     prepareReworkIfNeeded(current)
+                    if (current.detail.taskKind == "repair") {
+                        current.staleFixturePoleIds().forEach { repairFixtureRepository.remove(workOrderId, it) }
+                    }
                     val faultOutcomes =
                         if (current.detail.taskKind == "inspection" && current.detail.faults.isNotEmpty()) {
                             current.detail.faults.map { fault ->

@@ -28,8 +28,10 @@ fun FixtureField.message(): String =
         FixtureField.NOTE -> "Ghi rõ lý do chưa sửa được (tối đa 2000 ký tự)"
     }
 
-fun fixtureServerErrorMessage(code: String): String =
-    when (code) {
+fun fixtureServerErrorMessage(code: String): String {
+    val field = code.substringAfter("VALIDATION_FAILED:", missingDelimiterValue = "")
+    FIELD_BY_WIRE[field]?.let { return it.message() }
+    return when (code.substringBefore(':')) {
         "FIXTURE_CHANGES_REQUIRED" -> "Cột này chưa được khai báo."
         "FIXTURE_NOT_IN_SERVICE" -> "Cột không còn bộ đèn đang lắp. Hãy chọn \"Lắp mới\"."
         "FIXTURE_ALREADY_IN_SERVICE" -> "Cột đã có bộ đèn. Hãy chọn \"Thay bộ đèn\"."
@@ -37,6 +39,20 @@ fun fixtureServerErrorMessage(code: String): String =
         "LAMP_CODE_TAKEN" -> "Mã đèn đã được dùng ở cột khác trong xã."
         else -> "Thông tin khai báo chưa hợp lệ. Kiểm tra ngày thay và các số liệu."
     }
+}
+
+private val FIELD_BY_WIRE =
+    mapOf(
+        "replaced_on" to FixtureField.REPLACED_ON,
+        "manufacturer" to FixtureField.MANUFACTURER,
+        "lamp_model" to FixtureField.LAMP_MODEL,
+        "lamp_code" to FixtureField.LAMP_CODE,
+        "lamp_watt" to FixtureField.LAMP_WATT,
+        "lamp_count" to FixtureField.LAMP_COUNT,
+        "warranty_months" to FixtureField.WARRANTY,
+        "label_photo_missing_reason" to FixtureField.LABEL,
+        "note" to FixtureField.NOTE,
+    )
 
 fun FixtureDeclaration.summary(): String {
     if (!action.installsFixture) return action.label()

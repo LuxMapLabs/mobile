@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
@@ -76,7 +78,12 @@ fun FixtureDeclarationSheet(
     val current = draft
     val problems = if (current != null && showErrors) current.problems(contextFor(current)) else emptySet()
 
-    LuxBottomSheet(title = "Khai báo $poleLabel", onDismiss = onDismiss) {
+    val close: () -> Unit = {
+        draft?.takeIf { it != initial }?.let(onSave)
+        onDismiss()
+    }
+
+    LuxBottomSheet(title = "Khai báo $poleLabel", onDismiss = close) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -112,15 +119,16 @@ fun FixtureDeclarationSheet(
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.heightIn(min = Dimens.minTouchTarget),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Dimens.minTouchTarget)
+                                .toggleable(value = labelUnavailable, role = Role.Checkbox) { checked ->
+                                    labelUnavailable = checked
+                                    if (!checked) draft = current.copy(labelPhotoMissingReason = "")
+                                },
                     ) {
-                        Checkbox(
-                            checked = labelUnavailable,
-                            onCheckedChange = { checked ->
-                                labelUnavailable = checked
-                                if (!checked) draft = current.copy(labelPhotoMissingReason = "")
-                            },
-                        )
+                        Checkbox(checked = labelUnavailable, onCheckedChange = null)
                         Text("Không chụp được tem nhãn", style = MaterialTheme.typography.bodyLarge)
                     }
                     if (labelUnavailable) {

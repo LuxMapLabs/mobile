@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -77,5 +78,23 @@ class FixtureDeclarationSheetTest {
         show(PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1, warrantyExpiry = "2027-01-01"))
         rule.onNodeWithText("Thay bộ đèn").performClick()
         rule.onNode(hasText("Mang bộ cũ về", substring = true)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun closingTheSheetKeepsTheDraft() {
+        show()
+        rule.onNodeWithText("Sửa tại chỗ").performClick()
+        rule.onNodeWithContentDescription("Đóng").performClick()
+        rule.waitForIdle()
+        assertEquals("repaired_in_place", saved.single().action.wireValue)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun theWholeNoLabelRowToggles() {
+        show()
+        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText("Không chụp được tem nhãn").performScrollTo().performClick()
+        rule.onNodeWithText("Lý do").performScrollTo().assertIsDisplayed()
     }
 }
