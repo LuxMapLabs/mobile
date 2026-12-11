@@ -114,4 +114,29 @@ class RepairFixtureSubmitGateTest {
             ),
         )
     }
+
+    @Test
+    fun `an unresolved server error blocks submitting until the pole is saved again`() {
+        val note = FixtureDeclaration("P-2", FixtureChangeAction.NOT_FIXED, note = "Thiếu xe nâng")
+        assertFalse(state(listOf(p1.copy(serverErrorCode = "LAMP_CODE_TAKEN"), note)).canSubmit())
+        assertTrue(state(listOf(p1, note)).canSubmit())
+    }
+
+    @Test
+    fun `the lock hint names the missing fixture declarations`() {
+        val hint = missingRequirementsHint(repairRequirements(state(listOf(p1))))
+        assertEquals("Cần khai báo bộ đèn đủ mọi cột", hint)
+    }
+
+    @Test
+    fun `a repair without fault poles has no fixture requirement`() {
+        val noPoles = state(emptyList()).copy(detail = detail.copy(faults = emptyList()))
+        assertEquals(2, repairRequirements(noPoles).size)
+    }
+
+    @Test
+    fun `the submit summary counts fixed and unfixed poles from the declarations`() {
+        val note = FixtureDeclaration("P-2", FixtureChangeAction.NOT_FIXED, note = "Thiếu xe nâng")
+        assertEquals(FixtureOutcomeCounts(fixed = 1, notFixed = 1), state(listOf(p1, note)).fixtureOutcomeCounts())
+    }
 }

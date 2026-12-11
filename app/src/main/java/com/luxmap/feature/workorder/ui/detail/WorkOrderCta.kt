@@ -223,9 +223,11 @@ private fun scheduleSubmitLock(window: WorkOrderScheduleWindow): Pair<String, Co
 // Same 2 requirements RequirementList shows in the "Nghiệm thu" card, reused here to build the
 // "Cần ..." lock hint instead of duplicating the wording in 2 places.
 internal fun repairRequirements(state: WorkOrderDetailUiState.Success): List<Requirement> =
-    listOf(
+    listOfNotNull(
         Requirement("Có ít nhất 1 ảnh sau sửa chữa", met = state.hasAfterEvidence()),
         Requirement("Đã ghi chú kết quả (≥ 10 ký tự)", met = state.reportNote.trim().length >= 10),
+        Requirement("Khai báo bộ đèn đủ mọi cột", met = state.fixtureDeclarationsReady())
+            .takeIf { state.fixturePoleIds().isNotEmpty() },
     )
 
 internal fun missingRequirementsHint(requirements: List<Requirement>): String? {

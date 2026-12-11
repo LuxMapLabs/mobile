@@ -15,6 +15,7 @@ import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.isRetained
 import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import com.luxmap.feature.workorder.polegps.data.photoStatus
+import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import com.luxmap.feature.workorder.repairfixture.data.problems
@@ -99,8 +100,17 @@ fun WorkOrderDetailUiState.Success.fixtureContext(poleId: String): FixtureContex
 fun WorkOrderDetailUiState.Success.fixtureDeclarationsReady(): Boolean =
     fixturePoleIds().all { poleId ->
         val declaration = fixtureDeclarations.firstOrNull { it.poleId == poleId }
-        declaration != null && declaration.problems(fixtureContext(poleId)).isEmpty()
+        declaration != null && declaration.serverErrorCode == null &&
+            declaration.problems(fixtureContext(poleId)).isEmpty()
     }
+
+data class FixtureOutcomeCounts(val fixed: Int, val notFixed: Int)
+
+fun WorkOrderDetailUiState.Success.fixtureOutcomeCounts(): FixtureOutcomeCounts {
+    val declared = fixtureDeclarations.filter { it.poleId in fixturePoleIds() }
+    val notFixed = declared.count { it.action == FixtureChangeAction.NOT_FIXED }
+    return FixtureOutcomeCounts(fixed = declared.size - notFixed, notFixed = notFixed)
+}
 
 fun WorkOrderDetailUiState.Success.hasFixtureServerError(): Boolean =
     fixtureDeclarations.any { it.serverErrorCode != null }

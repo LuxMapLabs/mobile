@@ -247,7 +247,7 @@ private fun FixtureFields(
     )
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         NumberField(
-            label = "Công suất mỗi bóng (W) *",
+            label = "Công suất (W) *",
             value = draft.lampWatt,
             onValueChange = { onChange(draft.copy(lampWatt = it)) },
             error = fieldError(FixtureField.LAMP_WATT, problems),

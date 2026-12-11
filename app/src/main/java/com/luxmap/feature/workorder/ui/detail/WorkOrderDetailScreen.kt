@@ -565,6 +565,33 @@ private fun submitSummaryRows(
             SubmitSummaryRow(Icons.Rounded.StickyNote2, primary, "Tệp PDF", state.poleAttachments.size.toString()),
             SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Ghi chú", state.reportNote.trim().ifEmpty { "—" }),
         )
+    } else if (state.fixturePoleIds().isNotEmpty()) {
+        val counts = state.fixtureOutcomeCounts()
+        listOf(
+            SubmitSummaryRow(
+                Icons.Rounded.CheckCircle,
+                AssetCondition.NORMAL.badgeColors().text,
+                "Cột đã sửa/thay",
+                poleCountLabel(counts.fixed),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.ReportProblem,
+                if (counts.notFixed > 0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                "Cột chưa sửa được",
+                poleCountLabel(counts.notFixed),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
+                "Ảnh nghiệm thu",
+                "${state.localEvidence.count { it.kind == "after" }} ảnh",
+            ),
+            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
+        )
     } else {
         listOf(
             SubmitSummaryRow(
