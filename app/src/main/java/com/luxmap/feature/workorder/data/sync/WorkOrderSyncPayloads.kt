@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.data.sync
 
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -27,4 +28,5 @@ data class CompletionSyncPayload(
     @SerialName("post_started") val postStarted: Boolean = false,
     @SerialName("baseline_updated_at") val baselineUpdatedAt: String? = null,
     @SerialName("performed_at") val performedAt: String? = null,
+    @SerialName("fixture_changes") val fixtureChanges: List<FixtureChangeRequestDto>? = null,
 )

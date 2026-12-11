@@ -34,9 +34,14 @@ import com.luxmap.feature.workorder.data.EvidenceKind
 import kotlinx.coroutines.launch
 import java.io.File
 
+data class EvidenceRequest(
+    val kind: EvidenceKind,
+    val poleId: String? = null,
+)
+
 @Composable
 fun EvidenceCaptureHost(
-    request: EvidenceKind?,
+    request: EvidenceRequest?,
     onRequestHandled: () -> Unit,
     viewModel: EvidenceCaptureViewModel = hiltViewModel(),
 ) {
@@ -46,6 +51,7 @@ fun EvidenceCaptureHost(
     var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
     var launchError by rememberSaveable { mutableStateOf<String?>(null) }
     var activeKind by rememberSaveable { mutableStateOf(EvidenceKind.AFTER.wireValue) }
+    var activePoleId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val takePicture =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -104,8 +110,9 @@ fun EvidenceCaptureHost(
 
     LaunchedEffect(request) {
         if (request != null) {
-            activeKind = request.wireValue
-            viewModel.beginCapture(request)
+            activeKind = request.kind.wireValue
+            activePoleId = request.poleId
+            viewModel.beginCapture(request.kind, request.poleId)
             onRequestHandled()
             startCapture()
         }
@@ -157,7 +164,9 @@ fun EvidenceCaptureHost(
             },
             onConfirm = {
                 viewModel.dismissFeedback()
-                EvidenceKind.entries.firstOrNull { it.wireValue == activeKind }?.let(viewModel::beginCapture)
+                EvidenceKind.entries.firstOrNull { it.wireValue == activeKind }?.let {
+                    viewModel.beginCapture(it, activePoleId)
+                }
                 startCapture()
             },
         )

@@ -9,6 +9,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.sync.SYNC_ATTEMPTS_EXHAUSTED
 import com.luxmap.core.sync.SyncQueueProcessor
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.CompleteWorkOrderSyncHandler
@@ -123,6 +124,35 @@ class WorkOrderCompletionDaoTest {
             dao.updateEvidenceUploadStatus("OP-1", "synced")
 
             assertEquals("synced", dao.evidenceByClientOpId("OP-1")?.uploadStatus)
+        }
+
+    @Test
+    fun onlyUploadsLabelPhotosOfPolesThatInstallAFixture() =
+        runTest {
+            dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
+            dao.insertDraftEvidence(
+                evidence("label-1").copy(kind = "fixture_label", poleId = "P-1", uploadStatus = "draft"),
+            )
+            dao.insertDraftEvidence(
+                evidence("label-2").copy(kind = "fixture_label", poleId = "P-2", uploadStatus = "draft"),
+            )
+            val changes =
+                listOf(FixtureChangeRequestDto("P-1", "replaced"), FixtureChangeRequestDto("P-2", "repaired_in_place"))
+
+            assertTrue(
+                dao.stageEvidenceCompletion(
+                    completion(),
+                    "after",
+                    fixtureChanges = changes,
+                    labelPoleIds = setOf("P-1"),
+                ),
+            )
+
+            val queued = database.syncQueueDao().queuedRows()
+            assertEquals(listOf("after-1", "label-1", "COMP-1"), queued.map { it.clientOpId })
+            val payload = Json.decodeFromString<CompletionSyncPayload>(queued.last().payloadJson)
+            assertEquals(changes, payload.fixtureChanges)
+            assertEquals("draft", dao.evidenceByClientOpId("label-2")?.uploadStatus)
         }
 
     @Test

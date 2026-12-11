@@ -118,6 +118,7 @@ import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceCompletionSection
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
+import com.luxmap.feature.workorder.ui.completion.EvidenceRequest
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
 import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
@@ -167,7 +168,7 @@ fun WorkOrderDetailRoute(
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var evidenceRequest by remember { mutableStateOf<EvidenceKind?>(null) }
+    var evidenceRequest by remember { mutableStateOf<EvidenceRequest?>(null) }
     EvidenceCaptureHost(request = evidenceRequest, onRequestHandled = { evidenceRequest = null })
     val lifecycleOwner = LocalLifecycleOwner.current
     val leave: () -> Unit = {
@@ -216,8 +217,8 @@ fun WorkOrderDetailRoute(
             val state = uiState as? WorkOrderDetailUiState.Success
             when (state?.detail?.taskKind) {
                 "inspection", "maintenance" ->
-                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.OBSERVATION }
-                "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.AFTER }
+                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION) }
+                "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.AFTER) }
                 else -> Unit
             }
         },

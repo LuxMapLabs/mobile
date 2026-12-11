@@ -21,6 +21,7 @@ interface WorkOrderCompletionRepository {
         lat: Double,
         lng: Double,
         capturedAt: Instant,
+        poleId: String? = null,
     )
 
     suspend fun removeDraftEvidence(

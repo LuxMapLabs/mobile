@@ -7,6 +7,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.luxmap.core.sync.SYNC_ATTEMPTS_EXHAUSTED
 import com.luxmap.core.sync.SyncQueueEntity
+import com.luxmap.feature.workorder.data.EvidenceKind
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.hasValidGpsSnapshot
@@ -74,15 +76,25 @@ interface WorkOrderCompletionDao {
         kind: String,
         hasServerAfterEvidence: Boolean = false,
         performedAt: String? = null,
+        fixtureChanges: List<FixtureChangeRequestDto>? = null,
+        labelPoleIds: Set<String> = emptySet(),
     ): Boolean {
         val workOrderId = completion.workOrderId
         val previous = completionByWorkOrderId(workOrderId)
         if (previous != null && previous.submitStatus != "draft") return false
 
-        val evidence = evidenceForCompletion(workOrderId, kind)
-        check(kind != "after" || evidence.isNotEmpty() || hasServerAfterEvidence) {
+        val primary = evidenceForCompletion(workOrderId, kind)
+        check(kind != "after" || primary.isNotEmpty() || hasServerAfterEvidence) {
             "An after photo is required for repair completion"
         }
+        val labels =
+            if (labelPoleIds.isEmpty()) {
+                emptyList()
+            } else {
+                evidenceForCompletion(workOrderId, EvidenceKind.FIXTURE_LABEL.wireValue)
+                    .filter { it.poleId in labelPoleIds }
+            }
+        val evidence = primary + labels
         val now = Instant.now()
         val start = startDependency(workOrderId)
         val operations =
@@ -102,7 +114,12 @@ interface WorkOrderCompletionDao {
                     )
                 }
                 val payload =
-                    CompletionSyncPayload(workOrderId, evidence.map { it.clientOpId }, performedAt = performedAt)
+                    CompletionSyncPayload(
+                        workOrderId,
+                        evidence.map { it.clientOpId },
+                        performedAt = performedAt,
+                        fixtureChanges = fixtureChanges,
+                    )
                 val payloadJson = Json.encodeToString(payload)
                 add(submissionQueueRow(completion.clientOpId, "complete_work_order", payloadJson, now, start))
             }
