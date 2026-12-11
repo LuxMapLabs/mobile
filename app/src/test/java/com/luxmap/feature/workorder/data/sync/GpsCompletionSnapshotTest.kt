@@ -26,7 +26,14 @@ class GpsCompletionSnapshotTest {
     private val api = mockk<WorkOrdersApi>(relaxed = true)
     private val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
     private val gps = mockk<PoleGpsRepository>(relaxed = true)
-    private val handler = CompleteWorkOrderSyncHandler(api, dao, gps, evidenceRepository = mockk(relaxed = true))
+    private val handler =
+        CompleteWorkOrderSyncHandler(
+            api,
+            dao,
+            gps,
+            evidenceRepository = mockk(relaxed = true),
+            repairFixtures = mockk(relaxed = true),
+        )
     private val payload =
         """{"work_order_id":"WO-GPS","evidence_client_op_ids":["PHOTO-1"],
         "pole_locations":[{"pole_id":"P-1","lat":10.0,"lng":106.0,"accuracy_m":3.0,

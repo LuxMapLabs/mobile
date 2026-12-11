@@ -198,6 +198,7 @@ class PoleGpsSubmissionTest {
                     db.workOrderCompletionDao(),
                     gps,
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 )
             val operation = db.workOrderCompletionDao().submissionOperation("COMP-1", "complete_work_order")!!
             assertEquals(SyncOpResult.WaitingForDependency, handler.handle(operation.payloadJson))
@@ -232,6 +233,7 @@ class PoleGpsSubmissionTest {
                     db.workOrderCompletionDao(),
                     gps,
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 )
             assertEquals(SyncOpResult.WaitingForDependency, handler.handle("{\"work_order_id\":\"WO-1\"}"))
             assertEquals(1, payload().poleLocations!!.size)

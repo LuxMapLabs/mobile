@@ -1,7 +1,9 @@
 package com.luxmap.feature.workorder.data
 
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
+import com.luxmap.feature.workorder.data.dto.asRequest
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
@@ -26,6 +28,7 @@ internal fun WorkOrderDetailDto.holdsReportOf(
             payload.hasValidGpsSnapshot() && matchesGpsReport(expected)
     }
     if (payload?.poleLocations != null) return false
+    if (taskKind == "repair" && payload?.fixtureChanges != null) return matchesFixtureReport(payload.fixtureChanges)
     if (taskKind != "inspection") return true
     val expected =
         try {
@@ -82,3 +85,9 @@ private fun WorkOrderDetailDto.matchesGpsReport(expected: List<PoleLocationReque
 
 private fun normalizedGpsTime(value: String) =
     runCatching { OffsetDateTime.parse(value).toInstant().truncatedTo(ChronoUnit.MICROS) }.getOrNull()
+
+private fun WorkOrderDetailDto.matchesFixtureReport(expected: List<FixtureChangeRequestDto>): Boolean {
+    val received = fixtureChanges.associateBy { it.poleId }
+    return received.size == fixtureChanges.size && fixtureChanges.size == expected.size &&
+        expected.all { sent -> received[sent.poleId]?.asRequest() == sent }
+}

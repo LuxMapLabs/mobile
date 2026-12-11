@@ -10,6 +10,7 @@ data class CompleteWorkOrderRequestDto(
     @SerialName("fault_outcomes") val faultOutcomes: List<FaultOutcomeRequestDto>? = null,
     @SerialName("pole_locations") val poleLocations: List<PoleLocationRequestDto>? = null,
     @SerialName("performed_at") val performedAt: String? = null,
+    @SerialName("fixture_changes") val fixtureChanges: List<FixtureChangeRequestDto>? = null,
 )
 
 @Serializable

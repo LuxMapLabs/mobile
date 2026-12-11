@@ -15,7 +15,7 @@ import com.luxmap.feature.workorder.data.hasValidGpsSnapshot
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EVIDENCE_REPLACEMENT_REQUIRED
 import com.luxmap.feature.workorder.data.sync.EvidenceSyncPayload
-import com.luxmap.feature.workorder.data.sync.POLE_EVIDENCE_REQUIRED
+import com.luxmap.feature.workorder.data.sync.REOPEN_ONLY_ERRORS
 import com.luxmap.feature.workorder.polegps.data.PHOTO_REPLACEMENT_REQUIRED
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.encodeToString
@@ -251,7 +251,7 @@ interface WorkOrderCompletionDao {
     @Transaction
     suspend fun retryEvidenceSubmission(workOrderId: String): Boolean {
         val operation = failedEvidenceCompletion(workOrderId) ?: return false
-        if (operation.lastError == POLE_EVIDENCE_REQUIRED) return false
+        if (operation.lastError in REOPEN_ONLY_ERRORS) return false
         val payload = Json.decodeFromString<CompletionSyncPayload>(operation.payloadJson)
         val parts =
             operations(

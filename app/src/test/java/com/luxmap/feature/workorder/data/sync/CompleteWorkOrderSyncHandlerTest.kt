@@ -2,12 +2,15 @@ package com.luxmap.feature.workorder.data.sync
 
 import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.sync.SyncOpResult
+import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dto.CompleteWorkOrderRequestDto
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -97,7 +100,7 @@ class CompleteWorkOrderSyncHandlerTest {
                     poleMediaClientOpIds = listOf("PH-1"),
                 )
             val result =
-                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true), mockk(relaxed = true))
                     .handle(Json.encodeToString(payload))
             assertEquals(SyncOpResult.WaitingForDependency, result)
             coVerify(exactly = 0) { api.complete(any(), any()) }
@@ -120,6 +123,7 @@ class CompleteWorkOrderSyncHandlerTest {
                     dao,
                     legacyGps(),
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 ).handle(Json.encodeToString(payload))
 
             assertEquals(SyncOpResult.WaitingForDependency, result)
@@ -141,6 +145,7 @@ class CompleteWorkOrderSyncHandlerTest {
                     dao,
                     legacyGps(),
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 ).handle(Json.encodeToString(payload))
 
             assertEquals(SyncOpResult.WaitingForDependency, result)
@@ -163,6 +168,7 @@ class CompleteWorkOrderSyncHandlerTest {
                     dao,
                     legacyGps(),
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 ).handle(Json.encodeToString(payload))
 
             assertTrue(result is SyncOpResult.Failed)
@@ -191,6 +197,7 @@ class CompleteWorkOrderSyncHandlerTest {
                     dao,
                     legacyGps(),
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 ).handle(Json.encodeToString(payload))
 
             assertEquals(SyncOpResult.Done, result)
@@ -209,7 +216,13 @@ class CompleteWorkOrderSyncHandlerTest {
             val payload = CompletionSyncPayload("WO-1", emptyList(), performedAt = "2026-12-10T02:30:00.123Z")
 
             val result =
-                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    legacyGps(),
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
                     .handle(Json.encodeToString(payload))
 
             assertEquals(SyncOpResult.Done, result)
@@ -225,7 +238,13 @@ class CompleteWorkOrderSyncHandlerTest {
             val api = orderApi()
             val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    legacyGps(),
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { dao.completionEvidenceStatus("WO-1", "older") } returns "queued"
             coEvery { dao.completionEvidenceStatus("WO-1", "newer") } returns "done"
@@ -246,7 +265,13 @@ class CompleteWorkOrderSyncHandlerTest {
             val api = orderApi()
             val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    legacyGps(),
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { dao.completionEvidenceStatus("WO-1", "waiting") } returns "queued"
             coEvery { dao.completionEvidenceStatus("WO-1", "broken") } returns "failed"
@@ -266,7 +291,13 @@ class CompleteWorkOrderSyncHandlerTest {
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { api.complete("WO-1", any()) } returns detailDto()
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -282,7 +313,7 @@ class CompleteWorkOrderSyncHandlerTest {
             val evidence = mockk<com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository>(relaxed = true)
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { api.complete("WO-1", any()) } throws httpException(409, "AFTER_EVIDENCE_REQUIRED")
-            val handler = CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidence)
+            val handler = CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidence, mockk(relaxed = true))
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -301,7 +332,13 @@ class CompleteWorkOrderSyncHandlerTest {
             coEvery { api.complete("WO-1", any()) } throws httpException(409, "ALREADY_COMPLETED")
             coEvery { api.detail("WO-1") } returns detailDto().copy(woStatus = "verified", reportNote = "Nội dung khác")
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -318,7 +355,13 @@ class CompleteWorkOrderSyncHandlerTest {
             coEvery { api.complete("WO-1", any()) } throws httpException(409, "INVALID_TRANSITION")
             coEvery { api.detail("WO-1") } returns detailDto().copy(reportNote = " Đã thay bóng đèn ")
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -336,7 +379,13 @@ class CompleteWorkOrderSyncHandlerTest {
             coEvery { api.complete("WO-1", any()) } throws httpException(409, "INVALID_TRANSITION")
             coEvery { api.detail("WO-1") } throws IOException("offline")
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -360,6 +409,7 @@ class CompleteWorkOrderSyncHandlerTest {
                         dao,
                         legacyGps(),
                         evidenceRepository = mockk(relaxed = true),
+                        repairFixtures = mockk(relaxed = true),
                     ).handle(payload),
                 )
             }
@@ -373,6 +423,7 @@ class CompleteWorkOrderSyncHandlerTest {
                     dao,
                     legacyGps(),
                     evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
                 ).handle(payload)
             assertEquals(SyncOpResult.Failed("FORBIDDEN"), result)
             coVerify { dao.updateCompletionSubmitStatus("WO-1", "failed") }
@@ -397,6 +448,7 @@ class CompleteWorkOrderSyncHandlerTest {
                 dao,
                 legacyGps(),
                 evidenceRepository = mockk(relaxed = true),
+                repairFixtures = mockk(relaxed = true),
             ).handle(Json.encodeToString(payload))
         return result to posts
     }
@@ -448,7 +500,13 @@ class CompleteWorkOrderSyncHandlerTest {
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { api.complete("WO-1", any()) } returns detailDto()
 
-            CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+            CompleteWorkOrderSyncHandler(
+                api,
+                dao,
+                legacyGps(),
+                evidenceRepository = mockk(relaxed = true),
+                repairFixtures = mockk(relaxed = true),
+            )
                 .handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
             coVerifyOrder {
@@ -466,7 +524,13 @@ class CompleteWorkOrderSyncHandlerTest {
             coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
             coEvery { api.complete("WO-1", any()) } throws httpException(400, "VALIDATION_FAILED")
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             val result = handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -489,7 +553,13 @@ class CompleteWorkOrderSyncHandlerTest {
             val body = slot<CompleteWorkOrderRequestDto>()
             coEvery { api.complete("WO-1", capture(body)) } returns detailDto()
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
@@ -508,7 +578,13 @@ class CompleteWorkOrderSyncHandlerTest {
             val body = slot<CompleteWorkOrderRequestDto>()
             coEvery { api.complete("WO-1", capture(body)) } returns detailDto()
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    legacyGps(),
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             val result =
                 handler.handle(
@@ -532,12 +608,98 @@ class CompleteWorkOrderSyncHandlerTest {
             val body = slot<CompleteWorkOrderRequestDto>()
             coEvery { api.complete("WO-1", capture(body)) } returns detailDto()
             val handler =
-                CompleteWorkOrderSyncHandler(api, dao, poleGpsRepository, evidenceRepository = mockk(relaxed = true))
+                CompleteWorkOrderSyncHandler(
+                    api,
+                    dao,
+                    poleGpsRepository,
+                    evidenceRepository = mockk(relaxed = true),
+                    repairFixtures = mockk(relaxed = true),
+                )
 
             handler.handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
 
             assertNull(body.captured.poleLocations)
             assertTrue(!Json { encodeDefaults = false }.encodeToString(body.captured).contains("pole_locations"))
+        }
+
+    private val fixtureRepository = mockk<RepairFixtureRepository>(relaxed = true)
+    private val fixtureEvidence = mockk<WorkOrderEvidenceRepository>(relaxed = true)
+
+    private fun fixtureHandler(api: WorkOrdersApi): CompleteWorkOrderSyncHandler {
+        val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+        coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+        fixtureDao = dao
+        return CompleteWorkOrderSyncHandler(api, dao, legacyGps(), fixtureEvidence, fixtureRepository)
+    }
+
+    private lateinit var fixtureDao: WorkOrderCompletionDao
+
+    private fun fixturePayload(
+        changes: List<FixtureChangeRequestDto> =
+            listOf(
+                FixtureChangeRequestDto("P-1", "replaced"),
+            ),
+    ) = Json.encodeToString(CompletionSyncPayload("WO-1", fixtureChanges = changes))
+
+    @Test
+    fun `sends the queued fixture changes with the report`() =
+        runTest {
+            val changes = listOf(FixtureChangeRequestDto(poleId = "P-1", action = "repaired_in_place"))
+            val body = slot<CompleteWorkOrderRequestDto>()
+            val api = orderApi()
+            coEvery { api.complete("WO-1", capture(body)) } returns detailDto()
+
+            fixtureHandler(api).handle(fixturePayload(changes))
+
+            assertEquals(changes, body.captured.fixtureChanges)
+        }
+
+    @Test
+    fun `marks the poles named by a fixture error and fails without retry`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws fixtureError(409, "LAMP_CODE_TAKEN", listOf("P-1"))
+
+            val result = fixtureHandler(api).handle(fixturePayload())
+
+            assertEquals(SyncOpResult.Failed("LAMP_CODE_TAKEN"), result)
+            coVerify { fixtureRepository.markServerErrors("WO-1", "LAMP_CODE_TAKEN", listOf("P-1")) }
+            coVerify { fixtureDao.updateCompletionSubmitStatus("WO-1", "failed") }
+        }
+
+    @Test
+    fun `a missing label photo on the server refreshes the evidence cache`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws fixtureError(409, "FIXTURE_LABEL_REQUIRED", listOf("P-1"))
+
+            fixtureHandler(api).handle(fixturePayload())
+
+            coVerify { fixtureEvidence.invalidate("WO-1") }
+            coVerify { fixtureRepository.markServerErrors("WO-1", "FIXTURE_LABEL_REQUIRED", listOf("P-1")) }
+        }
+
+    @Test
+    fun `a per-pole validation error marks the pole`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws fixtureError(400, "VALIDATION_FAILED", listOf("P-1"))
+
+            val result = fixtureHandler(api).handle(fixturePayload())
+
+            assertEquals(SyncOpResult.Failed("VALIDATION_FAILED"), result)
+            coVerify { fixtureRepository.markServerErrors("WO-1", "VALIDATION_FAILED", listOf("P-1")) }
+        }
+
+    @Test
+    fun `a validation error without poles stays a plain failure`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws httpException(400, "VALIDATION_FAILED")
+
+            fixtureHandler(api).handle(fixturePayload())
+
+            coVerify(exactly = 0) { fixtureRepository.markServerErrors(any(), any(), any()) }
         }
 }
 
@@ -545,3 +707,17 @@ private fun legacyGps(): PoleGpsRepository =
     mockk<PoleGpsRepository>(relaxed = true).also {
         coEvery { it.legacyCompletionPayload(any()) } returns null
     }
+
+private fun fixtureError(
+    code: Int,
+    errorCode: String,
+    poles: List<String>,
+) = HttpException(
+    Response.error<Any>(
+        code,
+        (
+            """{"error":{"code":"$errorCode","message":"x","details":{"pole_ids":""" +
+                poles.joinToString(",", "[", "]") { "\"$it\"" } + "}}}"
+        ).toResponseBody("application/json".toMediaType()),
+    ),
+)

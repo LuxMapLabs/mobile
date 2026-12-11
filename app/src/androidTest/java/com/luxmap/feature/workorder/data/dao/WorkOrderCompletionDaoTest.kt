@@ -231,6 +231,7 @@ class WorkOrderCompletionDaoTest {
                                 dao,
                                 mockk<PoleGpsRepository> { coEvery { legacyCompletionPayload(any()) } returns null },
                                 evidenceRepository = mockk(relaxed = true),
+                                repairFixtures = mockk(relaxed = true),
                             ),
                         ),
                     )

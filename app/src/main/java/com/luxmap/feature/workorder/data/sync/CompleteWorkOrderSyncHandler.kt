@@ -14,6 +14,7 @@ import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.holdsReportOf
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -32,6 +33,7 @@ class CompleteWorkOrderSyncHandler
         private val dao: WorkOrderCompletionDao,
         private val poleGpsRepository: PoleGpsRepository,
         private val evidenceRepository: WorkOrderEvidenceRepository,
+        private val repairFixtures: RepairFixtureRepository,
     ) : SyncOpHandler {
         override val opType = "complete_work_order"
 
@@ -151,6 +153,7 @@ class CompleteWorkOrderSyncHandler
                             faultOutcomes = outcomes?.map { FaultOutcomeRequestDto(it.faultId, it.outcome) },
                             poleLocations = payload.poleLocations,
                             performedAt = payload.performedAt,
+                            fixtureChanges = payload.fixtureChanges,
                         ),
                 )
                 dao.updateCompletionSubmitStatus(payload.workOrderId, "synced")
@@ -167,6 +170,12 @@ class CompleteWorkOrderSyncHandler
                         poleGpsRepository.markPhotosMissingOnServer(payload.workOrderId, error.poleIds())
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(POLE_EVIDENCE_REQUIRED)
+                    }
+                    payload.fixtureChanges != null && error != null && error.isFixtureReportError() -> {
+                        if (error.code == FIXTURE_LABEL_REQUIRED) evidenceRepository.invalidate(payload.workOrderId)
+                        repairFixtures.markServerErrors(payload.workOrderId, error.code, error.poleIds())
+                        dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
+                        SyncOpResult.Failed(error.code)
                     }
                     e.code() == 409 -> resolveConflict(payload, completion, error?.code)
                     e.code() in setOf(400, 403, 404) -> {
@@ -210,6 +219,23 @@ class CompleteWorkOrderSyncHandler
     }
 
 internal const val POLE_EVIDENCE_REQUIRED = "POLE_EVIDENCE_REQUIRED"
+
+internal const val FIXTURE_LABEL_REQUIRED = "FIXTURE_LABEL_REQUIRED"
+
+internal val FIXTURE_REPORT_ERRORS =
+    setOf(
+        "FIXTURE_CHANGES_REQUIRED",
+        "FIXTURE_NOT_IN_SERVICE",
+        "FIXTURE_ALREADY_IN_SERVICE",
+        FIXTURE_LABEL_REQUIRED,
+        "LAMP_CODE_TAKEN",
+        "VALIDATION_FAILED",
+    )
+
+internal val REOPEN_ONLY_ERRORS = FIXTURE_REPORT_ERRORS + POLE_EVIDENCE_REQUIRED
+
+private fun ApiErrorBody.isFixtureReportError(): Boolean =
+    code in FIXTURE_REPORT_ERRORS && (code != "VALIDATION_FAILED" || poleIds().isNotEmpty())
 
 private fun ApiErrorBody.poleIds(): List<String> =
     ((details as? JsonObject)?.get("pole_ids") as? JsonArray)
