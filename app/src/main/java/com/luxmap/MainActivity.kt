@@ -7,6 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -14,10 +16,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.core.sync.SyncQueueManager
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.ThemePreferences
 import com.luxmap.core.ui.clearFocusOnTapOutside
 import com.luxmap.feature.auth.data.AuthRepository
 import com.luxmap.navigation.NavGraph
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
@@ -39,6 +43,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var syncQueueManager: SyncQueueManager
 
+    @Inject
+    lateinit var themePreferences: ThemePreferences
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // savedInstanceState is null only on a fresh launch. When Android restores the app after
@@ -54,8 +61,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         enableEdgeToEdge()
+        val initialThemeMode = runBlocking { themePreferences.themeMode.first() }
         setContent {
-            LuxMapTheme {
+            val themeMode by themePreferences.themeMode.collectAsState(initial = initialThemeMode)
+            LuxMapTheme(themeMode = themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize().clearFocusOnTapOutside(),
                     color = MaterialTheme.colorScheme.background,
