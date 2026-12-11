@@ -20,6 +20,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 
 @Composable
 internal fun RepairCompletionSection(
+    beforePhotos: List<LocalWorkOrderEvidenceEntity>,
     photos: List<LocalWorkOrderEvidenceEntity>,
     reportNote: String,
     materialsUsed: String,
@@ -27,6 +28,7 @@ internal fun RepairCompletionSection(
     onReportNoteChanged: (String) -> Unit,
     onMaterialsUsedChanged: (String) -> Unit,
     onCaptureEvidence: () -> Unit,
+    onCaptureBeforeEvidence: () -> Unit,
     onRemoveEvidence: (String) -> Unit,
 ) {
     val hasPhoto = photos.isNotEmpty()
@@ -37,6 +39,18 @@ internal fun RepairCompletionSection(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         CountedSectionHeader(title = "Nghiệm thu", count = "$requiredDone/2 bắt buộc")
         LuxCard(modifier = Modifier.fillMaxWidth()) {
+            CompletionEvidenceSection(
+                title = "Ảnh trước sửa chữa",
+                required = false,
+                photos = beforePhotos,
+                editable = !locked,
+                onAdd = onCaptureBeforeEvidence,
+                onRemove = onRemoveEvidence,
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = Spacing.lg),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
             CompletionEvidenceSection(
                 title = "Ảnh sau sửa chữa",
                 required = true,

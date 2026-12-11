@@ -222,6 +222,9 @@ fun WorkOrderDetailRoute(
                 else -> Unit
             }
         },
+        onCaptureBeforeEvidence = {
+            viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.BEFORE) }
+        },
         onRemoveEvidence = viewModel::removeEvidence,
         onRecoverEvidence = viewModel::recoverEvidenceSubmission,
         onOpenPdf = { attachmentId ->
@@ -304,6 +307,7 @@ fun WorkOrderDetailScreen(
     submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
     onRequestCancellation: (reason: String) -> Unit = {},
     onCaptureEvidence: () -> Unit,
+    onCaptureBeforeEvidence: () -> Unit = {},
     onRemoveEvidence: (String) -> Unit,
     onRecoverEvidence: (Boolean) -> Unit = {},
     onOpenPdf: (String) -> Unit = {},
@@ -405,6 +409,7 @@ fun WorkOrderDetailScreen(
                             onMaterialsUsedChanged = onMaterialsUsedChanged,
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
                             onCaptureEvidence = onCaptureEvidence,
+                            onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                             onRemoveEvidence = onRemoveEvidence,
                             onRecoverEvidence = onRecoverEvidence,
                             onOpenPdf = onOpenPdf,
@@ -587,6 +592,12 @@ private fun submitSummaryRows(
             SubmitSummaryRow(
                 Icons.Rounded.PhotoCamera,
                 primary,
+                "Ảnh trước sửa chữa",
+                "${state.localEvidence.count { it.kind == "before" }} ảnh",
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
                 "Ảnh nghiệm thu",
                 "${state.localEvidence.count { it.kind == "after" }} ảnh",
             ),
@@ -599,6 +610,12 @@ private fun submitSummaryRows(
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 "Sự cố đã sửa",
                 state.detail.faults.size.toString(),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
+                "Ảnh trước sửa chữa",
+                "${state.localEvidence.count { it.kind == "before" }} ảnh",
             ),
             SubmitSummaryRow(
                 Icons.Rounded.PhotoCamera,
@@ -733,6 +750,7 @@ private fun WorkOrderDetailContent(
     onMaterialsUsedChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
     onCaptureEvidence: () -> Unit,
+    onCaptureBeforeEvidence: () -> Unit = {},
     onRemoveEvidence: (String) -> Unit,
     onRecoverEvidence: (Boolean) -> Unit,
     onOpenPdf: (String) -> Unit,
@@ -946,8 +964,10 @@ private fun WorkOrderDetailContent(
                     )
                 }
                 val photos = state.localEvidence.filter { it.kind == "after" }
-                if (canComplete || photos.isNotEmpty()) {
+                val beforePhotos = state.localEvidence.filter { it.kind == "before" }
+                if (canComplete || photos.isNotEmpty() || beforePhotos.isNotEmpty()) {
                     RepairCompletionSection(
+                        beforePhotos = beforePhotos,
                         photos = photos,
                         reportNote = state.reportNote,
                         materialsUsed = state.materialsUsed,
@@ -955,6 +975,7 @@ private fun WorkOrderDetailContent(
                         onReportNoteChanged = onReportNoteChanged,
                         onMaterialsUsedChanged = onMaterialsUsedChanged,
                         onCaptureEvidence = onCaptureEvidence,
+                        onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                         onRemoveEvidence = onRemoveEvidence,
                     )
                 }

@@ -94,7 +94,13 @@ interface WorkOrderCompletionDao {
                 evidenceForCompletion(workOrderId, EvidenceKind.FIXTURE_LABEL.wireValue)
                     .filter { it.poleId in labelPoleIds }
             }
-        val evidence = primary + labels
+        val before =
+            if (kind == EvidenceKind.AFTER.wireValue) {
+                evidenceForCompletion(workOrderId, EvidenceKind.BEFORE.wireValue)
+            } else {
+                emptyList()
+            }
+        val evidence = before + primary + labels
         val now = Instant.now()
         val start = startDependency(workOrderId)
         val operations =
