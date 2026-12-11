@@ -692,6 +692,33 @@ class CompleteWorkOrderSyncHandlerTest {
         }
 
     @Test
+    fun `a rejected phone clock resends the report without performed_at`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws
+                HttpException(
+                    Response.error<Any>(
+                        400,
+                        """{"error":{"code":"VALIDATION_FAILED","message":"x","details":{"field":"performed_at"}}}"""
+                            .toResponseBody("application/json".toMediaType()),
+                    ),
+                )
+            val handler = fixtureHandler(api)
+            val stored = slot<String>()
+            coEvery { fixtureDao.updateCompletionPayload("COMP-1", capture(stored)) } returns Unit
+
+            val result =
+                handler.handle(
+                    Json.encodeToString(
+                        CompletionSyncPayload("WO-1", performedAt = "2026-12-11T06:00:00Z", postStarted = true),
+                    ),
+                )
+
+            assertEquals(SyncOpResult.RetryLater, result)
+            assertNull(Json.decodeFromString<CompletionSyncPayload>(stored.captured).performedAt)
+        }
+
+    @Test
     fun `a validation error without poles stays a plain failure`() =
         runTest {
             val api = orderApi()

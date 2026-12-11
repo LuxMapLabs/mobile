@@ -6,6 +6,7 @@ import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.data.sync.REOPEN_ONLY_ERRORS
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
@@ -53,6 +54,7 @@ sealed interface WorkOrderDetailUiState {
         val orderPoles: List<PoleListItem> = emptyList(),
         val serverLabelPoleIds: Set<String> = emptySet(),
         val today: LocalDate = LocalDate.now(),
+        val submissionError: String? = null,
     ) : WorkOrderDetailUiState
 
     data object Empty : WorkOrderDetailUiState
@@ -114,6 +116,9 @@ fun WorkOrderDetailUiState.Success.fixtureOutcomeCounts(): FixtureOutcomeCounts 
 
 fun WorkOrderDetailUiState.Success.hasFixtureServerError(): Boolean =
     fixtureDeclarations.any { it.serverErrorCode != null }
+
+fun WorkOrderDetailUiState.Success.resendBlocked(): Boolean =
+    hasFixtureServerError() || submissionError in REOPEN_ONLY_ERRORS
 
 internal fun WorkOrderDetailUiState.Success.hasAfterEvidence(): Boolean =
     serverAfterEvidenceCount > 0 || localEvidence.any { it.kind == "after" && it.uploadStatus != "superseded" }

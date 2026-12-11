@@ -973,7 +973,7 @@ private fun EvidenceRecoveryActions(
             taskKind = state.detail.taskKind,
             photoStatuses = state.localEvidence.map { it.uploadStatus },
             photoMissingOnServer =
-                state.poleMeasurements.any { it.photoMissingOnServer } || state.hasFixtureServerError(),
+                state.poleMeasurements.any { it.photoMissingOnServer } || state.resendBlocked(),
             submissionStatus = state.localCompletion?.submitStatus,
         )
     if (CompletionRecovery.RECONCILE in actions) {

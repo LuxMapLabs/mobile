@@ -449,6 +449,13 @@ interface WorkOrderCompletionDao {
     @Query("SELECT * FROM local_work_order_completion WHERE submitStatus != 'draft'")
     fun observeAllCompletions(): Flow<List<LocalWorkOrderCompletionEntity>>
 
+    @Query(
+        "SELECT q.lastError FROM local_work_order_completion AS c JOIN sync_queue AS q " +
+            "ON q.clientOpId = c.clientOpId AND q.opType = 'complete_work_order' " +
+            "WHERE c.workOrderId = :workOrderId AND q.status = 'failed' ORDER BY q.id DESC LIMIT 1",
+    )
+    fun observeFailedSubmissionError(workOrderId: String): Flow<String?>
+
     @Query("SELECT * FROM local_work_order_completion WHERE workOrderId = :workOrderId LIMIT 1")
     suspend fun completionByWorkOrderId(workOrderId: String): LocalWorkOrderCompletionEntity?
 

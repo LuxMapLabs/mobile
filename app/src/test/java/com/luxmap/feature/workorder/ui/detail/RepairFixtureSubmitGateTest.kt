@@ -139,4 +139,12 @@ class RepairFixtureSubmitGateTest {
         val note = FixtureDeclaration("P-2", FixtureChangeAction.NOT_FIXED, note = "Thiếu xe nâng")
         assertEquals(FixtureOutcomeCounts(fixed = 1, notFixed = 1), state(listOf(p1, note)).fixtureOutcomeCounts())
     }
+
+    @Test
+    fun `a report the server refused for good hides resend even without a marked pole`() {
+        assertTrue(state(emptyList()).copy(submissionError = "FIXTURE_CHANGES_REQUIRED").resendBlocked())
+        assertTrue(state(emptyList()).copy(submissionError = "VALIDATION_FAILED").resendBlocked())
+        assertFalse(state(emptyList()).copy(submissionError = "HTTP 503").resendBlocked())
+        assertFalse(state(emptyList()).resendBlocked())
+    }
 }

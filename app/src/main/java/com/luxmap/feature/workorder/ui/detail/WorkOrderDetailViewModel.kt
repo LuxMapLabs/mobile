@@ -270,7 +270,8 @@ class WorkOrderDetailViewModel
                             repairFixtureRepository.observe(workOrderId),
                             orderPolesState,
                             serverLabelPoleIds,
-                        ) { declarations, poles, labels -> FixtureData(declarations, poles, labels) },
+                            completionRepository.observeSubmissionError(workOrderId),
+                        ) { declarations, poles, labels, error -> FixtureData(declarations, poles, labels, error) },
                     ) { data, fixtures -> data to fixtures }
                     .collect { (withObservations, fixtures) ->
                         val (serverData, observationPoleIds) = withObservations
@@ -299,6 +300,7 @@ class WorkOrderDetailViewModel
                                     fixtureDeclarations = fixtures.declarations,
                                     orderPoles = fixtures.poles,
                                     serverLabelPoleIds = fixtures.labelPoleIds,
+                                    submissionError = fixtures.submissionError,
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
@@ -313,6 +315,7 @@ class WorkOrderDetailViewModel
                                     fixtureDeclarations = fixtures.declarations,
                                     orderPoles = fixtures.poles,
                                     serverLabelPoleIds = fixtures.labelPoleIds,
+                                    submissionError = fixtures.submissionError,
                                 )
                             val restoredDraft =
                                 completion?.takeIf {
@@ -705,6 +708,7 @@ private data class FixtureData(
     val declarations: List<FixtureDeclaration>,
     val poles: List<PoleListItem>,
     val labelPoleIds: Set<String>,
+    val submissionError: String?,
 )
 
 private fun List<EvidenceItemDto>.labelPoleIds(): Set<String> =

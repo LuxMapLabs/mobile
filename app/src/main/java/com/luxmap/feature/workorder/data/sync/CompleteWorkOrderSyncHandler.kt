@@ -171,6 +171,11 @@ class CompleteWorkOrderSyncHandler
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(POLE_EVIDENCE_REQUIRED)
                     }
+                    e.code() == 400 && payload.performedAt != null && error?.field() == "performed_at" -> {
+                        val withoutClock = payload.copy(performedAt = null)
+                        dao.updateCompletionPayload(completion.clientOpId, Json.encodeToString(withoutClock))
+                        SyncOpResult.RetryLater
+                    }
                     payload.fixtureChanges != null && error != null && error.isFixtureReportError() -> {
                         if (error.code == FIXTURE_LABEL_REQUIRED) evidenceRepository.invalidate(payload.workOrderId)
                         repairFixtures.markServerErrors(payload.workOrderId, error.code, error.poleIds())
@@ -233,6 +238,8 @@ internal val FIXTURE_REPORT_ERRORS =
     )
 
 internal val REOPEN_ONLY_ERRORS = FIXTURE_REPORT_ERRORS + POLE_EVIDENCE_REQUIRED
+
+private fun ApiErrorBody.field(): String? = ((details as? JsonObject)?.get("field") as? JsonPrimitive)?.contentOrNull
 
 private fun ApiErrorBody.isFixtureReportError(): Boolean =
     code in FIXTURE_REPORT_ERRORS && (code != "VALIDATION_FAILED" || poleIds().isNotEmpty())
