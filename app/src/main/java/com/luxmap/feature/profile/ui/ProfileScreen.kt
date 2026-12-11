@@ -53,6 +53,7 @@ import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxTabHero
 import com.luxmap.feature.profile.data.CurrentUserProfile
+import com.luxmap.feature.profile.ui.appearance.AppearanceRoute
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterRoute
 import java.time.Instant
 
@@ -81,6 +82,7 @@ fun ProfileRoute(
         onOpenNotifications = onOpenNotifications,
         onRetry = viewModel::retry,
         luxMeterSection = { LuxMeterRoute() },
+        appearanceSection = { AppearanceRoute() },
         modifier = modifier,
     )
 }
@@ -98,6 +100,7 @@ fun ProfileScreen(
     onOpenNotifications: () -> Unit = {},
     onRetry: () -> Unit = {},
     luxMeterSection: @Composable () -> Unit = {},
+    appearanceSection: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
@@ -138,6 +141,7 @@ fun ProfileScreen(
                         isOnline = isOnline,
                         onLogoutClick = { showConfirmDialog = true },
                         luxMeterSection = luxMeterSection,
+                        appearanceSection = appearanceSection,
                     ) {
                         ProfileCard(profileState.profile)
                     }
@@ -150,6 +154,7 @@ fun ProfileScreen(
                         isOnline = isOnline,
                         onLogoutClick = { showConfirmDialog = true },
                         luxMeterSection = luxMeterSection,
+                        appearanceSection = appearanceSection,
                     ) {
                         LuxErrorState(
                             onRetry = onRetry,
@@ -190,6 +195,7 @@ private fun ProfileBody(
     isOnline: Boolean,
     onLogoutClick: () -> Unit,
     luxMeterSection: @Composable () -> Unit,
+    appearanceSection: @Composable () -> Unit,
     header: @Composable () -> Unit,
 ) {
     Column(
@@ -208,6 +214,7 @@ private fun ProfileBody(
             lastSyncedAt = lastSyncedAt,
         )
         luxMeterSection()
+        appearanceSection()
         LogoutSection(isLoggingOut = isLoggingOut, pendingSyncCount = pendingSyncCount, onLogoutClick = onLogoutClick)
     }
 }
