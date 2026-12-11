@@ -55,6 +55,10 @@ internal fun PoleListItemDto.toDomain() =
         externalRef = externalRef,
         segmentExternalRef = segmentExternalRef,
         segmentName = segmentName,
+        fixtureId = fixtureId,
+        warrantyExpiry = warrantyExpiry,
+        manufacturer = manufacturer,
+        lampModel = lampModel,
     )
 
 internal fun PoleListItem.toEntity(workOrderId: String) =

@@ -20,4 +20,8 @@ data class PoleListItemDto(
     @SerialName("external_ref") val externalRef: String? = null,
     @SerialName("segment_external_ref") val segmentExternalRef: String? = null,
     @SerialName("segment_name") val segmentName: String? = null,
+    @SerialName("fixture_id") val fixtureId: String? = null,
+    @SerialName("warranty_expiry") val warrantyExpiry: String? = null,
+    val manufacturer: String? = null,
+    @SerialName("lamp_model") val lampModel: String? = null,
 )
