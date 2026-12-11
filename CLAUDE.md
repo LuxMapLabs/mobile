@@ -205,7 +205,8 @@ Nguồn: `luxmap_backend` `dev`, PR #357, drift REPAIR-FIXTURE-CHANGES (RFC-1…
 - `performed_at` nay gửi cho cả lệnh sửa chữa.
 - Verify của BE đưa cột đã sửa/thay/lắp về "bình thường" với mốc `completed_at` (RFC-11); `fixture_changes` vẫn tuỳ chọn ở server tới khi bật `WorkOrders:RequireFixtureChanges` (RFC-12).
 - **Chưa làm (BE đợt sau, RFC-13):** cờ "cần đổi bảo hành", API bộ đèn đã gỡ, `installed_by_work_order_id`.
-- **Đã thử trên máy (2026-12-11, SM-A075F):** `Migration42To43Test`, `WorkOrderCompletionDaoTest`, `FixtureDeclarationSheetTest`, `WorkOrderDetailScreenTest` pass. Kiểm tay với BE local: xem mục kết quả bên dưới (điền sau khi thử).
+- **Đã thử trên máy (2026-12-11, SM-A075F, BE local `dev` có PR #357, lệnh WO-0008):** `Migration42To43Test`, `WorkOrderCompletionDaoTest`, `FixtureDeclarationSheetTest`, `WorkOrderDetailScreenTest` pass (test sheet bắt được lỗi cuộn lồng trong `LuxBottomSheet`, đã sửa). Kiểm tay đủ 6 bước: nộp online (server lưu đúng `fixture_changes`, ảnh `fixture_label` gắn cột, `completed_at` = `performed_at`); nộp offline rồi tự gửi khi có mạng; `LAMP_CODE_TAKEN` hiện đúng cột, chỉ có "Sửa báo cáo", sửa mã rồi nộp lại được; bị trả về vẫn giữ bản khai, xoá dữ liệu app thì nạp lại từ server; Quản lý duyệt thì bộ cũ được gỡ, bộ mới đúng hãng/mã/hạn bảo hành, sự cố cột "Chưa sửa được" vẫn `in_progress`; nhắc bảo hành bộ cũ hiện đúng.
+- **Biết nhưng chưa sửa:** đóng sheet khi chưa bấm Lưu thì mất phần đang nhập.
 
 ### Bắt đầu/kết thúc sửa mạch trên lệnh sửa chữa (IOT-FEEDER-REPAIR) — THÊM 2026-12-01, đã code ở mobile
 
