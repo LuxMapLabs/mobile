@@ -127,6 +127,31 @@ class WorkOrderCompletionDaoTest {
         }
 
     @Test
+    fun aRepairReportUploadsItsBeforePhotosWithTheAfterPhotos() =
+        runTest {
+            dao.insertDraftEvidence(evidence("before-1").copy(kind = "before", uploadStatus = "draft"))
+            dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
+
+            assertTrue(dao.stageEvidenceCompletion(completion(), "after"))
+
+            val queued = database.syncQueueDao().queuedRows().map { it.clientOpId }
+            assertEquals(setOf("before-1", "after-1", "COMP-1"), queued.toSet())
+            val payload =
+                Json.decodeFromString<CompletionSyncPayload>(
+                    database.syncQueueDao().queuedRows().last().payloadJson,
+                )
+            assertTrue("before-1" in payload.evidenceClientOpIds.orEmpty())
+        }
+
+    @Test
+    fun beforePhotosAloneDoNotSatisfyTheAfterPhotoRule() =
+        runTest {
+            dao.insertDraftEvidence(evidence("before-1").copy(kind = "before", uploadStatus = "draft"))
+            val error = runCatching { dao.stageEvidenceCompletion(completion(), "after") }.exceptionOrNull()
+            assertTrue(error is IllegalStateException)
+        }
+
+    @Test
     fun onlyUploadsLabelPhotosOfPolesThatInstallAFixture() =
         runTest {
             dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
