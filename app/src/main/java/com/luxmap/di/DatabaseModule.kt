@@ -27,6 +27,7 @@ import com.luxmap.core.database.MIGRATION_38_39
 import com.luxmap.core.database.MIGRATION_39_40
 import com.luxmap.core.database.MIGRATION_40_41
 import com.luxmap.core.database.MIGRATION_41_42
+import com.luxmap.core.database.MIGRATION_42_43
 import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.core.sync.SyncQueueDao
 import com.luxmap.feature.history.data.dao.HistoryCacheDao
@@ -36,6 +37,7 @@ import com.luxmap.feature.survey.data.dao.PolePhotoDao
 import com.luxmap.feature.workorder.data.dao.WorkOrderCompletionDao
 import com.luxmap.feature.workorder.data.dao.WorkOrderDraftDao
 import com.luxmap.feature.workorder.polegps.data.PoleGpsDao
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -79,6 +81,7 @@ object DatabaseModule {
                 MIGRATION_39_40,
                 MIGRATION_40_41,
                 MIGRATION_41_42,
+                MIGRATION_42_43,
             )
             .build()
 
@@ -117,4 +120,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideOfflineSnapshotDao(db: AppDatabase): OfflineSnapshotDao = db.offlineSnapshotDao()
+
+    @Provides
+    @Singleton
+    fun provideRepairFixtureDao(db: AppDatabase): RepairFixtureDao = db.repairFixtureDao()
 }

@@ -74,6 +74,10 @@ internal fun PoleListItem.toEntity(workOrderId: String) =
         externalRef = externalRef,
         segmentExternalRef = segmentExternalRef,
         segmentName = segmentName,
+        fixtureId = fixtureId,
+        warrantyExpiry = warrantyExpiry,
+        manufacturer = manufacturer,
+        lampModel = lampModel,
     )
 
 internal fun LocalPoleListItemEntity.toDomain() =
@@ -89,4 +93,8 @@ internal fun LocalPoleListItemEntity.toDomain() =
         externalRef = externalRef,
         segmentExternalRef = segmentExternalRef,
         segmentName = segmentName,
+        fixtureId = fixtureId,
+        warrantyExpiry = warrantyExpiry,
+        manufacturer = manufacturer,
+        lampModel = lampModel,
     )

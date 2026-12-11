@@ -26,10 +26,12 @@ import com.luxmap.feature.workorder.polegps.data.LocalPoleGpsOrderEntity
 import com.luxmap.feature.workorder.polegps.data.LocalPoleGpsRouteEntity
 import com.luxmap.feature.workorder.polegps.data.LocalWorkOrderAttachmentEntity
 import com.luxmap.feature.workorder.polegps.data.PoleGpsDao
+import com.luxmap.feature.workorder.repairfixture.data.LocalRepairFixtureChangeEntity
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureDao
 
 // Entities are added here task by task as each feature's Room schema lands —
 // keeping the list here is the single place that shows the whole local schema.
-const val DATABASE_VERSION = 42
+const val DATABASE_VERSION = 43
 
 @Database(
     entities = [
@@ -47,6 +49,7 @@ const val DATABASE_VERSION = 42
         LocalHistoryItemEntity::class,
         LocalSurveyPoleSkipEntity::class,
         LocalOfflineSnapshotEntity::class,
+        LocalRepairFixtureChangeEntity::class,
     ],
     version = DATABASE_VERSION,
     exportSchema = false,
@@ -70,4 +73,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun historyCacheDao(): HistoryCacheDao
 
     abstract fun offlineSnapshotDao(): OfflineSnapshotDao
+
+    abstract fun repairFixtureDao(): RepairFixtureDao
 }
