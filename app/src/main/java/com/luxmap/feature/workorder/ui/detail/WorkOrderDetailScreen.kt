@@ -857,6 +857,7 @@ private fun WorkOrderDetailContent(
                         reportNote = if (canComplete) state.reportNote else savedNote.orEmpty(),
                         materialsUsed =
                             if (canComplete) state.materialsUsed else savedMaterials.orEmpty(),
+                        materialsNote = detail.materialsNote,
                         locked = !canComplete || state.isSubmitting,
                         onReportNoteChanged = onReportNoteChanged,
                         onMaterialsUsedChanged = onMaterialsUsedChanged,
@@ -975,6 +976,7 @@ private fun WorkOrderDetailContent(
                         photos = photos,
                         reportNote = state.reportNote,
                         materialsUsed = state.materialsUsed,
+                        materialsNote = detail.materialsNote,
                         locked = !canComplete || state.isSubmitting,
                         onReportNoteChanged = onReportNoteChanged,
                         onMaterialsUsedChanged = onMaterialsUsedChanged,

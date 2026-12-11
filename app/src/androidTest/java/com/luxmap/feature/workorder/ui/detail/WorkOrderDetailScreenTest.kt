@@ -273,6 +273,19 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun copying_the_materials_list_fills_the_materials_used_field() {
+        var copied: String? = null
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(materialsNote = "  2 bóng LED 100W ")
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = detail),
+            onMaterialsUsedChanged = { copied = it },
+        )
+        composeRule.onNodeWithText("Quản lý chuẩn bị: 2 bóng LED 100W").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("copy_materials_note").performScrollTo().performClick()
+        assertEquals("2 bóng LED 100W", copied)
+    }
+
+    @Test
     fun a_review_note_shows_the_maintenance_engineers_request() {
         val detail = repairDetail().copy(reviewNote = "Chụp thêm ảnh góc rộng")
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
