@@ -240,6 +240,20 @@ fun WorkOrderDetailRoute(
         onRetry = viewModel::retry,
         onOpenSurvey = onStartSurvey,
         surveyProgress = surveyProgress,
+        repairFixtures = {
+            (uiState as? WorkOrderDetailUiState.Success)?.let { state ->
+                RepairFixtureBlock(
+                    state = state,
+                    onSave = viewModel::saveFixtureDeclaration,
+                    onCaptureLabel = { poleId, declaration ->
+                        viewModel.captureFixtureLabel(declaration) {
+                            evidenceRequest = EvidenceRequest(EvidenceKind.FIXTURE_LABEL, poleId)
+                        }
+                    },
+                    onRemoveLabel = viewModel::removeEvidence,
+                )
+            }
+        },
         feederRepair = {
             FeederRepairSection(
                 state = feederRepairState,
@@ -300,6 +314,7 @@ fun WorkOrderDetailScreen(
     surveyProgress: SurveyProgress? = null,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
+    repairFixtures: @Composable () -> Unit = {},
     maintenanceAssets: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
@@ -400,6 +415,7 @@ fun WorkOrderDetailScreen(
                             },
                             onOpenMap = onOpenMap,
                             feederRepair = feederRepair,
+                            repairFixtures = repairFixtures,
                             maintenanceAssets = maintenanceAssets,
                             poleFocus = poleFocus,
                             onShowPole = showPole,
@@ -698,6 +714,7 @@ private fun WorkOrderDetailContent(
     onAttachmentFeedback: (String) -> Unit,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit,
     feederRepair: @Composable () -> Unit,
+    repairFixtures: @Composable () -> Unit = {},
     maintenanceAssets: @Composable () -> Unit = {},
     poleFocus: PoleFocusRequest? = null,
     onShowPole: (String) -> Unit = {},
@@ -894,6 +911,7 @@ private fun WorkOrderDetailContent(
                     PreStartRequirementsPreview(kind = kind)
                 }
                 feederRepair()
+                repairFixtures()
                 if (state.serverAfterEvidenceCount > 0) {
                     Text(
                         text = "Máy chủ đã có ${state.serverAfterEvidenceCount} ảnh sau sửa chữa",
@@ -927,7 +945,8 @@ private fun EvidenceRecoveryActions(
         completionRecoveryActions(
             taskKind = state.detail.taskKind,
             photoStatuses = state.localEvidence.map { it.uploadStatus },
-            photoMissingOnServer = state.poleMeasurements.any { it.photoMissingOnServer },
+            photoMissingOnServer =
+                state.poleMeasurements.any { it.photoMissingOnServer } || state.hasFixtureServerError(),
             submissionStatus = state.localCompletion?.submitStatus,
         )
     if (CompletionRecovery.RECONCILE in actions) {
