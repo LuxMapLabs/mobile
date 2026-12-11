@@ -29,12 +29,30 @@ data class WorkOrderDetail(
     val poleLocations: List<WorkOrderPoleLocation> = emptyList(),
     val gpsOptionalPoleIds: List<String> = emptyList(),
     val assetTargets: List<WorkOrderAssetTarget> = emptyList(),
+    val assignedAt: Instant? = null,
+    val fixtureChanges: List<WorkOrderFixtureChange> = emptyList(),
     // Started on this device without signal: the start is queued and sent when the network
     // returns. The order is shown as in progress meanwhile.
     val startPendingSync: Boolean = false,
     val startFailed: Boolean = false,
     val updatedAt: String? = null,
     val isStale: Boolean = false,
+)
+
+data class WorkOrderFixtureChange(
+    val poleId: String,
+    val action: String,
+    val replacedOn: String?,
+    val manufacturer: String?,
+    val lampModel: String?,
+    val lampCode: String?,
+    val lampWatt: Int?,
+    val lampCount: Int?,
+    val warrantyMonths: Int?,
+    val labelPhotoMissingReason: String?,
+    val note: String?,
+    val newFixtureId: String?,
+    val fixtureMissing: Boolean,
 )
 
 data class WorkOrderAssetTarget(
@@ -110,6 +128,25 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
         poleLocations = reportedPoleLocations(),
         gpsOptionalPoleIds = gpsOptionalPoleIds,
         assetTargets = assetTargets.map { WorkOrderAssetTarget(it.assetKind, it.assetId) },
+        assignedAt = assignedAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() },
+        fixtureChanges =
+            fixtureChanges.map {
+                WorkOrderFixtureChange(
+                    poleId = it.poleId,
+                    action = it.action,
+                    replacedOn = it.replacedOn,
+                    manufacturer = it.manufacturer,
+                    lampModel = it.lampModel,
+                    lampCode = it.lampCode,
+                    lampWatt = it.lampWatt,
+                    lampCount = it.lampCount,
+                    warrantyMonths = it.warrantyMonths,
+                    labelPhotoMissingReason = it.labelPhotoMissingReason,
+                    note = it.note,
+                    newFixtureId = it.newFixtureId,
+                    fixtureMissing = it.fixtureMissing,
+                )
+            },
     )
 
 // Every pole the server holds a report for: with a position, or with the lamp state only (PG-24).

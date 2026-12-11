@@ -279,3 +279,21 @@ val MIGRATION_41_42: Migration =
             db.execSQL("ALTER TABLE local_pole_gps_measurement_new RENAME TO local_pole_gps_measurement")
         }
     }
+
+val MIGRATION_42_43: Migration =
+    object : Migration(42, 43) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS local_repair_fixture_change (ownerUserId TEXT NOT NULL, " +
+                    "workOrderId TEXT NOT NULL, poleId TEXT NOT NULL, action TEXT NOT NULL, replacedOn TEXT, " +
+                    "manufacturer TEXT NOT NULL, lampModel TEXT NOT NULL, lampCode TEXT NOT NULL, lampWatt INTEGER, " +
+                    "lampCount INTEGER, warrantyMonths INTEGER, labelPhotoMissingReason TEXT NOT NULL, " +
+                    "note TEXT NOT NULL, serverErrorCode TEXT, submitted INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(ownerUserId, workOrderId, poleId))",
+            )
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN fixtureId TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN warrantyExpiry TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN manufacturer TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN lampModel TEXT")
+        }
+    }

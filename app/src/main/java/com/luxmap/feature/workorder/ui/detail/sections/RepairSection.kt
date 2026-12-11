@@ -65,7 +65,7 @@ internal fun RepairCompletionSection(
                 OutlinedTextField(
                     value = materialsUsed,
                     onValueChange = onMaterialsUsedChanged,
-                    placeholder = { Text("VD: 1 bóng LED 100W") },
+                    placeholder = { Text("VD: dây nguồn 2m, đầu cốt") },
                     enabled = !locked,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

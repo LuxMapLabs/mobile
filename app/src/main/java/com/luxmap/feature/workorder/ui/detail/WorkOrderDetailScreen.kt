@@ -118,6 +118,7 @@ import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceCompletionSection
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
+import com.luxmap.feature.workorder.ui.completion.EvidenceRequest
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
 import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
@@ -167,7 +168,7 @@ fun WorkOrderDetailRoute(
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var evidenceRequest by remember { mutableStateOf<EvidenceKind?>(null) }
+    var evidenceRequest by remember { mutableStateOf<EvidenceRequest?>(null) }
     EvidenceCaptureHost(request = evidenceRequest, onRequestHandled = { evidenceRequest = null })
     val lifecycleOwner = LocalLifecycleOwner.current
     val leave: () -> Unit = {
@@ -216,8 +217,8 @@ fun WorkOrderDetailRoute(
             val state = uiState as? WorkOrderDetailUiState.Success
             when (state?.detail?.taskKind) {
                 "inspection", "maintenance" ->
-                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.OBSERVATION }
-                "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceKind.AFTER }
+                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION) }
+                "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.AFTER) }
                 else -> Unit
             }
         },
@@ -239,6 +240,20 @@ fun WorkOrderDetailRoute(
         onRetry = viewModel::retry,
         onOpenSurvey = onStartSurvey,
         surveyProgress = surveyProgress,
+        repairFixtures = {
+            (uiState as? WorkOrderDetailUiState.Success)?.let { state ->
+                RepairFixtureBlock(
+                    state = state,
+                    onSave = viewModel::saveFixtureDeclaration,
+                    onCaptureLabel = { poleId, declaration ->
+                        viewModel.captureFixtureLabel(declaration) {
+                            evidenceRequest = EvidenceRequest(EvidenceKind.FIXTURE_LABEL, poleId)
+                        }
+                    },
+                    onRemoveLabel = viewModel::removeEvidence,
+                )
+            }
+        },
         feederRepair = {
             FeederRepairSection(
                 state = feederRepairState,
@@ -299,6 +314,7 @@ fun WorkOrderDetailScreen(
     surveyProgress: SurveyProgress? = null,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
+    repairFixtures: @Composable () -> Unit = {},
     maintenanceAssets: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
@@ -399,6 +415,7 @@ fun WorkOrderDetailScreen(
                             },
                             onOpenMap = onOpenMap,
                             feederRepair = feederRepair,
+                            repairFixtures = repairFixtures,
                             maintenanceAssets = maintenanceAssets,
                             poleFocus = poleFocus,
                             onShowPole = showPole,
@@ -547,6 +564,33 @@ private fun submitSummaryRows(
             ),
             SubmitSummaryRow(Icons.Rounded.StickyNote2, primary, "Tệp PDF", state.poleAttachments.size.toString()),
             SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Ghi chú", state.reportNote.trim().ifEmpty { "—" }),
+        )
+    } else if (state.fixturePoleIds().isNotEmpty()) {
+        val counts = state.fixtureOutcomeCounts()
+        listOf(
+            SubmitSummaryRow(
+                Icons.Rounded.CheckCircle,
+                AssetCondition.NORMAL.badgeColors().text,
+                "Cột đã sửa/thay",
+                poleCountLabel(counts.fixed),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.ReportProblem,
+                if (counts.notFixed > 0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                "Cột chưa sửa được",
+                poleCountLabel(counts.notFixed),
+            ),
+            SubmitSummaryRow(
+                Icons.Rounded.PhotoCamera,
+                primary,
+                "Ảnh nghiệm thu",
+                "${state.localEvidence.count { it.kind == "after" }} ảnh",
+            ),
+            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
         )
     } else {
         listOf(
@@ -697,6 +741,7 @@ private fun WorkOrderDetailContent(
     onAttachmentFeedback: (String) -> Unit,
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit,
     feederRepair: @Composable () -> Unit,
+    repairFixtures: @Composable () -> Unit = {},
     maintenanceAssets: @Composable () -> Unit = {},
     poleFocus: PoleFocusRequest? = null,
     onShowPole: (String) -> Unit = {},
@@ -893,6 +938,7 @@ private fun WorkOrderDetailContent(
                     PreStartRequirementsPreview(kind = kind)
                 }
                 feederRepair()
+                repairFixtures()
                 if (state.serverAfterEvidenceCount > 0) {
                     Text(
                         text = "Máy chủ đã có ${state.serverAfterEvidenceCount} ảnh sau sửa chữa",
@@ -926,7 +972,8 @@ private fun EvidenceRecoveryActions(
         completionRecoveryActions(
             taskKind = state.detail.taskKind,
             photoStatuses = state.localEvidence.map { it.uploadStatus },
-            photoMissingOnServer = state.poleMeasurements.any { it.photoMissingOnServer },
+            photoMissingOnServer =
+                state.poleMeasurements.any { it.photoMissingOnServer } || state.resendBlocked(),
             submissionStatus = state.localCompletion?.submitStatus,
         )
     if (CompletionRecovery.RECONCILE in actions) {

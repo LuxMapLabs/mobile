@@ -5,6 +5,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.offline.LocalOfflineSnapshotEntity
 import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.feature.auth.data.CurrentUserResponseDto
+import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.workorder.data.dto.WorkOrderItemDto
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAssetRepository
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,7 @@ class RealHomeRepository
         private val workOrdersApi: WorkOrdersApi,
         private val snapshots: OfflineSnapshotDao,
         private val maintenanceAssets: MaintenanceAssetRepository,
+        private val poleLists: PoleListRepository,
     ) : HomeRepository {
         override fun observeHomeData(): Flow<HomeData> =
             flow {
@@ -55,6 +57,10 @@ class RealHomeRepository
                 maintenanceAssets.prefetch(
                     snapshot.items.filter { it.taskKind == MAINTENANCE_KIND }.map { it.workOrderId },
                 )
+                for (item in snapshot.items) {
+                    if (item.taskKind != "repair" || item.woStatus !in REPAIR_PREFETCH_STATUSES) continue
+                    if (poleLists.poles(item.workOrderId).isFailure) break
+                }
             }
 
         private fun HomeSnapshot.toHomeData(cachedAt: Instant?): HomeData =
@@ -112,6 +118,7 @@ class RealHomeRepository
             val json = Json { ignoreUnknownKeys = true }
             const val ACTIVE_STATUSES = "assigned,in_progress"
             const val MAINTENANCE_KIND = "maintenance"
+            val REPAIR_PREFETCH_STATUSES = setOf("assigned", "in_progress")
             val TERMINAL_STATUSES = setOf("done", "verified", "cancelled")
         }
     }

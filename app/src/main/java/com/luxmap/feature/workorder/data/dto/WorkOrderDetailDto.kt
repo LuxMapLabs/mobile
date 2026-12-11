@@ -33,6 +33,8 @@ data class WorkOrderDetailDto(
     @SerialName("pole_lamp_reports") val poleLampReports: List<WorkOrderPoleLampReportDto> = emptyList(),
     @SerialName("asset_targets") val assetTargets: List<AssetTargetDto> = emptyList(),
     @SerialName("maintenance_ids") val maintenanceIds: List<String> = emptyList(),
+    @SerialName("assigned_at") val assignedAt: String? = null,
+    @SerialName("fixture_changes") val fixtureChanges: List<WorkOrderFixtureChangeDto> = emptyList(),
 )
 
 @Serializable

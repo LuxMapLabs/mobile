@@ -1,11 +1,16 @@
 package com.luxmap.feature.workorder.data
 
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultLocationDto
+import com.luxmap.feature.workorder.data.dto.asRequest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class WorkOrderDetailMappingTest {
     @Test
@@ -188,5 +193,57 @@ class WorkOrderDetailMappingTest {
         assertEquals(null, detail.reviewNote)
         assertEquals(null, detail.reportNote)
         assertEquals(null, detail.materialsUsed)
+    }
+
+    @Test
+    fun `maps assigned_at and the fixture changes the server holds`() {
+        val dto =
+            Json { ignoreUnknownKeys = true }.decodeFromString<WorkOrderDetailDto>(
+                """
+                {"work_order_id":"WO-1","title":"t","task_kind":"repair","wo_status":"done",
+                 "assigned_at":"2026-12-10T02:00:00Z",
+                 "fixture_changes":[
+                   {"pole_id":"P-1","action":"replaced","replaced_on":"2026-12-11","manufacturer":"Rạng Đông",
+                    "lamp_model":null,"lamp_code":"RD-01","lamp_watt":100,"lamp_count":1,"warranty_months":24,
+                    "label_photo_missing_reason":null,"note":null,"old_fixture_id":"FX-1","new_fixture_id":null,
+                    "fixture_missing":false},
+                   {"pole_id":"P-2","action":"repaired_in_place","replaced_on":null,"manufacturer":null,
+                    "lamp_model":null,"lamp_code":null,"lamp_watt":null,"lamp_count":null,"warranty_months":null,
+                    "label_photo_missing_reason":null,"note":"Siết lại đầu cốt","old_fixture_id":null,
+                    "new_fixture_id":null,"fixture_missing":true}
+                 ]}
+                """.trimIndent(),
+            )
+
+        val detail = dto.toWorkOrderDetail()
+
+        assertEquals(Instant.parse("2026-12-10T02:00:00Z"), detail.assignedAt)
+        assertEquals(2, detail.fixtureChanges.size)
+        assertEquals("replaced", detail.fixtureChanges[0].action)
+        assertEquals(24, detail.fixtureChanges[0].warrantyMonths)
+        assertTrue(detail.fixtureChanges[1].fixtureMissing)
+        assertEquals(
+            FixtureChangeRequestDto(
+                poleId = "P-1",
+                action = "replaced",
+                replacedOn = "2026-12-11",
+                manufacturer = "Rạng Đông",
+                lampCode = "RD-01",
+                lampWatt = 100,
+                lampCount = 1,
+                warrantyMonths = 24,
+            ),
+            dto.fixtureChanges[0].asRequest(),
+        )
+    }
+
+    @Test
+    fun `an order without fixture_changes maps to an empty list`() {
+        val dto =
+            Json { ignoreUnknownKeys = true }.decodeFromString<WorkOrderDetailDto>(
+                """{"work_order_id":"WO-1","title":"t","task_kind":"repair","wo_status":"in_progress"}""",
+            )
+        assertEquals(emptyList<WorkOrderFixtureChange>(), dto.toWorkOrderDetail().fixtureChanges)
+        assertNull(dto.toWorkOrderDetail().assignedAt)
     }
 }

@@ -28,6 +28,7 @@ import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
@@ -144,6 +145,7 @@ class WorkOrderDetailViewModelTest {
         every { detailRepository.observeWorkOrderDetail(WORK_ORDER_ID) } returns detailFlow
         every { completionRepository.observeEvidenceList(WORK_ORDER_ID) } returns flowOf(listOfNotNull(evidence))
         every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns flowOf(completion)
+        every { completionRepository.observeSubmissionError(WORK_ORDER_ID) } returns flowOf(null)
         val resolvedPoleGpsRepository =
             poleGpsRepository ?: mockk<PoleGpsRepository>().also {
                 every { it.observeMeasurements(WORK_ORDER_ID) } returns flowOf(emptyList())
@@ -170,6 +172,10 @@ class WorkOrderDetailViewModelTest {
                 coEvery { it.load(any(), any()) } returns null
             },
             evidenceRepository = evidenceRepository,
+            repairFixtureRepository =
+                mockk<RepairFixtureRepository>(relaxed = true).also {
+                    every { it.observe(any()) } returns flowOf(emptyList())
+                },
         )
     }
 
