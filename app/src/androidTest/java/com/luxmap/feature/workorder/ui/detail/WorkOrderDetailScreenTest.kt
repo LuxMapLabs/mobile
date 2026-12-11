@@ -143,6 +143,7 @@ class WorkOrderDetailScreenTest {
         submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
         onOpenMap: (String, Double?, Double?, Boolean) -> Unit = { _, _, _, _ -> },
         onCaptureEvidence: () -> Unit = {},
+        onCaptureBeforeEvidence: () -> Unit = {},
         onRemoveEvidence: (String) -> Unit = {},
         onRecoverEvidence: (Boolean) -> Unit = {},
         onOpenPdf: (String) -> Unit = {},
@@ -177,6 +178,7 @@ class WorkOrderDetailScreenTest {
                             submitEvents = submitEvents,
                             onOpenMap = onOpenMap,
                             onCaptureEvidence = onCaptureEvidence,
+                            onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                             onRemoveEvidence = onRemoveEvidence,
                             onRecoverEvidence = onRecoverEvidence,
                             onOpenPdf = onOpenPdf,
@@ -518,13 +520,29 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun a_repair_offers_an_optional_before_photo_above_the_after_photo() {
+        var before = 0
+        var after = 0
+        val detail = repairDetail(allowedActions = listOf("complete"))
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = detail),
+            onCaptureEvidence = { after++ },
+            onCaptureBeforeEvidence = { before++ },
+        )
+        composeRule.onNodeWithContentDescription("Ảnh trước sửa chữa").performScrollTo().assertExists()
+        composeRule.onAllNodesWithText("Thêm ảnh")[0].performScrollTo().performClick()
+        assertEquals(1, before)
+        assertEquals(0, after)
+    }
+
+    @Test
     fun a_repair_with_complete_allowed_shows_the_add_tile_and_the_unmet_requirement() {
         var captured = 0
         val detail = repairDetail(allowedActions = listOf("complete"))
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { captured++ })
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithText("ảnh sau sửa chữa", substring = true, ignoreCase = false).assertExists()
-        composeRule.onNodeWithText("Thêm ảnh").performScrollTo().performClick()
+        composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(1, captured)
     }
 
