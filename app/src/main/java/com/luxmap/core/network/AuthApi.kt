@@ -1,6 +1,7 @@
 package com.luxmap.core.network
 
 import com.luxmap.feature.auth.data.AuthTokenResponseDto
+import com.luxmap.feature.auth.data.ForgotPasswordRequestDto
 import com.luxmap.feature.auth.data.GoogleLoginRequestDto
 import com.luxmap.feature.auth.data.LoginRequestDto
 import com.luxmap.feature.auth.data.LogoutRequestDto
@@ -32,5 +33,10 @@ interface AuthApi {
     @POST("api/v1/auth/logout")
     suspend fun logout(
         @Body body: LogoutRequestDto,
+    ): Response<Unit>
+
+    @POST("api/v1/auth/password/forgot")
+    suspend fun forgotPassword(
+        @Body body: ForgotPasswordRequestDto,
     ): Response<Unit>
 }
