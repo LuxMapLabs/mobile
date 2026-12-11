@@ -192,6 +192,21 @@ Nguồn: `docs/asset-maintenance.md` mục "Maintenance work orders — Run B" t
 - **BE đã xác nhận (2026-12-10):** lấy phiếu qua `GET /work-orders` và tài sản qua `GET /work-orders/{id}/assets?page_size=200` là đủ, không bắt buộc `/sync/bundle`. Nhãn thống nhất với Web và thông báo của BE là **"Bảo dưỡng"** (không dùng "Bảo trì"). BE chưa tạo phiếu bảo dưỡng trên server chung cho tới khi có bản app mới — báo BE khi PR #283 merge và có bản build.
 - **Đã thử trên máy thật (2026-12-10, SM-A075F, BE local nhánh PR #351):** tab Bảo trì, danh sách tài sản + chỉ đường, Bắt đầu, Hoàn thành online (server tạo 2 nhật ký, `performed_at` đúng giờ máy), nộp lúc offline rồi tự gửi khi có mạng (giờ hoàn thành là giờ bấm, không phải giờ đồng bộ), Quản lý trả về → thêm ảnh `observation` → nộp lại (không sinh nhật ký mới), Lịch sử. **Chưa thử thật:** Bắt đầu lúc offline (khi thử, kết nối `adb reverse` cũ vẫn sống nên lệnh vẫn tới server), banner "dữ liệu đã lưu" của danh sách tài sản, loại lệnh `UNKNOWN`.
 
+### Khai báo bộ đèn khi hoàn thành lệnh sửa chữa (REPAIR-FIXTURE-CHANGES) — THÊM 2026-12-11, đã code ở mobile
+
+Nguồn: `luxmap_backend` `dev`, PR #357, drift REPAIR-FIXTURE-CHANGES (RFC-1…13), `WorkOrderFixtureChanges.cs`. BE tự ký **SELF-SIGNED**. Plan: `docs/superpowers/plans/2026-12-11-repair-fixture-changes.md`.
+
+- Mỗi cột có sự cố (`detail.faults[].pole_id`) bắt buộc khai một trong `repaired_in_place` (Sửa tại chỗ) · `replaced` (Thay bộ đèn) · `installed_new` (Lắp mới) · `not_fixed` (Chưa sửa được). Nút nộp khoá tới khi mọi cột khai đủ (`fixtureDeclarationsReady()`).
+- Thay/lắp mới: `replaced_on` (mặc định hôm nay, từ ngày `assigned_at` tới hôm nay), hãng (bắt buộc, chip "Không rõ"), model, mã đèn, công suất 1–10000, số bóng 1–4 (điền sẵn từ bộ cũ), bảo hành 0–120 tháng (0 = không bảo hành, trống = chưa rõ), ảnh tem nhãn **hoặc** lý do. Bộ cũ còn bảo hành tới ngày thay thì nhắc mang về (không chặn). "Chưa sửa được" bắt buộc ghi chú. Hai cách còn lại chỉ gửi `pole_id`, `action`, `note`.
+- Bản nháp theo cột ở Room `local_repair_fixture_change` (khoá tài khoản + lệnh + cột, v43, `MIGRATION_42_43`); lúc Nộp chép vào payload `sync_queue` (`CompletionSyncPayload.fixtureChanges`). Máy không còn bản nháp thì nạp lại từ `detail.fixture_changes` (`seedFromServer`).
+- Ảnh tem nhãn: evidence `kind=fixture_label` gắn `pole_id` (`EvidenceRequest(kind, poleId)`), chỉ upload cho cột thay/lắp mới, phải lên server trước `complete`.
+- `/poles` có thêm `fixture_id`, `warranty_expiry`, `manufacturer`, `lamp_model` (4 cột mới ở `local_pole_list_item`). Hôm nay tải trước danh sách cột của lệnh sửa chữa `assigned`/`in_progress`. Chưa biết cột có bộ đèn hay không (offline, chưa từng tải) thì cho chọn cả thay lẫn lắp mới.
+- Lỗi theo cột (`FIXTURE_CHANGES_REQUIRED`, `FIXTURE_NOT_IN_SERVICE`, `FIXTURE_ALREADY_IN_SERVICE`, `FIXTURE_LABEL_REQUIRED`, `LAMP_CODE_TAKEN`, `VALIDATION_FAILED` có `pole_ids`): ghi mã lên đúng cột, báo cáo `failed`, chỉ cho "Sửa báo cáo", không "Gửi lại". So báo cáo khi gửi bị gián đoạn có so cả `fixture_changes`.
+- `performed_at` nay gửi cho cả lệnh sửa chữa.
+- Verify của BE đưa cột đã sửa/thay/lắp về "bình thường" với mốc `completed_at` (RFC-11); `fixture_changes` vẫn tuỳ chọn ở server tới khi bật `WorkOrders:RequireFixtureChanges` (RFC-12).
+- **Chưa làm (BE đợt sau, RFC-13):** cờ "cần đổi bảo hành", API bộ đèn đã gỡ, `installed_by_work_order_id`.
+- **Đã thử trên máy (2026-12-11, SM-A075F):** `Migration42To43Test`, `WorkOrderCompletionDaoTest`, `FixtureDeclarationSheetTest`, `WorkOrderDetailScreenTest` pass. Kiểm tay với BE local: xem mục kết quả bên dưới (điền sau khi thử).
+
 ### Bắt đầu/kết thúc sửa mạch trên lệnh sửa chữa (IOT-FEEDER-REPAIR) — THÊM 2026-12-01, đã code ở mobile
 
 Xác nhận bằng cách đọc source `luxmap_backend` (`dev`, commit `27a8067`, `WorkOrderFeederRepair.cs`, `docs/IOT-FEEDER-REPAIR.md`, drift IOT-FEEDER-REPAIR-1) và chạy thật trên máy SM-A075F với BE local. BE tự ghi là **SELF-SIGNED**, chờ maintainer review. Quyết định của chủ dự án (2026-12-01): **làm đúng theo BE đang có**, không thêm nghiệp vụ ở mobile.
