@@ -30,6 +30,11 @@ data class LogoutRequestDto(
     val refresh_token: String,
 )
 
+@Serializable
+data class ForgotPasswordRequestDto(
+    val email: String,
+)
+
 // AuthTokenResponse: exactly 4 fields, shared by both login and refresh.
 @Serializable
 data class AuthTokenResponseDto(

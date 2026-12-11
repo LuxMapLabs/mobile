@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.luxmap.core.ui.components.BottomNavBar
 import com.luxmap.core.ui.components.BottomNavItem
+import com.luxmap.feature.auth.ui.ForgotPasswordScreen
 import com.luxmap.feature.auth.ui.LoginScreen
 import com.luxmap.feature.auth.ui.SessionViewModel
 import com.luxmap.feature.history.ui.HistoryRoute
@@ -111,7 +112,7 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
     val sessionViewModel: SessionViewModel = hiltViewModel()
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
     LaunchedEffect(isLoggedIn, currentRoute) {
-        if (isLoggedIn == false && currentRoute != null && currentRoute != Routes.Login.route) {
+        if (isLoggedIn == false && currentRoute != null && currentRoute !in signedOutRoutes) {
             navController.navigate(Routes.Login.route) {
                 popUpTo(navController.graph.id) { inclusive = true }
             }
@@ -180,7 +181,11 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             popUpTo(Routes.Login.route) { inclusive = true }
                         }
                     },
+                    onForgotPassword = { navController.navigate(Routes.ForgotPassword.route) },
                 )
+            }
+            composable(Routes.ForgotPassword.route) {
+                ForgotPasswordScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.Home.route) {
                 HomeRoute(
@@ -484,3 +489,5 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
 }
+
+private val signedOutRoutes = setOf(Routes.Login.route, Routes.ForgotPassword.route)
