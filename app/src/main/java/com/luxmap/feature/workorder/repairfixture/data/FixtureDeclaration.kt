@@ -45,6 +45,7 @@ enum class FixtureField {
     LAMP_COUNT,
     WARRANTY,
     LABEL,
+    AFTER_PHOTO,
     NOTE,
 }
 
@@ -53,12 +54,14 @@ data class FixtureContext(
     val assignedOn: LocalDate?,
     val hasFixture: Boolean?,
     val hasLabelPhoto: Boolean,
+    val hasAfterPhoto: Boolean,
 )
 
 fun FixtureDeclaration.problems(context: FixtureContext): Set<FixtureField> =
     buildSet {
         if (note.trim().length > MAX_NOTE) add(FixtureField.NOTE)
         if (action == FixtureChangeAction.NOT_FIXED && note.isBlank()) add(FixtureField.NOTE)
+        if (action != FixtureChangeAction.NOT_FIXED && !context.hasAfterPhoto) add(FixtureField.AFTER_PHOTO)
         if (!action.installsFixture) return@buildSet
         if (action == FixtureChangeAction.REPLACED && context.hasFixture == false) add(FixtureField.ACTION)
         if (action == FixtureChangeAction.INSTALLED_NEW && context.hasFixture == true) add(FixtureField.ACTION)

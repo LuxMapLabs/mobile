@@ -12,7 +12,13 @@ import java.time.LocalDate
 class FixtureDeclarationRulesTest {
     private val today = LocalDate.of(2026, 12, 11)
     private val context =
-        FixtureContext(today, assignedOn = LocalDate.of(2026, 12, 9), hasFixture = true, hasLabelPhoto = true)
+        FixtureContext(
+            today,
+            assignedOn = LocalDate.of(2026, 12, 9),
+            hasFixture = true,
+            hasLabelPhoto = true,
+            hasAfterPhoto = true,
+        )
 
     private fun replaced() =
         FixtureDeclaration(
@@ -104,6 +110,23 @@ class FixtureDeclarationRulesTest {
         assertEquals(
             emptySet<FixtureField>(),
             replaced().copy(action = FixtureChangeAction.INSTALLED_NEW).problems(unknown),
+        )
+    }
+
+    @Test
+    fun `every action but not fixed needs an after photo of the pole`() {
+        val noAfter = context.copy(hasAfterPhoto = false)
+        assertEquals(
+            setOf(FixtureField.AFTER_PHOTO),
+            FixtureDeclaration("P-1", FixtureChangeAction.REPAIRED_IN_PLACE).problems(noAfter),
+        )
+        assertTrue(FixtureField.AFTER_PHOTO in replaced().problems(noAfter))
+        assertTrue(
+            FixtureDeclaration(
+                "P-1",
+                FixtureChangeAction.NOT_FIXED,
+                note = "Thiếu xe nâng",
+            ).problems(noAfter).isEmpty(),
         )
     }
 

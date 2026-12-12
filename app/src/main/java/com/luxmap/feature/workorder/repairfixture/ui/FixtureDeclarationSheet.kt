@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +43,7 @@ import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
@@ -67,8 +69,10 @@ fun FixtureDeclarationSheet(
     today: LocalDate,
     contextFor: (FixtureDeclaration) -> FixtureContext,
     labelPhotos: List<LocalWorkOrderEvidenceEntity>,
-    onCaptureLabel: (FixtureDeclaration) -> Unit,
-    onRemoveLabel: (String) -> Unit,
+    beforePhotos: List<LocalWorkOrderEvidenceEntity>,
+    afterPhotos: List<LocalWorkOrderEvidenceEntity>,
+    onCapture: (EvidenceKind, FixtureDeclaration) -> Unit,
+    onRemovePhoto: (String) -> Unit,
     onSave: (FixtureDeclaration) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -105,6 +109,8 @@ fun FixtureDeclarationSheet(
             if (current != null && current.action.installsFixture) {
                 FixtureFields(
                     draft = current,
+                    earliest = contextFor(current).assignedOn,
+                    today = today,
                     problems = problems,
                     onChange = { draft = it },
                 )
@@ -114,8 +120,8 @@ fun FixtureDeclarationSheet(
                         required = !labelUnavailable,
                         photos = labelPhotos,
                         editable = true,
-                        onAdd = { onCaptureLabel(current) },
-                        onRemove = onRemoveLabel,
+                        onAdd = { onCapture(EvidenceKind.FIXTURE_LABEL, current) },
+                        onRemove = onRemovePhoto,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -144,6 +150,27 @@ fun FixtureDeclarationSheet(
                 }
                 if (current.oldFixtureStillUnderWarranty(pole?.warrantyExpiry)) {
                     WarrantyReminder(pole?.warrantyExpiry.orEmpty())
+                }
+            }
+            if (current != null) {
+                CompletionEvidenceSection(
+                    title = "Ảnh trước sửa chữa",
+                    required = false,
+                    photos = beforePhotos,
+                    editable = true,
+                    onAdd = { onCapture(EvidenceKind.BEFORE, current) },
+                    onRemove = onRemovePhoto,
+                )
+                if (current.action != FixtureChangeAction.NOT_FIXED) {
+                    CompletionEvidenceSection(
+                        title = "Ảnh sau sửa chữa",
+                        required = true,
+                        photos = afterPhotos,
+                        editable = true,
+                        onAdd = { onCapture(EvidenceKind.AFTER, current) },
+                        onRemove = onRemovePhoto,
+                    )
+                    if (FixtureField.AFTER_PHOTO in problems) ErrorText(FixtureField.AFTER_PHOTO.message())
                 }
             }
             if (current != null) {
@@ -182,6 +209,8 @@ fun FixtureDeclarationSheet(
 @Composable
 private fun FixtureFields(
     draft: FixtureDeclaration,
+    earliest: LocalDate?,
+    today: LocalDate,
     problems: Set<FixtureField>,
     onChange: (FixtureDeclaration) -> Unit,
 ) {
@@ -204,6 +233,8 @@ private fun FixtureFields(
         val state =
             rememberDatePickerState(
                 initialSelectedDateMillis = draft.replacedOn?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+                yearRange = (earliest?.year ?: today.year)..today.year,
+                selectableDates = ReplacementDates(earliest, today),
             )
         DatePickerDialog(
             onDismissRequest = { picking = false },
@@ -344,6 +375,20 @@ private fun switchAction(
     if (current == null) return newDeclaration(poleId, action, pole, today)
     if (current.action.installsFixture && action.installsFixture) return current.copy(action = action)
     return newDeclaration(current.poleId, action, pole, today).copy(note = current.note)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class ReplacementDates(
+    private val earliest: LocalDate?,
+    private val today: LocalDate,
+) : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+        val date = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
+        return date <= today && (earliest == null || date >= earliest)
+    }
+
+    override fun isSelectableYear(year: Int): Boolean =
+        year <= today.year && (earliest == null || year >= earliest.year)
 }
 
 private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")

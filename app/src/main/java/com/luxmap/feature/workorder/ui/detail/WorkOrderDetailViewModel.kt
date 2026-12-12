@@ -77,6 +77,7 @@ class WorkOrderDetailViewModel
         private val poleLabelsState = MutableStateFlow(OrderPoleLabels())
         private val orderPolesState = MutableStateFlow<List<PoleListItem>>(emptyList())
         private val serverLabelPoleIds = MutableStateFlow<Set<String>>(emptySet())
+        private val serverAfterPoleIds = MutableStateFlow<Set<String>>(emptySet())
 
         private val _startedSurveyWorkOrderId = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val startedSurveyWorkOrderId: SharedFlow<String> = _startedSurveyWorkOrderId.asSharedFlow()
@@ -147,9 +148,11 @@ class WorkOrderDetailViewModel
                 val cached = evidenceRepository.cached(workOrderId)
                 serverAfterEvidenceCount.value = cached.count { it.kind == "after" }
                 serverLabelPoleIds.value = cached.labelPoleIds()
+                serverAfterPoleIds.value = cached.afterPoleIds()
                 val fresh = evidenceRepository.refresh(workOrderId)
                 serverAfterEvidenceCount.value = fresh.count { it.kind == "after" }
                 serverLabelPoleIds.value = fresh.labelPoleIds()
+                serverAfterPoleIds.value = fresh.afterPoleIds()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpException) {
@@ -268,8 +271,11 @@ class WorkOrderDetailViewModel
                             repairFixtureRepository.observe(workOrderId),
                             orderPolesState,
                             serverLabelPoleIds,
+                            serverAfterPoleIds,
                             completionRepository.observeSubmissionError(workOrderId),
-                        ) { declarations, poles, labels, error -> FixtureData(declarations, poles, labels, error) },
+                        ) { declarations, poles, labels, afters, error ->
+                            FixtureData(declarations, poles, labels, afters, error)
+                        },
                     ) { data, fixtures -> data to fixtures }
                     .collect { (withObservations, fixtures) ->
                         val (serverData, observationPoleIds) = withObservations
@@ -298,6 +304,7 @@ class WorkOrderDetailViewModel
                                     fixtureDeclarations = fixtures.declarations,
                                     orderPoles = fixtures.poles,
                                     serverLabelPoleIds = fixtures.labelPoleIds,
+                                    serverAfterPoleIds = fixtures.afterPoleIds,
                                     submissionError = fixtures.submissionError,
                                     today = serverToday(),
                                 ) ?: WorkOrderDetailUiState.Success(
@@ -314,6 +321,7 @@ class WorkOrderDetailViewModel
                                     fixtureDeclarations = fixtures.declarations,
                                     orderPoles = fixtures.poles,
                                     serverLabelPoleIds = fixtures.labelPoleIds,
+                                    serverAfterPoleIds = fixtures.afterPoleIds,
                                     submissionError = fixtures.submissionError,
                                     today = serverToday(),
                                 )
@@ -594,7 +602,7 @@ class WorkOrderDetailViewModel
             viewModelScope.launch { repairFixtureRepository.save(workOrderId, declaration) }
         }
 
-        fun captureFixtureLabel(
+        fun captureFixturePhoto(
             declaration: FixtureDeclaration,
             onReady: () -> Unit,
         ) {
@@ -722,8 +730,12 @@ private data class FixtureData(
     val declarations: List<FixtureDeclaration>,
     val poles: List<PoleListItem>,
     val labelPoleIds: Set<String>,
+    val afterPoleIds: Set<String>,
     val submissionError: String?,
 )
 
 private fun List<EvidenceItemDto>.labelPoleIds(): Set<String> =
     filter { it.kind == "fixture_label" }.mapNotNull { it.poleId }.toSet()
+
+private fun List<EvidenceItemDto>.afterPoleIds(): Set<String> =
+    filter { it.kind == "after" }.mapNotNull { it.poleId }.toSet()
