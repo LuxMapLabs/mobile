@@ -54,6 +54,8 @@ data class PoleDetailFixtureDto(
     @SerialName("rated_lifetime_hours") val ratedLifetimeHours: Double? = null,
     @SerialName("total_on_hours") val totalOnHours: Double? = null,
     @SerialName("remaining_lifetime_hours") val remainingLifetimeHours: Double? = null,
+    @SerialName("fixture_id") val fixtureId: String? = null,
+    val manufacturer: String? = null,
 )
 
 @Serializable
