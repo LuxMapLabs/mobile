@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.luxmap.feature.workorder.data.EvidenceKind
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import com.luxmap.feature.workorder.repairfixture.data.problems
 import com.luxmap.feature.workorder.repairfixture.data.toDeclaration
@@ -15,8 +17,8 @@ import com.luxmap.feature.workorder.repairfixture.ui.RepairFixtureSection
 internal fun RepairFixtureBlock(
     state: WorkOrderDetailUiState.Success,
     onSave: (FixtureDeclaration) -> Unit,
-    onCaptureLabel: (String, FixtureDeclaration) -> Unit,
-    onRemoveLabel: (String) -> Unit,
+    onCapture: (EvidenceKind, String, FixtureDeclaration) -> Unit,
+    onRemovePhoto: (String) -> Unit,
 ) {
     val poleIds = state.fixturePoleIds()
     if (poleIds.isEmpty()) return
@@ -46,13 +48,18 @@ internal fun RepairFixtureBlock(
         pole = state.orderPoles.firstOrNull { it.poleId == poleId },
         today = state.today,
         contextFor = { state.fixtureContext(it.poleId) },
-        labelPhotos =
-            state.localEvidence.filter {
-                it.kind == "fixture_label" && it.poleId == poleId && it.uploadStatus != "superseded"
-            },
-        onCaptureLabel = { onCaptureLabel(poleId, it) },
-        onRemoveLabel = onRemoveLabel,
+        labelPhotos = state.polePhotos(poleId, EvidenceKind.FIXTURE_LABEL),
+        beforePhotos = state.polePhotos(poleId, EvidenceKind.BEFORE),
+        afterPhotos = state.polePhotos(poleId, EvidenceKind.AFTER),
+        onCapture = { kind, declaration -> onCapture(kind, poleId, declaration) },
+        onRemovePhoto = onRemovePhoto,
         onSave = onSave,
         onDismiss = { editing = null },
     )
 }
+
+private fun WorkOrderDetailUiState.Success.polePhotos(
+    poleId: String,
+    kind: EvidenceKind,
+): List<LocalWorkOrderEvidenceEntity> =
+    localEvidence.filter { it.kind == kind.wireValue && it.poleId == poleId && it.uploadStatus != "superseded" }

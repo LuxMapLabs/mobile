@@ -602,7 +602,7 @@ class WorkOrderDetailViewModel
             viewModelScope.launch { repairFixtureRepository.save(workOrderId, declaration) }
         }
 
-        fun captureFixtureLabel(
+        fun captureFixturePhoto(
             declaration: FixtureDeclaration,
             onReady: () -> Unit,
         ) {

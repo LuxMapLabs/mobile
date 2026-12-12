@@ -249,12 +249,12 @@ fun WorkOrderDetailRoute(
                 RepairFixtureBlock(
                     state = state,
                     onSave = viewModel::saveFixtureDeclaration,
-                    onCaptureLabel = { poleId, declaration ->
-                        viewModel.captureFixtureLabel(declaration) {
-                            evidenceRequest = EvidenceRequest(EvidenceKind.FIXTURE_LABEL, poleId)
+                    onCapture = { kind, poleId, declaration ->
+                        viewModel.captureFixturePhoto(declaration) {
+                            evidenceRequest = EvidenceRequest(kind, poleId)
                         }
                     },
-                    onRemoveLabel = viewModel::removeEvidence,
+                    onRemovePhoto = viewModel::removeEvidence,
                 )
             }
         },
@@ -968,12 +968,13 @@ private fun WorkOrderDetailContent(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                val photos = state.localEvidence.filter { it.kind == "after" }
-                val beforePhotos = state.localEvidence.filter { it.kind == "before" }
+                val photos = state.localEvidence.filter { it.kind == "after" && it.poleId == null }
+                val beforePhotos = state.localEvidence.filter { it.kind == "before" && it.poleId == null }
                 if (canComplete || photos.isNotEmpty() || beforePhotos.isNotEmpty()) {
                     RepairCompletionSection(
                         beforePhotos = beforePhotos,
                         photos = photos,
+                        photosPerPole = state.repairPhotosPerPole(),
                         reportNote = state.reportNote,
                         materialsUsed = state.materialsUsed,
                         materialsNote = detail.materialsNote,

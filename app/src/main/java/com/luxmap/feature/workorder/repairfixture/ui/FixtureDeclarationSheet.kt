@@ -42,6 +42,7 @@ import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
@@ -67,8 +68,10 @@ fun FixtureDeclarationSheet(
     today: LocalDate,
     contextFor: (FixtureDeclaration) -> FixtureContext,
     labelPhotos: List<LocalWorkOrderEvidenceEntity>,
-    onCaptureLabel: (FixtureDeclaration) -> Unit,
-    onRemoveLabel: (String) -> Unit,
+    beforePhotos: List<LocalWorkOrderEvidenceEntity>,
+    afterPhotos: List<LocalWorkOrderEvidenceEntity>,
+    onCapture: (EvidenceKind, FixtureDeclaration) -> Unit,
+    onRemovePhoto: (String) -> Unit,
     onSave: (FixtureDeclaration) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -114,8 +117,8 @@ fun FixtureDeclarationSheet(
                         required = !labelUnavailable,
                         photos = labelPhotos,
                         editable = true,
-                        onAdd = { onCaptureLabel(current) },
-                        onRemove = onRemoveLabel,
+                        onAdd = { onCapture(EvidenceKind.FIXTURE_LABEL, current) },
+                        onRemove = onRemovePhoto,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -144,6 +147,27 @@ fun FixtureDeclarationSheet(
                 }
                 if (current.oldFixtureStillUnderWarranty(pole?.warrantyExpiry)) {
                     WarrantyReminder(pole?.warrantyExpiry.orEmpty())
+                }
+            }
+            if (current != null) {
+                CompletionEvidenceSection(
+                    title = "Ảnh trước sửa chữa",
+                    required = false,
+                    photos = beforePhotos,
+                    editable = true,
+                    onAdd = { onCapture(EvidenceKind.BEFORE, current) },
+                    onRemove = onRemovePhoto,
+                )
+                if (current.action != FixtureChangeAction.NOT_FIXED) {
+                    CompletionEvidenceSection(
+                        title = "Ảnh sau sửa chữa",
+                        required = true,
+                        photos = afterPhotos,
+                        editable = true,
+                        onAdd = { onCapture(EvidenceKind.AFTER, current) },
+                        onRemove = onRemovePhoto,
+                    )
+                    if (FixtureField.AFTER_PHOTO in problems) ErrorText(FixtureField.AFTER_PHOTO.message())
                 }
             }
             if (current != null) {

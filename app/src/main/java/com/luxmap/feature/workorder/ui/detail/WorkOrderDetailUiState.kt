@@ -113,6 +113,14 @@ fun WorkOrderDetailUiState.Success.fixtureDeclarationsReady(): Boolean =
             declaration.problems(fixtureContext(poleId)).isEmpty()
     }
 
+fun WorkOrderDetailUiState.Success.repairPhotosPerPole(): Boolean {
+    val poleIds = fixturePoleIds()
+    if (poleIds.isEmpty()) return false
+    return !poleIds.all { poleId ->
+        fixtureDeclarations.any { it.poleId == poleId && it.action == FixtureChangeAction.NOT_FIXED }
+    }
+}
+
 data class FixtureOutcomeCounts(val fixed: Int, val notFixed: Int)
 
 fun WorkOrderDetailUiState.Success.fixtureOutcomeCounts(): FixtureOutcomeCounts {

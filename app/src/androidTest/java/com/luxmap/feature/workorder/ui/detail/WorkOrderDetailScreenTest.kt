@@ -533,6 +533,7 @@ class WorkOrderDetailScreenTest {
                 detail = repairDetail(allowedActions = listOf("complete")),
                 reportNote = "Đã sửa chữa và kiểm tra đèn",
                 serverAfterEvidenceCount = 2,
+                serverAfterPoleIds = setOf("POLE-0047"),
                 fixtureDeclarations =
                     listOf(
                         com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration(
@@ -551,7 +552,7 @@ class WorkOrderDetailScreenTest {
     fun a_repair_offers_an_optional_before_photo_above_the_after_photo() {
         var before = 0
         var after = 0
-        val detail = repairDetail(allowedActions = listOf("complete"))
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(
             uiState = WorkOrderDetailUiState.Success(detail = detail),
             onCaptureEvidence = { after++ },
@@ -566,12 +567,24 @@ class WorkOrderDetailScreenTest {
     @Test
     fun a_repair_with_complete_allowed_shows_the_add_tile_and_the_unmet_requirement() {
         var captured = 0
-        val detail = repairDetail(allowedActions = listOf("complete"))
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { captured++ })
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithText("ảnh sau sửa chữa", substring = true, ignoreCase = false).assertExists()
         composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(1, captured)
+    }
+
+    @Test
+    fun a_repair_with_fault_poles_takes_photos_per_pole_and_keeps_old_unassigned_ones_apart() {
+        val unassigned =
+            LocalWorkOrderEvidenceEntity("A-9", "WO-1042", "after", "/f", java.time.Instant.EPOCH, 0.0, 0.0, "draft")
+        val detail = repairDetail(allowedActions = listOf("complete"))
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localEvidence = listOf(unassigned)))
+        composeRule.onNodeWithText("0/1 bắt buộc").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Ảnh chưa gắn cột").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Thêm ảnh").assertDoesNotExist()
     }
 
     @Test
@@ -587,7 +600,7 @@ class WorkOrderDetailScreenTest {
 
     @Test
     fun a_repair_in_progress_lists_only_the_real_completion_fields_without_fake_steps() {
-        val detail = repairDetail(allowedActions = listOf("complete"))
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("0/2 bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()

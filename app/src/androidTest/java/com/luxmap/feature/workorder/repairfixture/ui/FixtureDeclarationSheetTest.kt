@@ -4,12 +4,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import org.junit.Assert.assertEquals
@@ -24,6 +26,7 @@ class FixtureDeclarationSheetTest {
     private val today = LocalDate.of(2026, 12, 11)
     private val saved = mutableListOf<FixtureDeclaration>()
     private var dismissed = 0
+    private val captured = mutableListOf<EvidenceKind>()
 
     private fun show(pole: PoleListItem? = PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1)) {
         rule.setContent {
@@ -44,8 +47,10 @@ class FixtureDeclarationSheetTest {
                         )
                     },
                     labelPhotos = emptyList(),
-                    onCaptureLabel = {},
-                    onRemoveLabel = {},
+                    beforePhotos = emptyList(),
+                    afterPhotos = emptyList(),
+                    onCapture = { kind, _ -> captured += kind },
+                    onRemovePhoto = {},
                     onSave = { saved += it },
                     onDismiss = { dismissed++ },
                 )
@@ -104,5 +109,23 @@ class FixtureDeclarationSheetTest {
         rule.onNodeWithText("Thay bộ đèn").performClick()
         rule.onNodeWithText("Không chụp được tem nhãn").performScrollTo().performClick()
         rule.onNodeWithText("Lý do").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aRepairedPoleTakesBeforeAndAfterPhotosOfItsOwn() {
+        show()
+        rule.onNodeWithText("Sửa tại chỗ").performClick()
+        rule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText("Thêm ảnh")[0].performScrollTo().performClick()
+        rule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
+        assertEquals(listOf(EvidenceKind.BEFORE, EvidenceKind.AFTER), captured)
+    }
+
+    @Test
+    fun aPoleNotFixedHasNoAfterPhoto() {
+        show()
+        rule.onNodeWithText("Chưa sửa được").performClick()
+        rule.onNodeWithContentDescription("Ảnh trước sửa chữa").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertDoesNotExist()
     }
 }

@@ -111,6 +111,15 @@ class RepairFixtureSubmitGateTest {
     }
 
     @Test
+    fun `photos move to the poles unless every fault pole is not fixed`() {
+        val notFixed = { id: String -> FixtureDeclaration(id, FixtureChangeAction.NOT_FIXED, note = "Thiếu xe nâng") }
+        assertTrue(state(emptyList()).repairPhotosPerPole())
+        assertTrue(state(listOf(notFixed("P-1"))).repairPhotosPerPole())
+        assertFalse(state(listOf(notFixed("P-1"), notFixed("P-2"))).repairPhotosPerPole())
+        assertFalse(state(emptyList()).copy(detail = detail.copy(faults = emptyList())).repairPhotosPerPole())
+    }
+
+    @Test
     fun `a fixture error hides resend`() {
         val failed =
             state(
