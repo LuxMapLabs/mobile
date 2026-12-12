@@ -161,10 +161,11 @@ class CompleteWorkOrderSyncHandler
             } catch (e: HttpException) {
                 val error = e.errorBodyOrNull()
                 when {
-                    e.code() == 409 && error?.code == "AFTER_EVIDENCE_REQUIRED" -> {
+                    e.code() == 409 && error?.code == AFTER_EVIDENCE_REQUIRED &&
+                        (payload.fixtureChanges == null || error.poleIds().isEmpty()) -> {
                         evidenceRepository.invalidate(payload.workOrderId)
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
-                        SyncOpResult.Failed("AFTER_EVIDENCE_REQUIRED")
+                        SyncOpResult.Failed(AFTER_EVIDENCE_REQUIRED)
                     }
                     e.code() == 409 && error?.code == POLE_EVIDENCE_REQUIRED -> {
                         poleGpsRepository.markPhotosMissingOnServer(payload.workOrderId, error.poleIds())
@@ -177,7 +178,9 @@ class CompleteWorkOrderSyncHandler
                         SyncOpResult.RetryLater
                     }
                     payload.fixtureChanges != null && error != null && error.isFixtureReportError() -> {
-                        if (error.code == FIXTURE_LABEL_REQUIRED) evidenceRepository.invalidate(payload.workOrderId)
+                        if (error.code == FIXTURE_LABEL_REQUIRED || error.code == AFTER_EVIDENCE_REQUIRED) {
+                            evidenceRepository.invalidate(payload.workOrderId)
+                        }
                         val poleCode = error.field()?.let { "${error.code}:$it" } ?: error.code
                         repairFixtures.markServerErrors(payload.workOrderId, poleCode, error.poleIds())
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
@@ -228,6 +231,8 @@ internal const val POLE_EVIDENCE_REQUIRED = "POLE_EVIDENCE_REQUIRED"
 
 internal const val FIXTURE_LABEL_REQUIRED = "FIXTURE_LABEL_REQUIRED"
 
+internal const val AFTER_EVIDENCE_REQUIRED = "AFTER_EVIDENCE_REQUIRED"
+
 internal val FIXTURE_REPORT_ERRORS =
     setOf(
         "FIXTURE_CHANGES_REQUIRED",
@@ -243,7 +248,8 @@ internal val REOPEN_ONLY_ERRORS = FIXTURE_REPORT_ERRORS + POLE_EVIDENCE_REQUIRED
 private fun ApiErrorBody.field(): String? = ((details as? JsonObject)?.get("field") as? JsonPrimitive)?.contentOrNull
 
 private fun ApiErrorBody.isFixtureReportError(): Boolean =
-    code in FIXTURE_REPORT_ERRORS && (code != "VALIDATION_FAILED" || poleIds().isNotEmpty())
+    (code in FIXTURE_REPORT_ERRORS && (code != "VALIDATION_FAILED" || poleIds().isNotEmpty())) ||
+        (code == AFTER_EVIDENCE_REQUIRED && poleIds().isNotEmpty())
 
 private fun ApiErrorBody.poleIds(): List<String> =
     ((details as? JsonObject)?.get("pole_ids") as? JsonArray)

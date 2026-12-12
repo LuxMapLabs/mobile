@@ -37,6 +37,7 @@ fun fixtureServerErrorMessage(code: String): String {
         "FIXTURE_NOT_IN_SERVICE" -> "Cột không còn bộ đèn đang lắp. Hãy chọn \"Lắp mới\"."
         "FIXTURE_ALREADY_IN_SERVICE" -> "Cột đã có bộ đèn. Hãy chọn \"Thay bộ đèn\"."
         "FIXTURE_LABEL_REQUIRED" -> "Máy chủ chưa nhận ảnh tem nhãn. Chụp lại hoặc ghi lý do."
+        "AFTER_EVIDENCE_REQUIRED" -> "Máy chủ chưa nhận ảnh sau sửa chữa của cột này. Chụp ảnh sau rồi lưu lại."
         "LAMP_CODE_TAKEN" -> "Mã đèn đã được dùng ở cột khác trong xã."
         else -> "Thông tin khai báo chưa hợp lệ. Kiểm tra ngày thay và các số liệu."
     }

@@ -680,6 +680,32 @@ class CompleteWorkOrderSyncHandlerTest {
         }
 
     @Test
+    fun `a missing after photo of a pole marks that pole and blocks a plain resend`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws fixtureError(409, "AFTER_EVIDENCE_REQUIRED", listOf("P-1"))
+
+            val result = fixtureHandler(api).handle(fixturePayload())
+
+            assertEquals(SyncOpResult.Failed("AFTER_EVIDENCE_REQUIRED"), result)
+            coVerify { fixtureEvidence.invalidate("WO-1") }
+            coVerify { fixtureRepository.markServerErrors("WO-1", "AFTER_EVIDENCE_REQUIRED", listOf("P-1")) }
+            coVerify { fixtureDao.updateCompletionSubmitStatus("WO-1", "failed") }
+        }
+
+    @Test
+    fun `a missing after photo of the whole order marks no pole`() =
+        runTest {
+            val api = orderApi()
+            coEvery { api.complete("WO-1", any()) } throws fixtureError(409, "AFTER_EVIDENCE_REQUIRED", emptyList())
+
+            val result = fixtureHandler(api).handle(fixturePayload())
+
+            assertEquals(SyncOpResult.Failed("AFTER_EVIDENCE_REQUIRED"), result)
+            coVerify(exactly = 0) { fixtureRepository.markServerErrors(any(), any(), any()) }
+        }
+
+    @Test
     fun `a per-pole validation error marks the pole`() =
         runTest {
             val api = orderApi()
