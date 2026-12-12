@@ -261,6 +261,10 @@ private fun FixtureInfoSection(detail: PoleDetail) {
         SpecRow(label = "Tuyến", value = detail.segmentName ?: "Chưa gán")
         SpecRow(label = "Nguồn cấp", value = powerSourceLabel(detail.powerSource))
         SpecRow(label = "Bộ đèn", value = fixtureLabel(detail))
+        if (detail.fixtureType != null) {
+            SpecRow(label = "Hãng", value = detail.manufacturer ?: "—")
+            SpecRow(label = "Mã bộ đèn", value = detail.fixtureId ?: "—")
+        }
         SpecRow(
             label = "Tọa độ GPS",
             value =
