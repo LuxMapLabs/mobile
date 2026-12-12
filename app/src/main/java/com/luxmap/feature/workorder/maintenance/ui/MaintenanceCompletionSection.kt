@@ -26,7 +26,6 @@ internal fun MaintenanceCompletionSection(
     locked: Boolean,
     onReportNoteChanged: (String) -> Unit,
     onMaterialsUsedChanged: (String) -> Unit,
-    onCaptureEvidence: () -> Unit,
     onRemoveEvidence: (String) -> Unit,
 ) {
     val noteValid = reportNote.trim().length >= MIN_REPORT_NOTE_LENGTH
@@ -41,18 +40,21 @@ internal fun MaintenanceCompletionSection(
                 placeholder = "VD: Vệ sinh tủ, siết lại đầu cốt, node hoạt động bình thường",
                 locked = locked,
             )
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = Spacing.lg),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            CompletionEvidenceSection(
-                title = "Ảnh hiện trường",
-                required = false,
-                photos = photos,
-                editable = !locked,
-                onAdd = onCaptureEvidence,
-                onRemove = onRemoveEvidence,
-            )
+            if (photos.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = Spacing.lg),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                CompletionEvidenceSection(
+                    title = "Ảnh chưa gắn tài sản",
+                    required = false,
+                    photos = photos,
+                    editable = !locked,
+                    canAdd = false,
+                    onAdd = {},
+                    onRemove = onRemoveEvidence,
+                )
+            }
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = Spacing.lg),
                 color = MaterialTheme.colorScheme.outlineVariant,
