@@ -12,6 +12,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.ui.detail.faultTypeLabel
 
 private val OUTCOME_SEGMENTS =
@@ -33,7 +34,12 @@ internal fun InspectionSection(
     onReportNoteChanged: (String) -> Unit,
     onOpenPoleOnMap: ((poleId: String, lat: Double, lng: Double) -> Unit)? = null,
     poleCodes: Map<String, String> = emptyMap(),
+    photosOf: (poleId: String) -> List<LocalWorkOrderEvidenceEntity> = { emptyList() },
+    photosEditable: Boolean = false,
+    onCapturePolePhoto: (poleId: String) -> Unit = {},
+    onRemovePhoto: (String) -> Unit = {},
 ) {
+    val photoFaultIds = faults.filter { it.poleId != null }.distinctBy { it.poleId }.map { it.faultId }.toSet()
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         FaultListCard(
             title = "Sự cố cần kiểm tra",
@@ -60,6 +66,22 @@ internal fun InspectionSection(
                 } else {
                     fault.inspectionOutcome?.let { outcome ->
                         FaultFooter { InspectionOutcomeBadge(outcome) }
+                    }
+                }
+                val poleId = fault.poleId
+                if (poleId != null && fault.faultId in photoFaultIds) {
+                    val photos = photosOf(poleId)
+                    if (photosEditable || photos.isNotEmpty()) {
+                        FaultFooter {
+                            CompletionEvidenceSection(
+                                title = "Ảnh cột ${poleCodes[poleId] ?: poleId}",
+                                required = false,
+                                photos = photos,
+                                editable = photosEditable,
+                                onAdd = { onCapturePolePhoto(poleId) },
+                                onRemove = onRemovePhoto,
+                            )
+                        }
                     }
                 }
             },
