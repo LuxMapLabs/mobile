@@ -71,7 +71,8 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
         "repair" -> noteValid && hasAfterEvidence() && fixtureDeclarationsReady()
         "inspection" ->
             noteValid && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
-        "maintenance" -> noteValid && reportNote.trim().length <= MAX_REPORT_NOTE_LENGTH
+        "maintenance" ->
+            noteValid && reportNote.trim().length <= MAX_REPORT_NOTE_LENGTH && unsentPhotosWithoutAsset() == 0
         "pole_gps_update" ->
             noteValid &&
                 poleMeasurements.any {
@@ -81,6 +82,11 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
         else -> false
     }
 }
+
+fun WorkOrderDetailUiState.Success.unsentPhotosWithoutAsset(): Int =
+    localEvidence.count {
+        it.kind == "observation" && it.assetId == null && it.uploadStatus != "synced" && it.uploadStatus != "superseded"
+    }
 
 private val serverZone: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 

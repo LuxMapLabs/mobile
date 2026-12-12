@@ -38,6 +38,8 @@ class EvidenceCaptureViewModel
             EvidenceKind.entries.firstOrNull { it.wireValue == savedStateHandle.get<String>("kind") }
                 ?: EvidenceKind.AFTER
         private var poleId: String? = savedStateHandle.get<String>(POLE_ID_KEY)
+        private var assetKind: String? = savedStateHandle.get<String>(ASSET_KIND_KEY)
+        private var assetId: String? = savedStateHandle.get<String>(ASSET_ID_KEY)
         var clientOpId: String =
             savedStateHandle.get<String>("cameraOperationId") ?: UUID.randomUUID().toString().also {
                 savedStateHandle["cameraOperationId"] = it
@@ -50,10 +52,16 @@ class EvidenceCaptureViewModel
         fun beginCapture(
             captureKind: EvidenceKind,
             capturePoleId: String? = null,
+            captureAssetKind: String? = null,
+            captureAssetId: String? = null,
         ) {
             kind = captureKind
             poleId = capturePoleId
+            assetKind = captureAssetKind
+            assetId = captureAssetId
             savedStateHandle[POLE_ID_KEY] = capturePoleId
+            savedStateHandle[ASSET_KIND_KEY] = captureAssetKind
+            savedStateHandle[ASSET_ID_KEY] = captureAssetId
             clientOpId = UUID.randomUUID().toString().also { savedStateHandle["cameraOperationId"] = it }
             missingLocation.forEach { it.file.delete() }
             missingLocation.clear()
@@ -161,6 +169,8 @@ class EvidenceCaptureViewModel
                 lng = coordinates.second,
                 capturedAt = capturedAt,
                 poleId = poleId,
+                assetKind = assetKind,
+                assetId = assetId,
             )
         }
 
@@ -192,3 +202,5 @@ private const val MAX_EVIDENCE_BYTES = 16L * 1024 * 1024
 private data class PendingCameraPhoto(val file: File, val capturedAt: Instant)
 
 private const val POLE_ID_KEY = "evidencePoleId"
+private const val ASSET_KIND_KEY = "evidenceAssetKind"
+private const val ASSET_ID_KEY = "evidenceAssetId"

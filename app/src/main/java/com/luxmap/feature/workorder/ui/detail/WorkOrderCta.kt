@@ -155,6 +155,8 @@ internal fun workOrderCtaState(
                         state.reportNote.trim().length < 10 -> "Cần ghi chú kết quả tối thiểu 10 ký tự"
                         state.reportNote.trim().length > MAX_REPORT_NOTE_LENGTH ->
                             "Ghi chú kết quả tối đa $MAX_REPORT_NOTE_LENGTH ký tự"
+                        state.unsentPhotosWithoutAsset() > 0 ->
+                            "Xoá ảnh chưa gắn tài sản rồi chụp lại ở từng tài sản"
                         else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
                     },
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,

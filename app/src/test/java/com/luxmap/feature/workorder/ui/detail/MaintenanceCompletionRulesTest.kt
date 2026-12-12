@@ -1,10 +1,12 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 class MaintenanceCompletionRulesTest {
     private val detail =
@@ -28,6 +30,38 @@ class MaintenanceCompletionRulesTest {
         assertTrue(state("Đã vệ sinh tủ và siết đầu cốt").canSubmit())
         assertTrue(state("x".repeat(MAX_REPORT_NOTE_LENGTH)).canSubmit())
         assertFalse(state("x".repeat(MAX_REPORT_NOTE_LENGTH + 1)).canSubmit())
+    }
+
+    @Test
+    fun `an unsent photo without an asset blocks the report until it is removed`() {
+        fun photo(
+            id: String,
+            status: String,
+            assetId: String?,
+        ) = LocalWorkOrderEvidenceEntity(
+            id,
+            "WO-9",
+            "observation",
+            "/f",
+            Instant.EPOCH,
+            0.0,
+            0.0,
+            status,
+            assetKind = assetId?.let { "cabinet" },
+            assetId = assetId,
+        )
+        val note = "Đã vệ sinh tủ và siết đầu cốt"
+        val blocked =
+            state(
+                note,
+            ).copy(localEvidence = listOf(photo("A", "draft", null), photo("B", "draft", "CAB-001")))
+        assertEquals(1, blocked.unsentPhotosWithoutAsset())
+        assertFalse(blocked.canSubmit())
+        val uploaded =
+            state(
+                note,
+            ).copy(localEvidence = listOf(photo("A", "synced", null), photo("B", "draft", "CAB-001")))
+        assertTrue(uploaded.canSubmit())
     }
 
     @Test

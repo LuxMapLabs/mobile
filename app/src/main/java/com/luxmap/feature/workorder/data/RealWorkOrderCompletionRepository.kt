@@ -65,6 +65,8 @@ class RealWorkOrderCompletionRepository
             lng: Double,
             capturedAt: Instant,
             poleId: String?,
+            assetKind: String?,
+            assetId: String?,
         ) {
             dao.insertDraftEvidence(
                 LocalWorkOrderEvidenceEntity(
@@ -77,6 +79,8 @@ class RealWorkOrderCompletionRepository
                     lng = lng,
                     uploadStatus = "draft",
                     poleId = poleId,
+                    assetKind = assetKind,
+                    assetId = assetId,
                 ),
             )
         }

@@ -15,4 +15,6 @@ data class LocalWorkOrderEvidenceEntity(
     val lng: Double,
     val uploadStatus: String,
     val poleId: String? = null,
+    val assetKind: String? = null,
+    val assetId: String? = null,
 )
