@@ -226,6 +226,9 @@ fun WorkOrderDetailRoute(
         onCaptureBeforeEvidence = {
             viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.BEFORE) }
         },
+        onCaptureEvidenceForPole = { poleId ->
+            viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION, poleId) }
+        },
         onRemoveEvidence = viewModel::removeEvidence,
         onRecoverEvidence = viewModel::recoverEvidenceSubmission,
         onOpenPdf = { attachmentId ->
@@ -309,6 +312,7 @@ fun WorkOrderDetailScreen(
     onRequestCancellation: (reason: String) -> Unit = {},
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit = {},
+    onCaptureEvidenceForPole: (String) -> Unit = {},
     onRemoveEvidence: (String) -> Unit,
     onRecoverEvidence: (Boolean) -> Unit = {},
     onOpenPdf: (String) -> Unit = {},
@@ -411,6 +415,7 @@ fun WorkOrderDetailScreen(
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
                             onCaptureEvidence = onCaptureEvidence,
                             onCaptureBeforeEvidence = onCaptureBeforeEvidence,
+                            onCaptureEvidenceForPole = onCaptureEvidenceForPole,
                             onRemoveEvidence = onRemoveEvidence,
                             onRecoverEvidence = onRecoverEvidence,
                             onOpenPdf = onOpenPdf,
@@ -752,6 +757,7 @@ private fun WorkOrderDetailContent(
     onFaultOutcomeSelected: (String, String) -> Unit,
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit = {},
+    onCaptureEvidenceForPole: (String) -> Unit = {},
     onRemoveEvidence: (String) -> Unit,
     onRecoverEvidence: (Boolean) -> Unit,
     onOpenPdf: (String) -> Unit,
@@ -924,15 +930,23 @@ private fun WorkOrderDetailContent(
                         onOpenMap(poleId, lat.takeIf { it != 0.0 }, lng.takeIf { it != 0.0 }, false)
                     },
                     poleCodes = state.poleLabels.poleCodes,
+                    photosOf = { poleId ->
+                        state.localEvidence.filter { it.kind == "observation" && it.poleId == poleId }
+                    },
+                    photosEditable = canComplete && !state.isSubmitting,
+                    onCapturePolePhoto = onCaptureEvidenceForPole,
+                    onRemovePhoto = onRemoveEvidence,
                 )
-                val photos = state.localEvidence.filter { it.kind == "observation" }
-                if (canComplete || photos.isNotEmpty()) {
+                val photos = state.localEvidence.filter { it.kind == "observation" && it.poleId == null }
+                val orderPhotos = detail.faults.isEmpty() || detail.faults.any { it.poleId == null }
+                if ((canComplete && orderPhotos) || photos.isNotEmpty()) {
                     LuxCard {
                         CompletionEvidenceSection(
-                            title = "Ảnh hiện trường",
+                            title = if (orderPhotos) "Ảnh hiện trường" else "Ảnh chưa gắn cột",
                             required = false,
                             photos = photos,
                             editable = canComplete && !state.isSubmitting,
+                            canAdd = orderPhotos,
                             onAdd = onCaptureEvidence,
                             onRemove = onRemoveEvidence,
                         )

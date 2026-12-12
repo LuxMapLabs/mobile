@@ -144,6 +144,7 @@ class WorkOrderDetailScreenTest {
         onOpenMap: (String, Double?, Double?, Boolean) -> Unit = { _, _, _, _ -> },
         onCaptureEvidence: () -> Unit = {},
         onCaptureBeforeEvidence: () -> Unit = {},
+        onCaptureEvidenceForPole: (String) -> Unit = {},
         onRemoveEvidence: (String) -> Unit = {},
         onRecoverEvidence: (Boolean) -> Unit = {},
         onOpenPdf: (String) -> Unit = {},
@@ -179,6 +180,7 @@ class WorkOrderDetailScreenTest {
                             onOpenMap = onOpenMap,
                             onCaptureEvidence = onCaptureEvidence,
                             onCaptureBeforeEvidence = onCaptureBeforeEvidence,
+                            onCaptureEvidenceForPole = onCaptureEvidenceForPole,
                             onRemoveEvidence = onRemoveEvidence,
                             onRecoverEvidence = onRecoverEvidence,
                             onOpenPdf = onOpenPdf,
@@ -588,6 +590,33 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun an_inspection_takes_one_photo_section_per_fault_pole() {
+        val captured = mutableListOf<String>()
+        val faults = listOf(fault("FAULT-1", "POLE-1"), fault("FAULT-2", "POLE-1"), fault("FAULT-3", "POLE-2"))
+        val old =
+            LocalWorkOrderEvidenceEntity(
+                "O-1",
+                "WO-1042",
+                "observation",
+                "/f",
+                java.time.Instant.EPOCH,
+                0.0,
+                0.0,
+                "draft",
+            )
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = inspectionDetail(faults), localEvidence = listOf(old)),
+            onCaptureEvidenceForPole = { captured += it },
+        )
+        composeRule.onNodeWithContentDescription("Ảnh cột POLE-1").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh cột POLE-2").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh hiện trường").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Ảnh chưa gắn cột").performScrollTo().assertExists()
+        composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
+        assertEquals(listOf("POLE-2"), captured)
+    }
+
+    @Test
     fun an_inspection_can_open_the_shared_photo_picker() {
         var opened = false
         val detail = inspectionDetail(emptyList()).copy(allowedActions = listOf("complete"))
@@ -723,8 +752,8 @@ class WorkOrderDetailScreenTest {
                 faultOutcomes = mapOf("FAULT-1" to "fault_present"),
             )
         setContent(uiState = state)
-        composeRule.onAllNodesWithText("POLE-0047", substring = true).assertCountEquals(1)
-        composeRule.onAllNodesWithText("POLE-0048", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("FAULT-1", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("FAULT-2", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("Có sự cố").assertCountEquals(2)
         composeRule.onNodeWithText("1/2 sự cố đã có kết quả").assertExists()
         composeRule.onNodeWithText("0/10 ký tự tối thiểu").assertExists()
