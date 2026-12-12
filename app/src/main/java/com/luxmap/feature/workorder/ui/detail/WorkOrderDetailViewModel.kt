@@ -437,7 +437,8 @@ class WorkOrderDetailViewModel
                         workOrderId = workOrderId,
                         taskKind = current.detail.taskKind,
                         reportNote = current.reportNote,
-                        materialsUsed = current.materialsUsed.ifBlank { null },
+                        materialsUsed =
+                            current.materialsUsed.ifBlank { null }.takeIf { current.detail.taskKind != "repair" },
                         faultOutcomes = faultOutcomes,
                     )
                     submittedDetail = current.detail

@@ -1005,11 +1005,8 @@ private fun WorkOrderDetailContent(
                         photos = photos,
                         photosPerPole = state.repairPhotosPerPole(),
                         reportNote = state.reportNote,
-                        materialsUsed = state.materialsUsed,
-                        materialsNote = detail.materialsNote,
                         locked = !canComplete || state.isSubmitting,
                         onReportNoteChanged = onReportNoteChanged,
-                        onMaterialsUsedChanged = onMaterialsUsedChanged,
                         onCaptureEvidence = onCaptureEvidence,
                         onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                         onRemoveEvidence = onRemoveEvidence,
@@ -1346,7 +1343,6 @@ private val PRE_START_ITEMS =
             listOf(
                 PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh sau sửa chữa", "Chụp rõ chóa đèn sau khi sửa", true),
                 PreStartItem(Icons.Rounded.EditNote, "Kết quả sửa chữa", "Tối thiểu 10 ký tự", true),
-                PreStartItem(Icons.Rounded.Inventory2, "Vật tư đã thay", "Ghi lại nếu có thay vật tư", false),
             ),
         WorkOrderTaskKind.INSPECTION to
             listOf(

@@ -277,7 +277,9 @@ class WorkOrderDetailScreenTest {
     @Test
     fun copying_the_materials_list_fills_the_materials_used_field() {
         var copied: String? = null
-        val detail = repairDetail(allowedActions = listOf("complete")).copy(materialsNote = "  2 bóng LED 100W ")
+        val detail =
+            repairDetail(allowedActions = listOf("complete"))
+                .copy(taskKind = "maintenance", faults = emptyList(), materialsNote = "  2 bóng LED 100W ")
         setContent(
             uiState = WorkOrderDetailUiState.Success(detail = detail),
             onMaterialsUsedChanged = { copied = it },
@@ -633,13 +635,12 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("0/2 bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertExists()
+        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithText("Không bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertExists()
-        composeRule.onNodeWithContentDescription("Vật tư đã thay, bắt buộc").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt đầu thực hiện").assertDoesNotExist()
         composeRule.onNodeWithText("Xác nhận sự cố").assertDoesNotExist()
     }
