@@ -14,18 +14,14 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.CountedSectionHeader
 import com.luxmap.feature.workorder.ui.detail.sections.MIN_REPORT_NOTE_LENGTH
-import com.luxmap.feature.workorder.ui.detail.sections.MaterialsUsedField
 import com.luxmap.feature.workorder.ui.detail.sections.ReportNoteField
 
 @Composable
 internal fun MaintenanceCompletionSection(
     photos: List<LocalWorkOrderEvidenceEntity>,
     reportNote: String,
-    materialsUsed: String,
-    materialsNote: String?,
     locked: Boolean,
     onReportNoteChanged: (String) -> Unit,
-    onMaterialsUsedChanged: (String) -> Unit,
     onRemoveEvidence: (String) -> Unit,
 ) {
     val noteValid = reportNote.trim().length >= MIN_REPORT_NOTE_LENGTH
@@ -55,18 +51,6 @@ internal fun MaintenanceCompletionSection(
                     onRemove = onRemoveEvidence,
                 )
             }
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = Spacing.lg),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            MaterialsUsedField(
-                title = "Vật tư đã dùng",
-                value = materialsUsed,
-                onValueChange = onMaterialsUsedChanged,
-                placeholder = "VD: 2 đầu cốt, 1 CB 20A",
-                locked = locked,
-                materialsNote = materialsNote,
-            )
         }
     }
 }

@@ -78,7 +78,6 @@ class WorkOrderDetailLargeFontTest {
                 onStart = {},
                 onNavigateFault = { _, _ -> },
                 onReportNoteChanged = {},
-                onMaterialsUsedChanged = {},
                 onFaultOutcomeSelected = { _, _ -> },
                 onSubmit = {},
                 onCaptureEvidence = {},
