@@ -391,14 +391,6 @@ class WorkOrderDetailViewModel
             scheduleDraftSave()
         }
 
-        fun onMaterialsUsedChanged(value: String) {
-            if ((_uiState.value as? WorkOrderDetailUiState.Success)?.isSubmitting == true) return
-            updateSuccess { it.copy(materialsUsed = value) }
-            draftDirty = true
-            draftRevision++
-            scheduleDraftSave()
-        }
-
         fun onFaultOutcomeSelected(
             faultId: String,
             outcome: String,
@@ -437,7 +429,7 @@ class WorkOrderDetailViewModel
                         workOrderId = workOrderId,
                         taskKind = current.detail.taskKind,
                         reportNote = current.reportNote,
-                        materialsUsed = current.materialsUsed.ifBlank { null },
+                        materialsUsed = null,
                         faultOutcomes = faultOutcomes,
                     )
                     submittedDetail = current.detail

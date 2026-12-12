@@ -125,7 +125,6 @@ import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
 import com.luxmap.feature.workorder.ui.detail.sections.FeederRepairSection
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionOutcomeBadge
 import com.luxmap.feature.workorder.ui.detail.sections.InspectionSection
-import com.luxmap.feature.workorder.ui.detail.sections.MaterialsNoteCard
 import com.luxmap.feature.workorder.ui.detail.sections.PoleFocusRequest
 import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsOutsideList
 import com.luxmap.feature.workorder.ui.detail.sections.PoleGpsSection
@@ -209,7 +208,6 @@ fun WorkOrderDetailRoute(
             }
         },
         onReportNoteChanged = viewModel::onReportNoteChanged,
-        onMaterialsUsedChanged = viewModel::onMaterialsUsedChanged,
         onFaultOutcomeSelected = viewModel::onFaultOutcomeSelected,
         onSubmit = viewModel::submit,
         submitEvents = viewModel.submitEvents,
@@ -321,7 +319,6 @@ fun WorkOrderDetailScreen(
     onStart: () -> Unit,
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onReportNoteChanged: (String) -> Unit,
-    onMaterialsUsedChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
     onSubmit: () -> Unit,
     submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
@@ -427,7 +424,6 @@ fun WorkOrderDetailScreen(
                             surveyProgress = surveyProgress,
                             onNavigateFault = onNavigateFault,
                             onReportNoteChanged = onReportNoteChanged,
-                            onMaterialsUsedChanged = onMaterialsUsedChanged,
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
                             onCaptureEvidence = onCaptureEvidence,
                             onCaptureBeforeEvidence = onCaptureBeforeEvidence,
@@ -769,7 +765,6 @@ private fun WorkOrderDetailContent(
     surveyProgress: SurveyProgress?,
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onReportNoteChanged: (String) -> Unit,
-    onMaterialsUsedChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit = {},
@@ -855,9 +850,6 @@ private fun WorkOrderDetailContent(
             if (messages.notes.isNotEmpty()) {
                 WorkOrderNotesCard(notes = messages.notes)
             }
-            detail.materialsNote
-                ?.takeIf { it.isNotBlank() && kind in setOf(WorkOrderTaskKind.REPAIR, WorkOrderTaskKind.MAINTENANCE) }
-                ?.let { MaterialsNoteCard(materialsNote = it.trim()) }
             if (kind == WorkOrderTaskKind.UNKNOWN) {
                 LuxBanner(
                     title = "Ứng dụng chưa hỗ trợ loại lệnh này",
@@ -872,17 +864,12 @@ private fun WorkOrderDetailContent(
                 val photos = state.localEvidence.filter { it.kind == "observation" && it.assetId == null }
                 val saved = state.localCompletion?.takeIf { hasActiveLocalCompletion }
                 val savedNote = saved?.reportNote ?: detail.reportNote
-                val savedMaterials = saved?.materialsUsed ?: detail.materialsUsed
                 if (canComplete || photos.isNotEmpty() || !savedNote.isNullOrBlank()) {
                     MaintenanceCompletionSection(
                         photos = photos,
                         reportNote = if (canComplete) state.reportNote else savedNote.orEmpty(),
-                        materialsUsed =
-                            if (canComplete) state.materialsUsed else savedMaterials.orEmpty(),
-                        materialsNote = detail.materialsNote,
                         locked = !canComplete || state.isSubmitting,
                         onReportNoteChanged = onReportNoteChanged,
-                        onMaterialsUsedChanged = onMaterialsUsedChanged,
                         onRemoveEvidence = onRemoveEvidence,
                     )
                 }
@@ -1005,11 +992,8 @@ private fun WorkOrderDetailContent(
                         photos = photos,
                         photosPerPole = state.repairPhotosPerPole(),
                         reportNote = state.reportNote,
-                        materialsUsed = state.materialsUsed,
-                        materialsNote = detail.materialsNote,
                         locked = !canComplete || state.isSubmitting,
                         onReportNoteChanged = onReportNoteChanged,
-                        onMaterialsUsedChanged = onMaterialsUsedChanged,
                         onCaptureEvidence = onCaptureEvidence,
                         onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                         onRemoveEvidence = onRemoveEvidence,
@@ -1346,7 +1330,6 @@ private val PRE_START_ITEMS =
             listOf(
                 PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh sau sửa chữa", "Chụp rõ chóa đèn sau khi sửa", true),
                 PreStartItem(Icons.Rounded.EditNote, "Kết quả sửa chữa", "Tối thiểu 10 ký tự", true),
-                PreStartItem(Icons.Rounded.Inventory2, "Vật tư đã thay", "Ghi lại nếu có thay vật tư", false),
             ),
         WorkOrderTaskKind.INSPECTION to
             listOf(
@@ -1363,7 +1346,6 @@ private val PRE_START_ITEMS =
             listOf(
                 PreStartItem(Icons.Rounded.EditNote, "Kết quả bảo dưỡng", "Tối thiểu 10 ký tự", true),
                 PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
-                PreStartItem(Icons.Rounded.Inventory2, "Vật tư đã dùng", "Ghi lại nếu có dùng vật tư", false),
             ),
     )
 
@@ -1480,7 +1462,6 @@ private fun WorkOrderDetailScreenRepairPreview() {
         onStart = {},
         onNavigateFault = { _, _ -> },
         onReportNoteChanged = {},
-        onMaterialsUsedChanged = {},
         onFaultOutcomeSelected = { _, _ -> },
         onSubmit = {},
         onCaptureEvidence = {},
@@ -1497,7 +1478,6 @@ private fun WorkOrderDetailScreenNoFaultsPreview() {
         onStart = {},
         onNavigateFault = { _, _ -> },
         onReportNoteChanged = {},
-        onMaterialsUsedChanged = {},
         onFaultOutcomeSelected = { _, _ -> },
         onSubmit = {},
         onCaptureEvidence = {},
@@ -1514,7 +1494,6 @@ private fun WorkOrderDetailScreenSurveyPreview() {
         onStart = {},
         onNavigateFault = { _, _ -> },
         onReportNoteChanged = {},
-        onMaterialsUsedChanged = {},
         onFaultOutcomeSelected = { _, _ -> },
         onSubmit = {},
         onCaptureEvidence = {},
@@ -1531,7 +1510,6 @@ private fun WorkOrderDetailScreenLoadingPreview() {
         onStart = {},
         onNavigateFault = { _, _ -> },
         onReportNoteChanged = {},
-        onMaterialsUsedChanged = {},
         onFaultOutcomeSelected = { _, _ -> },
         onSubmit = {},
         onCaptureEvidence = {},
@@ -1548,7 +1526,6 @@ private fun WorkOrderDetailScreenEmptyPreview() {
         onStart = {},
         onNavigateFault = { _, _ -> },
         onReportNoteChanged = {},
-        onMaterialsUsedChanged = {},
         onFaultOutcomeSelected = { _, _ -> },
         onSubmit = {},
         onCaptureEvidence = {},
@@ -1565,7 +1542,6 @@ private fun WorkOrderDetailScreenErrorPreview() {
         onStart = {},
         onNavigateFault = { _, _ -> },
         onReportNoteChanged = {},
-        onMaterialsUsedChanged = {},
         onFaultOutcomeSelected = { _, _ -> },
         onSubmit = {},
         onCaptureEvidence = {},
@@ -1585,7 +1561,6 @@ private fun WorkOrderDetailScreenIotInspectionPreview() {
             onStart = {},
             onNavigateFault = { _, _ -> },
             onReportNoteChanged = {},
-            onMaterialsUsedChanged = {},
             onFaultOutcomeSelected = { _, _ -> },
             onSubmit = {},
             onCaptureEvidence = {},
@@ -1606,7 +1581,6 @@ private fun WorkOrderDetailScreenIotRepairPreview() {
             onStart = {},
             onNavigateFault = { _, _ -> },
             onReportNoteChanged = {},
-            onMaterialsUsedChanged = {},
             onFaultOutcomeSelected = { _, _ -> },
             onSubmit = {},
             onCaptureEvidence = {},

@@ -19,11 +19,8 @@ internal fun RepairCompletionSection(
     photos: List<LocalWorkOrderEvidenceEntity>,
     photosPerPole: Boolean,
     reportNote: String,
-    materialsUsed: String,
-    materialsNote: String?,
     locked: Boolean,
     onReportNoteChanged: (String) -> Unit,
-    onMaterialsUsedChanged: (String) -> Unit,
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit,
     onRemoveEvidence: (String) -> Unit,
@@ -86,18 +83,6 @@ internal fun RepairCompletionSection(
                 onValueChange = onReportNoteChanged,
                 placeholder = "VD: Thay bóng LED, kiểm tra lại dây nguồn",
                 locked = locked,
-            )
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = Spacing.lg),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-            MaterialsUsedField(
-                title = "Vật tư đã thay",
-                value = materialsUsed,
-                onValueChange = onMaterialsUsedChanged,
-                placeholder = "VD: dây nguồn 2m, đầu cốt",
-                locked = locked,
-                materialsNote = materialsNote,
             )
         }
     }
