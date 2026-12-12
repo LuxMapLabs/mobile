@@ -51,6 +51,8 @@ class UploadWorkOrderEvidenceSyncHandler
                     lng = evidence.lng.toString().toRequestBody(),
                     clientOpId = evidence.clientOpId.toRequestBody(),
                     poleId = evidence.poleId?.toRequestBody(),
+                    assetKind = evidence.assetKind?.toRequestBody(),
+                    assetId = evidence.assetId?.toRequestBody(),
                 )
                 dao.updateEvidenceUploadStatus(evidence.clientOpId, "synced")
                 SyncOpResult.Done

@@ -67,6 +67,53 @@ class UploadWorkOrderEvidenceSyncHandlerTest {
         }
 
     @Test
+    fun `a maintenance photo sends the asset it belongs to`() =
+        runTest {
+            val tempFile = File.createTempFile("evidence", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.evidenceByClientOpId("OP-1") } returns
+                LocalWorkOrderEvidenceEntity(
+                    clientOpId = "OP-1",
+                    workOrderId = "WO-1",
+                    kind = "observation",
+                    filePath = tempFile.absolutePath,
+                    capturedAt = Instant.parse("2026-12-12T10:00:00Z"),
+                    lat = 10.97,
+                    lng = 106.49,
+                    uploadStatus = "pending",
+                    assetKind = "cabinet",
+                    assetId = "CAB-001",
+                )
+            val assetKind = slot<RequestBody>()
+            val assetId = slot<RequestBody>()
+            coEvery {
+                api.uploadEvidence(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    isNull(),
+                    capture(assetKind),
+                    capture(assetId),
+                )
+            } returns EvidenceItemDto("EV-1", "observation", "2026-12-12T10:00:00Z", 10.97, 106.49, "t", "o")
+
+            val result =
+                UploadWorkOrderEvidenceSyncHandler(
+                    api,
+                    dao,
+                ).handle(Json.encodeToString(EvidenceSyncPayload("OP-1")))
+
+            assertTrue(result is SyncOpResult.Done)
+            assertEquals("cabinet", Buffer().also { assetKind.captured.writeTo(it) }.readUtf8())
+            assertEquals("CAB-001", Buffer().also { assetId.captured.writeTo(it) }.readUtf8())
+        }
+
+    @Test
     fun `a 500 maps to RetryLater`() =
         runTest {
             val tempFile = File.createTempFile("evidence", ".jpg").apply { writeBytes(byteArrayOf(1)) }

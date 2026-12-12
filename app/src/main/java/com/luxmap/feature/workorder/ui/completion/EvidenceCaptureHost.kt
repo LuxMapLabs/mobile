@@ -37,6 +37,8 @@ import java.io.File
 data class EvidenceRequest(
     val kind: EvidenceKind,
     val poleId: String? = null,
+    val assetKind: String? = null,
+    val assetId: String? = null,
 )
 
 @Composable
@@ -52,6 +54,8 @@ fun EvidenceCaptureHost(
     var launchError by rememberSaveable { mutableStateOf<String?>(null) }
     var activeKind by rememberSaveable { mutableStateOf(EvidenceKind.AFTER.wireValue) }
     var activePoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeAssetKind by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeAssetId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val takePicture =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
@@ -112,7 +116,9 @@ fun EvidenceCaptureHost(
         if (request != null) {
             activeKind = request.kind.wireValue
             activePoleId = request.poleId
-            viewModel.beginCapture(request.kind, request.poleId)
+            activeAssetKind = request.assetKind
+            activeAssetId = request.assetId
+            viewModel.beginCapture(request.kind, request.poleId, request.assetKind, request.assetId)
             onRequestHandled()
             startCapture()
         }
@@ -165,7 +171,7 @@ fun EvidenceCaptureHost(
             onConfirm = {
                 viewModel.dismissFeedback()
                 EvidenceKind.entries.firstOrNull { it.wireValue == activeKind }?.let {
-                    viewModel.beginCapture(it, activePoleId)
+                    viewModel.beginCapture(it, activePoleId, activeAssetKind, activeAssetId)
                 }
                 startCapture()
             },

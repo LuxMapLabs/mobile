@@ -329,6 +329,8 @@ class RealWorkOrderCompletionRepositoryTest {
                 lat = 10.0,
                 lng = 106.0,
                 capturedAt = capturedAt,
+                assetKind = "iot_node",
+                assetId = "NODE-001",
             )
 
             coVerify(exactly = 1) {
@@ -338,7 +340,10 @@ class RealWorkOrderCompletionRepositoryTest {
             }
             coVerify(exactly = 1) {
                 dao.insertDraftEvidence(
-                    match { it.clientOpId == "photo-b" && it.kind == "observation" && it.uploadStatus == "draft" },
+                    match {
+                        it.clientOpId == "photo-b" && it.kind == "observation" && it.uploadStatus == "draft" &&
+                            it.assetKind == "iot_node" && it.assetId == "NODE-001"
+                    },
                 )
             }
             coVerify(exactly = 0) { syncQueue.enqueue(any(), any(), any(), any()) }

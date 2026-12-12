@@ -254,6 +254,8 @@ class WorkOrderCompletionDaoTest {
                             lng: RequestBody,
                             clientOpId: RequestBody,
                             poleId: RequestBody?,
+                            assetKind: RequestBody?,
+                            assetId: RequestBody?,
                         ): EvidenceItemDto {
                             val photoId = Buffer().also { clientOpId.writeTo(it) }.readUtf8()
                             if (photoId !in available) throw IOException("Offline")

@@ -24,6 +24,8 @@ interface WorkOrderCompletionRepository {
         lng: Double,
         capturedAt: Instant,
         poleId: String? = null,
+        assetKind: String? = null,
+        assetId: String? = null,
     )
 
     suspend fun removeDraftEvidence(
