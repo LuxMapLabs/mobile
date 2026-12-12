@@ -102,6 +102,8 @@ interface WorkOrdersApi {
         @Part("lng") lng: RequestBody,
         @Part("client_op_id") clientOpId: RequestBody,
         @Part("pole_id") poleId: RequestBody? = null,
+        @Part("asset_kind") assetKind: RequestBody? = null,
+        @Part("asset_id") assetId: RequestBody? = null,
     ): EvidenceItemDto
 
     @Multipart

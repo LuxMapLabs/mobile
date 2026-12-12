@@ -1,10 +1,12 @@
 package com.luxmap.feature.workorder.maintenance.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ElectricalServices
@@ -31,8 +33,10 @@ import com.luxmap.core.ui.components.LuxListItem
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.feature.workorder.data.WorkOrderAssetTarget
+import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAsset
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAssetKind
+import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 
 internal const val MAINTENANCE_ASSETS_TAG = "maintenance_assets"
 
@@ -43,7 +47,12 @@ fun MaintenanceAssetsSection(
     onNavigate: (lat: Double, lng: Double) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    photosOf: (String) -> List<LocalWorkOrderEvidenceEntity> = { emptyList() },
+    photosEditable: Boolean = false,
+    onCapturePhoto: (assetKind: String, assetId: String) -> Unit = { _, _ -> },
+    onRemovePhoto: (String) -> Unit = {},
 ) {
+    val photos = AssetPhotos(photosOf, photosEditable, onCapturePhoto, onRemovePhoto)
     Column(
         modifier = modifier.fillMaxWidth().testTag(MAINTENANCE_ASSETS_TAG),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -67,7 +76,7 @@ fun MaintenanceAssetsSection(
                         tone = LuxBannerTone.NEUTRAL,
                     )
                 }
-                AssetRows(rows = state.assets.map { it.toRow() }, onNavigate = onNavigate)
+                AssetRows(rows = state.assets.map { it.toRow() }, onNavigate = onNavigate, photos = photos)
             }
             MaintenanceAssetsUiState.Empty ->
                 LuxCard(modifier = Modifier.fillMaxWidth()) {
@@ -89,7 +98,7 @@ fun MaintenanceAssetsSection(
                     tone = LuxBannerTone.NEUTRAL,
                 )
                 if (targets.isNotEmpty()) {
-                    AssetRows(rows = targets.map { it.toRow() }, onNavigate = onNavigate)
+                    AssetRows(rows = targets.map { it.toRow() }, onNavigate = onNavigate, photos = photos)
                 }
                 LuxSecondaryButton(text = "Thử lại", onClick = onRetry, modifier = Modifier.fillMaxWidth())
             }
@@ -97,7 +106,16 @@ fun MaintenanceAssetsSection(
     }
 }
 
+private class AssetPhotos(
+    val of: (String) -> List<LocalWorkOrderEvidenceEntity>,
+    val editable: Boolean,
+    val onCapture: (String, String) -> Unit,
+    val onRemove: (String) -> Unit,
+)
+
 private data class AssetRow(
+    val assetKind: String?,
+    val assetId: String,
     val icon: ImageVector,
     val title: String,
     val supporting: String,
@@ -109,6 +127,7 @@ private data class AssetRow(
 private fun AssetRows(
     rows: List<AssetRow>,
     onNavigate: (lat: Double, lng: Double) -> Unit,
+    photos: AssetPhotos,
 ) {
     LuxCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
         rows.forEachIndexed { index, row ->
@@ -133,6 +152,20 @@ private fun AssetRows(
                     }
                 },
             )
+            val assetKind = row.assetKind ?: return@forEachIndexed
+            val taken = photos.of(row.assetId)
+            if (photos.editable || taken.isNotEmpty()) {
+                Box(modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md)) {
+                    CompletionEvidenceSection(
+                        title = "Ảnh bảo dưỡng",
+                        required = false,
+                        photos = taken,
+                        editable = photos.editable,
+                        onAdd = { photos.onCapture(assetKind, row.assetId) },
+                        onRemove = photos.onRemove,
+                    )
+                }
+            }
         }
     }
 }
@@ -152,6 +185,8 @@ private fun MaintenanceAsset.toRow(): AssetRow {
         if (lat == null || lng == null) lines += "Chưa có vị trí"
     }
     return AssetRow(
+        assetKind = kind.wireValue().takeUnless { isRemoved },
+        assetId = assetId,
         icon = kindIcon(kind),
         title = title(kind, assetId, cabinetName),
         supporting = lines.joinToString("\n"),
@@ -163,6 +198,8 @@ private fun MaintenanceAsset.toRow(): AssetRow {
 private fun WorkOrderAssetTarget.toRow(): AssetRow {
     val kind = assetKindOf(assetKind)
     return AssetRow(
+        assetKind = kind.wireValue(),
+        assetId = assetId,
         icon = kindIcon(kind),
         title = title(kind, assetId, null),
         supporting = if (kind == MaintenanceAssetKind.CABINET) assetId else "",
@@ -170,6 +207,13 @@ private fun WorkOrderAssetTarget.toRow(): AssetRow {
         lng = null,
     )
 }
+
+private fun MaintenanceAssetKind.wireValue(): String? =
+    when (this) {
+        MaintenanceAssetKind.CABINET -> "cabinet"
+        MaintenanceAssetKind.IOT_NODE -> "iot_node"
+        MaintenanceAssetKind.OTHER -> null
+    }
 
 private fun assetKindOf(wire: String) =
     when (wire) {

@@ -297,3 +297,11 @@ val MIGRATION_42_43: Migration =
             db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN lampModel TEXT")
         }
     }
+
+val MIGRATION_43_44: Migration =
+    object : Migration(43, 44) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_work_order_evidence ADD COLUMN assetKind TEXT")
+            db.execSQL("ALTER TABLE local_work_order_evidence ADD COLUMN assetId TEXT")
+        }
+    }

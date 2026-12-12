@@ -505,7 +505,7 @@ private fun submissionQueueRow(
 
 private const val EVIDENCE_WITH_UPLOAD_STATUS =
     """
-    SELECT e.clientOpId, e.workOrderId, e.kind, e.filePath, e.capturedAt, e.lat, e.lng, e.poleId,
+    SELECT e.clientOpId, e.workOrderId, e.kind, e.filePath, e.capturedAt, e.lat, e.lng, e.poleId, e.assetKind, e.assetId,
       CASE WHEN e.uploadStatus IN ('synced', 'superseded') THEN e.uploadStatus
         ELSE COALESCE((
           SELECT CASE

@@ -217,7 +217,7 @@ fun WorkOrderDetailRoute(
         onCaptureEvidence = {
             val state = uiState as? WorkOrderDetailUiState.Success
             when (state?.detail?.taskKind) {
-                "inspection", "maintenance" ->
+                "inspection" ->
                     viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION) }
                 "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.AFTER) }
                 else -> Unit
@@ -279,6 +279,22 @@ fun WorkOrderDetailRoute(
                     }
                 },
                 onRetry = maintenanceAssetsViewModel::refresh,
+                photosOf = { assetId ->
+                    (uiState as? WorkOrderDetailUiState.Success)?.localEvidence.orEmpty().filter {
+                        it.kind == "observation" && it.assetId == assetId
+                    }
+                },
+                photosEditable =
+                    (uiState as? WorkOrderDetailUiState.Success)?.let {
+                        "complete" in it.detail.allowedActions && !it.hasActiveLocalCompletion() && !it.isSubmitting
+                    } == true,
+                onCapturePhoto = { assetKind, assetId ->
+                    viewModel.prepareEvidenceCapture {
+                        evidenceRequest =
+                            EvidenceRequest(EvidenceKind.OBSERVATION, assetKind = assetKind, assetId = assetId)
+                    }
+                },
+                onRemovePhoto = viewModel::removeEvidence,
             )
         },
         modifier = modifier,
@@ -847,7 +863,7 @@ private fun WorkOrderDetailContent(
                 if (status == WorkOrderStatus.ASSIGNED) {
                     PreStartRequirementsPreview(kind = kind)
                 }
-                val photos = state.localEvidence.filter { it.kind == "observation" }
+                val photos = state.localEvidence.filter { it.kind == "observation" && it.assetId == null }
                 val saved = state.localCompletion?.takeIf { hasActiveLocalCompletion }
                 val savedNote = saved?.reportNote ?: detail.reportNote
                 val savedMaterials = saved?.materialsUsed ?: detail.materialsUsed
@@ -861,7 +877,6 @@ private fun WorkOrderDetailContent(
                         locked = !canComplete || state.isSubmitting,
                         onReportNoteChanged = onReportNoteChanged,
                         onMaterialsUsedChanged = onMaterialsUsedChanged,
-                        onCaptureEvidence = onCaptureEvidence,
                         onRemoveEvidence = onRemoveEvidence,
                     )
                 }
