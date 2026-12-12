@@ -53,6 +53,7 @@ sealed interface WorkOrderDetailUiState {
         val fixtureDeclarations: List<FixtureDeclaration> = emptyList(),
         val orderPoles: List<PoleListItem> = emptyList(),
         val serverLabelPoleIds: Set<String> = emptySet(),
+        val serverAfterPoleIds: Set<String> = emptySet(),
         val today: LocalDate = serverToday(),
         val submissionError: String? = null,
     ) : WorkOrderDetailUiState
@@ -93,11 +94,15 @@ fun WorkOrderDetailUiState.Success.fixtureContext(poleId: String): FixtureContex
     val hasLabel =
         poleId in serverLabelPoleIds ||
             localEvidence.any { it.kind == "fixture_label" && it.poleId == poleId && it.uploadStatus != "superseded" }
+    val hasAfter =
+        poleId in serverAfterPoleIds ||
+            localEvidence.any { it.kind == "after" && it.poleId == poleId && it.uploadStatus != "superseded" }
     return FixtureContext(
         today = today,
         assignedOn = detail.assignedAt?.atZone(serverZone)?.toLocalDate(),
         hasFixture = pole?.let { it.fixtureId != null },
         hasLabelPhoto = hasLabel,
+        hasAfterPhoto = hasAfter,
     )
 }
 

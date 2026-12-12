@@ -25,6 +25,7 @@ fun FixtureField.message(): String =
         FixtureField.LAMP_COUNT -> "Số bóng từ 1 đến 4"
         FixtureField.WARRANTY -> "Bảo hành từ 0 đến 120 tháng"
         FixtureField.LABEL -> "Chụp ảnh tem nhãn, hoặc ghi lý do không chụp được"
+        FixtureField.AFTER_PHOTO -> "Chụp ít nhất 1 ảnh sau sửa chữa của cột này"
         FixtureField.NOTE -> "Ghi rõ lý do chưa sửa được (tối đa 2000 ký tự)"
     }
 

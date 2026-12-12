@@ -34,7 +34,15 @@ class FixtureDeclarationSheetTest {
                     initial = null,
                     pole = pole,
                     today = today,
-                    contextFor = { FixtureContext(today, null, hasFixture = null, hasLabelPhoto = true) },
+                    contextFor = {
+                        FixtureContext(
+                            today,
+                            null,
+                            hasFixture = null,
+                            hasLabelPhoto = true,
+                            hasAfterPhoto = true,
+                        )
+                    },
                     labelPhotos = emptyList(),
                     onCaptureLabel = {},
                     onRemoveLabel = {},

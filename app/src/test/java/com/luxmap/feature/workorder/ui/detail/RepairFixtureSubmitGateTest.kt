@@ -37,7 +37,7 @@ class RepairFixtureSubmitGateTest {
         )
 
     private val after =
-        LocalWorkOrderEvidenceEntity("A-1", "WO-1", "after", "/f", Instant.EPOCH, 0.0, 0.0, "draft")
+        LocalWorkOrderEvidenceEntity("A-1", "WO-1", "after", "/f", Instant.EPOCH, 0.0, 0.0, "draft", "P-1")
 
     private fun state(declarations: List<FixtureDeclaration>) =
         WorkOrderDetailUiState.Success(
@@ -90,6 +90,24 @@ class RepairFixtureSubmitGateTest {
             LocalWorkOrderEvidenceEntity("L-1", "WO-1", "fixture_label", "/l", Instant.EPOCH, 0.0, 0.0, "draft", "P-2")
         val withLabel = state(emptyList()).copy(localEvidence = listOf(after, label))
         assertTrue(withLabel.fixtureContext("P-2").hasLabelPhoto)
+    }
+
+    @Test
+    fun `an after photo counts only for its own pole`() {
+        val unassigned =
+            LocalWorkOrderEvidenceEntity("A-2", "WO-1", "after", "/g", Instant.EPOCH, 0.0, 0.0, "draft")
+        val withUnassigned = state(emptyList()).copy(localEvidence = listOf(unassigned))
+        assertFalse(withUnassigned.fixtureContext("P-1").hasAfterPhoto)
+        assertTrue(state(emptyList()).fixtureContext("P-1").hasAfterPhoto)
+        assertFalse(state(emptyList()).fixtureContext("P-2").hasAfterPhoto)
+        assertTrue(state(emptyList()).copy(serverAfterPoleIds = setOf("P-2")).fixtureContext("P-2").hasAfterPhoto)
+    }
+
+    @Test
+    fun `a repaired pole without its own after photo blocks submitting`() {
+        val repaired = FixtureDeclaration("P-2", FixtureChangeAction.REPAIRED_IN_PLACE)
+        assertFalse(state(listOf(p1, repaired)).canSubmit())
+        assertTrue(state(listOf(p1, repaired)).copy(serverAfterPoleIds = setOf("P-2")).canSubmit())
     }
 
     @Test
