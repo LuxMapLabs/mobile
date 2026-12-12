@@ -95,6 +95,19 @@ class WorkOrderCompletionDaoTest {
         }
 
     @Test
+    fun observeEvidenceListKeepsThePoleAndAssetOfEachPhoto() =
+        runTest {
+            dao.insertEvidence(evidence("A").copy(kind = "observation", assetKind = "cabinet", assetId = "CAB-001"))
+            dao.insertEvidence(evidence("B").copy(kind = "after", poleId = "P-1"))
+
+            dao.observeEvidenceList("WO-1").test {
+                val photos = awaitItem().associateBy { it.clientOpId }
+                assertEquals("cabinet" to "CAB-001", photos.getValue("A").let { it.assetKind to it.assetId })
+                assertEquals("P-1", photos.getValue("B").poleId)
+            }
+        }
+
+    @Test
     fun observeEvidenceListReturnsOnlyTheOrdersPhotosInStableNewestFirstOrder() =
         runTest {
             dao.insertEvidence(evidence("A"))
