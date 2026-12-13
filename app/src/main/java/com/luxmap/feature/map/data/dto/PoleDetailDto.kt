@@ -65,6 +65,7 @@ data class PoleDetailCurrentStatusDto(
     @SerialName("status_confidence") val statusConfidence: Double? = null,
     @SerialName("determined_at") val determinedAt: String? = null,
     @SerialName("source_channel") val sourceChannel: String? = null,
+    @SerialName("work_order_id") val workOrderId: String? = null,
 )
 
 @Serializable

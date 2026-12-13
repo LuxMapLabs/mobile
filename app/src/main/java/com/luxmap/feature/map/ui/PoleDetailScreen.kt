@@ -179,8 +179,10 @@ private fun PoleHeaderSection(detail: PoleDetail) {
             Spacer(Modifier.height(Spacing.sm))
             val updatedAt = DateFormatUtils.formatIsoInstant(detail.determinedAt)
             val sourceLabel = detail.sourceChannel?.toSourceChannelLabel() ?: "-"
+            val workOrder =
+                detail.statusWorkOrderId?.takeIf { detail.sourceChannel == "repair" }?.let { " ($it)" }.orEmpty()
             Text(
-                text = "Cập nhật $updatedAt\nPhát hiện từ $sourceLabel",
+                text = "Cập nhật $updatedAt\nNguồn: $sourceLabel$workOrder",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -192,6 +194,8 @@ private fun String.toSourceChannelLabel(): String =
     when (this) {
         "cv" -> "AI/CV"
         "iot" -> "Cảm biến IoT"
+        "repair" -> "Nghiệm thu sửa chữa"
+        "field_report" -> "Báo cáo hiện trường"
         else -> this
     }
 
