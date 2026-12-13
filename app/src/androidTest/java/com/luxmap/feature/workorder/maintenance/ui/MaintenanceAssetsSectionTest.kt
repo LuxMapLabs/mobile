@@ -24,7 +24,19 @@ class MaintenanceAssetsSectionTest {
     private fun asset(
         kind: MaintenanceAssetKind,
         id: String,
-    ) = MaintenanceAsset(1, kind, id, null, null, null, null, null, null, "ok", isRemoved = false)
+    ) = MaintenanceAsset(
+        position = 1,
+        kind = kind,
+        assetId = id,
+        cabinetId = null,
+        cabinetName = null,
+        lat = null,
+        lng = null,
+        lastMaintainedAt = null,
+        nextMaintenanceDue = null,
+        maintenanceStatus = "ok",
+        isRemoved = false,
+    )
 
     private val cabinetPhoto =
         LocalWorkOrderEvidenceEntity(

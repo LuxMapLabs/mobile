@@ -145,6 +145,7 @@ fun WorkOrderDetailRoute(
     onOpenPdf: (attachmentId: String) -> Unit = {},
     onMeasurePole: (poleId: String) -> Unit = {},
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
+    onOpenMaintenanceAsset: (assetKind: String, assetId: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: WorkOrderDetailViewModel = hiltViewModel(),
     feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
@@ -280,6 +281,12 @@ fun WorkOrderDetailRoute(
                     }
                 },
                 onRetry = maintenanceAssetsViewModel::refresh,
+                onOpenAsset = { assetKind, assetId ->
+                    scope.launch {
+                        viewModel.flushDraft()
+                        onOpenMaintenanceAsset(assetKind, assetId)
+                    }
+                },
                 photosOf = { assetId ->
                     (uiState as? WorkOrderDetailUiState.Success)?.localEvidence.orEmpty().filter {
                         it.kind == "observation" && it.assetId == assetId

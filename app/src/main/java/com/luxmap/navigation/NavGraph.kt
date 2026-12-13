@@ -54,6 +54,7 @@ import com.luxmap.feature.survey.ui.polephoto.PolePhotoResultRoute
 import com.luxmap.feature.survey.ui.polephoto.PoleSurveySummaryRoute
 import com.luxmap.feature.survey.ui.polephoto.PoleVideoCaptureRoute
 import com.luxmap.feature.survey.ui.polephoto.PoleVideoCaptureSource
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetDetailRoute
 import com.luxmap.feature.workorder.polegps.ui.measure.PoleGpsMeasureRoute
 import com.luxmap.feature.workorder.polegps.ui.pdf.PoleGpsPdfViewerRoute
 import com.luxmap.feature.workorder.ui.detail.WorkOrderDetailRoute
@@ -439,12 +440,28 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                 PoleDetailRoute(onBack = { navController.popBackStack() })
             }
             composable(
+                route = Routes.MaintenanceAssetDetail.route,
+                arguments =
+                    listOf(
+                        navArgument("workOrderId") { type = NavType.StringType },
+                        navArgument("assetKind") { type = NavType.StringType },
+                        navArgument("assetId") { type = NavType.StringType },
+                    ),
+            ) {
+                MaintenanceAssetDetailRoute(onBack = { navController.popBackStack() })
+            }
+            composable(
                 route = Routes.WorkOrderDetail.route,
                 arguments = listOf(navArgument("workOrderId") { type = NavType.StringType }),
             ) { backStackEntry ->
                 val workOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
                 WorkOrderDetailRoute(
                     onBack = { navController.popBackStack() },
+                    onOpenMaintenanceAsset = { assetKind, assetId ->
+                        navController.navigate(
+                            Routes.MaintenanceAssetDetail.createRoute(workOrderId, assetKind, assetId),
+                        )
+                    },
                     onStartSurvey = {
                         navController.navigate(Routes.PolePhotoList.createRoute(workOrderId))
                     },
