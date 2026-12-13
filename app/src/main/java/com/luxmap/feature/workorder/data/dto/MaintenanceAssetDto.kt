@@ -18,6 +18,8 @@ data class MaintenanceAssetDto(
     @SerialName("cabinet_id") val cabinetId: String? = null,
     @SerialName("cabinet_name") val cabinetName: String? = null,
     val location: AssetLocationDto? = null,
+    @SerialName("install_date") val installDate: String? = null,
+    @SerialName("maintenance_interval_months") val maintenanceIntervalMonths: Int? = null,
     @SerialName("last_maintained_at") val lastMaintainedAt: String? = null,
     @SerialName("next_maintenance_due") val nextMaintenanceDue: String? = null,
     @SerialName("maintenance_status") val maintenanceStatus: String = "unknown",
