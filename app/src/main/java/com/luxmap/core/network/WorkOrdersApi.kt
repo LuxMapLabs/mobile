@@ -9,6 +9,7 @@ import com.luxmap.feature.workorder.data.dto.CompleteWorkOrderRequestDto
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
 import com.luxmap.feature.workorder.data.dto.FeederRepairDto
 import com.luxmap.feature.workorder.data.dto.FeederRepairRequestDto
+import com.luxmap.feature.workorder.data.dto.MaintenanceAssetDto
 import com.luxmap.feature.workorder.data.dto.RequestCancellationRequestDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderItemDto
@@ -76,6 +77,13 @@ interface WorkOrdersApi {
         @Query("page_size") pageSize: Int = 200,
     ): PagedResultDto<PoleListItemDto>
 
+    @GET("api/v1/work-orders/{id}/assets")
+    suspend fun assets(
+        @Path("id") id: String,
+        @Query("page") page: Int = 1,
+        @Query("page_size") pageSize: Int = 200,
+    ): PagedResultDto<MaintenanceAssetDto>
+
     @GET("api/v1/work-orders/{id}/evidence")
     suspend fun evidence(
         @Path("id") id: String,
@@ -94,6 +102,8 @@ interface WorkOrdersApi {
         @Part("lng") lng: RequestBody,
         @Part("client_op_id") clientOpId: RequestBody,
         @Part("pole_id") poleId: RequestBody? = null,
+        @Part("asset_kind") assetKind: RequestBody? = null,
+        @Part("asset_id") assetId: RequestBody? = null,
     ): EvidenceItemDto
 
     @Multipart

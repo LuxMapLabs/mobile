@@ -75,6 +75,7 @@ internal fun workOrderCtaState(
     val submitLock = scheduleSubmitLock(scheduleWindow)
     val canSubmitNow = state.canSubmit() && !state.isSubmitting && submitLock == null
     return when {
+        kind == WorkOrderTaskKind.UNKNOWN -> null
         "start" in detail.allowedActions && scheduleWindow.canActOnSchedule &&
             detail.cancellationRequestStatus == "pending" ->
             WorkOrderCtaState(
@@ -143,6 +144,24 @@ internal fun workOrderCtaState(
                 requiresConfirmation = true,
             )
         }
+        "complete" in detail.allowedActions && kind == WorkOrderTaskKind.MAINTENANCE ->
+            WorkOrderCtaState(
+                text = "Hoàn thành bảo dưỡng",
+                icon = if (canSubmitNow) Icons.Rounded.Check else Icons.Rounded.Lock,
+                enabled = canSubmitNow,
+                onClick = onSubmit,
+                hint =
+                    submitLock?.first ?: when {
+                        state.reportNote.trim().length < 10 -> "Cần ghi chú kết quả tối thiểu 10 ký tự"
+                        state.reportNote.trim().length > MAX_REPORT_NOTE_LENGTH ->
+                            "Ghi chú kết quả tối đa $MAX_REPORT_NOTE_LENGTH ký tự"
+                        state.unsentPhotosWithoutAsset() > 0 ->
+                            "Xoá ảnh chưa gắn tài sản rồi chụp lại ở từng tài sản"
+                        else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
+                    },
+                hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
+                requiresConfirmation = true,
+            )
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.POLE_GPS_UPDATE -> {
             val summary = state.poleGpsReportSummary()
             val measuredOnDevice =
@@ -206,9 +225,11 @@ private fun scheduleSubmitLock(window: WorkOrderScheduleWindow): Pair<String, Co
 // Same 2 requirements RequirementList shows in the "Nghiệm thu" card, reused here to build the
 // "Cần ..." lock hint instead of duplicating the wording in 2 places.
 internal fun repairRequirements(state: WorkOrderDetailUiState.Success): List<Requirement> =
-    listOf(
+    listOfNotNull(
         Requirement("Có ít nhất 1 ảnh sau sửa chữa", met = state.hasAfterEvidence()),
         Requirement("Đã ghi chú kết quả (≥ 10 ký tự)", met = state.reportNote.trim().length >= 10),
+        Requirement("Khai báo bộ đèn đủ mọi cột", met = state.fixtureDeclarationsReady())
+            .takeIf { state.fixturePoleIds().isNotEmpty() },
     )
 
 internal fun missingRequirementsHint(requirements: List<Requirement>): String? {

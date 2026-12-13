@@ -21,7 +21,7 @@ import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.corridorCheck
-import com.luxmap.feature.workorder.polegps.data.distanceMetres
+import com.luxmap.feature.workorder.polegps.data.poleShiftMetres
 import com.luxmap.feature.workorder.polegps.data.quality
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -81,6 +81,11 @@ class PoleGpsMeasureViewModel
 
         private val _acceptsLampState = MutableStateFlow(false)
         val acceptsLampState: StateFlow<Boolean> = _acceptsLampState.asStateFlow()
+        private val _mayKeepPosition = MutableStateFlow(false)
+
+        // PG-24: the pole had a position, so the engineer may keep it and report only the lamp state.
+        val mayKeepPosition: StateFlow<Boolean> = _mayKeepPosition.asStateFlow()
+        val keepPosition: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEEP_POSITION_KEY, false)
         val lampState: StateFlow<ObservedLampState?> =
             savedStateHandle.getStateFlow<ObservedLampState?>(LAMP_STATE_KEY, null)
 
@@ -115,6 +120,14 @@ class PoleGpsMeasureViewModel
         fun clearLampState() {
             savedStateHandle[LAMP_STATE_KEY] = null
         }
+
+        fun onKeepPositionChanged(keep: Boolean) {
+            if (_isSaving.value) return
+            savedStateHandle[KEEP_POSITION_KEY] = keep
+        }
+
+        // A kept position is not moved, so the corridor does not apply and the lamp state is all that is reported.
+        private fun keepsPosition(): Boolean = _mayKeepPosition.value && keepPosition.value
 
         private fun applyDraft(value: MeasurePhotoDraft) {
             savedStateHandle["photoDraft"] = value
@@ -324,6 +337,7 @@ class PoleGpsMeasureViewModel
                             } else {
                                 val geometry = repository.routeGeometry(workOrderId)
                                 _acceptsLampState.value = reference.acceptsLampState
+                                _mayKeepPosition.value = reference.mayKeepPosition && reference.acceptsLampState
                                 PoleGpsMeasureUiState.Success(poleLabel(reference), reference, geometry)
                             }
                     } catch (error: CancellationException) {
@@ -430,12 +444,9 @@ class PoleGpsMeasureViewModel
         fun corridorFor(fix: GpsFix): CorridorCheck =
             corridorCheck((_state.value as? PoleGpsMeasureUiState.Success)?.routeGeometry, fix.lat, fix.lng)
 
-        fun distanceFromPrevious(fix: GpsFix): Double? {
-            val previous = (_state.value as? PoleGpsMeasureUiState.Success)?.previous ?: return null
-            val lat = previous.lat ?: return null
-            val lng = previous.lng ?: return null
-            if (lat == 0.0 && lng == 0.0) return null
-            return distanceMetres(lat, lng, fix.lat, fix.lng)
+        fun shiftFromStored(fix: GpsFix): Double? {
+            val stored = (_state.value as? PoleGpsMeasureUiState.Success)?.previous ?: return null
+            return poleShiftMetres(stored.lat, stored.lng, fix.lat, fix.lng)
         }
 
         fun confirmOutsideCorridor() {
@@ -470,7 +481,7 @@ class PoleGpsMeasureViewModel
             fix: GpsFix,
             onDone: () -> Unit,
         ) {
-            val corridor = corridorFor(fix)
+            val corridor = if (keepsPosition()) CorridorCheck.Unknown else corridorFor(fix)
             if (corridor is CorridorCheck.Outside) {
                 pendingCorridorFix = fix
                 _pendingCorridor.value = corridor
@@ -497,6 +508,7 @@ class PoleGpsMeasureViewModel
             onDone: () -> Unit,
         ) {
             val selected = draft.value ?: return
+            if (keepsPosition() && lampState.value == null) return
             if (!file.isFile) {
                 reject(selected, "Không tìm thấy ảnh đã chọn.")
                 return
@@ -523,6 +535,7 @@ class PoleGpsMeasureViewModel
                 accuracyM = fix.accuracyM,
                 capturedAt = fix.capturedAt,
                 observedLampState = lampState.value.takeIf { _acceptsLampState.value },
+                keepPosition = keepsPosition(),
             )
             if (fromGallery) File(file.absolutePath + ".original").delete()
             savedPhoto = file.absolutePath
@@ -537,5 +550,6 @@ class PoleGpsMeasureViewModel
 
         companion object {
             private const val LAMP_STATE_KEY = "observedLampState"
+            private const val KEEP_POSITION_KEY = "keepPosition"
         }
     }

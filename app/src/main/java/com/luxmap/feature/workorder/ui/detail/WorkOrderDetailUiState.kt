@@ -6,6 +6,7 @@ import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.data.sync.REOPEN_ONLY_ERRORS
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
@@ -13,7 +14,14 @@ import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PolePhotoStatus
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.isRetained
+import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import com.luxmap.feature.workorder.polegps.data.photoStatus
+import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
+import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
+import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
+import com.luxmap.feature.workorder.repairfixture.data.problems
+import java.time.LocalDate
+import java.time.ZoneId
 
 sealed interface WorkOrderDetailUiState {
     data object Loading : WorkOrderDetailUiState
@@ -42,6 +50,12 @@ sealed interface WorkOrderDetailUiState {
         val serverAfterEvidenceCount: Int = 0,
         val evidenceReconciliation: EvidenceReconciliation? = null,
         val serverObservationPoleIds: Set<String>? = null,
+        val fixtureDeclarations: List<FixtureDeclaration> = emptyList(),
+        val orderPoles: List<PoleListItem> = emptyList(),
+        val serverLabelPoleIds: Set<String> = emptySet(),
+        val serverAfterPoleIds: Set<String> = emptySet(),
+        val today: LocalDate = serverToday(),
+        val submissionError: String? = null,
     ) : WorkOrderDetailUiState
 
     data object Empty : WorkOrderDetailUiState
@@ -49,12 +63,16 @@ sealed interface WorkOrderDetailUiState {
     data class Error(val message: String, val isNetworkError: Boolean = false) : WorkOrderDetailUiState
 }
 
+internal const val MAX_REPORT_NOTE_LENGTH = 2000
+
 fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
     val noteValid = reportNote.trim().length >= 10
     return when (detail.taskKind) {
-        "repair" -> noteValid && hasAfterEvidence()
+        "repair" -> noteValid && hasAfterEvidence() && fixtureDeclarationsReady()
         "inspection" ->
             noteValid && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
+        "maintenance" ->
+            noteValid && reportNote.trim().length <= MAX_REPORT_NOTE_LENGTH && unsentPhotosWithoutAsset() == 0
         "pole_gps_update" ->
             noteValid &&
                 poleMeasurements.any {
@@ -64,6 +82,69 @@ fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
         else -> false
     }
 }
+
+fun WorkOrderDetailUiState.Success.unsentPhotosWithoutAsset(): Int =
+    localEvidence.count {
+        it.kind == "observation" && it.assetId == null && it.uploadStatus != "synced" && it.uploadStatus != "superseded"
+    }
+
+private val serverZone: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
+
+internal fun serverToday(): LocalDate = LocalDate.now(serverZone)
+
+fun WorkOrderDetailUiState.Success.fixturePoleIds(): List<String> =
+    if (detail.taskKind == "repair") detail.faults.mapNotNull { it.poleId }.distinct() else emptyList()
+
+fun WorkOrderDetailUiState.Success.fixtureContext(poleId: String): FixtureContext {
+    val pole = orderPoles.firstOrNull { it.poleId == poleId }
+    val hasLabel =
+        poleId in serverLabelPoleIds ||
+            localEvidence.any { it.kind == "fixture_label" && it.poleId == poleId && it.uploadStatus != "superseded" }
+    val hasAfter =
+        poleId in serverAfterPoleIds ||
+            localEvidence.any { it.kind == "after" && it.poleId == poleId && it.uploadStatus != "superseded" }
+    return FixtureContext(
+        today = today,
+        assignedOn = detail.assignedAt?.atZone(serverZone)?.toLocalDate(),
+        hasFixture = pole?.let { it.fixtureId != null },
+        hasLabelPhoto = hasLabel,
+        hasAfterPhoto = hasAfter,
+    )
+}
+
+fun WorkOrderDetailUiState.Success.fixtureDeclarationsReady(): Boolean =
+    fixturePoleIds().all { poleId ->
+        val declaration = fixtureDeclarations.firstOrNull { it.poleId == poleId }
+        declaration != null && declaration.serverErrorCode == null &&
+            declaration.problems(fixtureContext(poleId)).isEmpty()
+    }
+
+fun WorkOrderDetailUiState.Success.repairPhotosPerPole(): Boolean {
+    val poleIds = fixturePoleIds()
+    if (poleIds.isEmpty()) return false
+    return !poleIds.all { poleId ->
+        fixtureDeclarations.any { it.poleId == poleId && it.action == FixtureChangeAction.NOT_FIXED }
+    }
+}
+
+data class FixtureOutcomeCounts(val fixed: Int, val notFixed: Int)
+
+fun WorkOrderDetailUiState.Success.fixtureOutcomeCounts(): FixtureOutcomeCounts {
+    val declared = fixtureDeclarations.filter { it.poleId in fixturePoleIds() }
+    val notFixed = declared.count { it.action == FixtureChangeAction.NOT_FIXED }
+    return FixtureOutcomeCounts(fixed = declared.size - notFixed, notFixed = notFixed)
+}
+
+fun WorkOrderDetailUiState.Success.staleFixturePoleIds(): List<String> {
+    val current = fixturePoleIds().toSet()
+    return fixtureDeclarations.map { it.poleId }.filterNot { it in current }
+}
+
+fun WorkOrderDetailUiState.Success.hasFixtureServerError(): Boolean =
+    fixtureDeclarations.any { it.serverErrorCode != null }
+
+fun WorkOrderDetailUiState.Success.resendBlocked(): Boolean =
+    hasFixtureServerError() || submissionError in REOPEN_ONLY_ERRORS
 
 internal fun WorkOrderDetailUiState.Success.hasAfterEvidence(): Boolean =
     serverAfterEvidenceCount > 0 || localEvidence.any { it.kind == "after" && it.uploadStatus != "superseded" }
@@ -95,8 +176,11 @@ data class PoleGpsReportSummary(
     val missingPhotoPoleIds: List<String>,
     val unverifiedPhotoPoleIds: List<String>,
     val outsideCorridor: List<PoleGpsOutsidePole>,
+    val keptPositionPoleIds: List<String> = emptyList(),
 ) {
     val includedCount: Int get() = newPoleIds.size + retainedPoleIds.size
+
+    val movedPoleIds: List<String> get() = newPoleIds - keptPositionPoleIds.toSet()
 
     fun isReady(poleId: String): Boolean =
         (poleId in newPoleIds || poleId in retainedPoleIds) &&
@@ -114,16 +198,22 @@ fun WorkOrderDetailUiState.Success.poleGpsReportSummary(): PoleGpsReportSummary 
             ).isRetained(detail.poleLocations.firstOrNull { it.poleId == poleId }, localEvidence)
         }
     val statuses = included.associateWith { polePhotoStatus(it) }
+    val newPoles = included - retained.toSet()
     return PoleGpsReportSummary(
         assignedPoleIds = assigned,
-        newPoleIds = included - retained.toSet(),
+        newPoleIds = newPoles,
         retainedPoleIds = retained,
+        keptPositionPoleIds =
+            newPoles.filter { measurements.getValue(it).keepsPosition(it in detail.gpsOptionalPoleIds) },
         notIncludedPoleIds = assigned - included.toSet(),
         missingPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.MISSING },
         unverifiedPhotoPoleIds = included.filter { statuses[it] == PolePhotoStatus.UNVERIFIED },
+        // PG-24: a pole that keeps its position is not moved, so the corridor does not apply to it.
         outsideCorridor =
             included.mapNotNull { poleId ->
-                (measurements.getValue(poleId).corridor as? CorridorCheck.Outside)?.let {
+                val measurement = measurements.getValue(poleId)
+                if (measurement.keepsPosition(poleId in detail.gpsOptionalPoleIds)) return@mapNotNull null
+                (measurement.corridor as? CorridorCheck.Outside)?.let {
                     PoleGpsOutsidePole(poleId, it.distanceM)
                 }
             },

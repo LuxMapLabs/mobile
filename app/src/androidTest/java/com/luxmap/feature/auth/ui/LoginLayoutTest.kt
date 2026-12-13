@@ -61,7 +61,7 @@ class LoginLayoutTest(
         composeRule.onNodeWithText(message).performScrollTo().assertIsDisplayed()
         composeRule.onNode(hasText("Đăng nhập") and hasClickAction()).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Đăng nhập bằng Google").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Cần hỗ trợ đăng nhập?").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Quên mật khẩu?").performScrollTo().assertIsDisplayed()
         // A single scroll flow must also bring the header back after reaching the footer.
         composeRule.onNodeWithText("LUXMAP").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Ngoại tuyến").performScrollTo().assertIsDisplayed()

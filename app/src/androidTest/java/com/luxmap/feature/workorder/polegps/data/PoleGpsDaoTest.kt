@@ -48,7 +48,7 @@ class PoleGpsDaoTest {
             dao.insertServerMeasurements(listOf(measurement(MeasurementSourceColumn.SERVER, 1.0)))
             dao.upsertDeviceMeasurement(measurement(MeasurementSourceColumn.DEVICE, 2.0))
             val row = dao.measurements("WO-1").single()
-            assertEquals(2.0, row.lat, 0.0)
+            assertEquals(2.0, row.lat!!, 0.0)
             assertEquals(MeasurementSourceColumn.DEVICE, row.source)
         }
 
@@ -57,7 +57,7 @@ class PoleGpsDaoTest {
         runTest {
             dao.upsertDeviceMeasurement(measurement(MeasurementSourceColumn.DEVICE, 2.0))
             dao.insertServerMeasurements(listOf(measurement(MeasurementSourceColumn.SERVER, 1.0)))
-            assertEquals(2.0, dao.measurements("WO-1").single().lat, 0.0)
+            assertEquals(2.0, dao.measurements("WO-1").single().lat!!, 0.0)
         }
 
     @Test

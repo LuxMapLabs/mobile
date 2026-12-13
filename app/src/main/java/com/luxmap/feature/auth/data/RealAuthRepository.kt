@@ -5,6 +5,7 @@ import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.core.security.TokenStore
 import com.luxmap.core.security.jwtRole
 import com.luxmap.feature.history.data.dao.HistoryCacheDao
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -166,9 +167,27 @@ class RealAuthRepository
                 errorJson.decodeFromString<ApiErrorEnvelope>(body).error.code
             }.getOrNull()
 
+        override suspend fun requestPasswordReset(email: String): PasswordResetResult =
+            try {
+                val response = authApi.forgotPassword(ForgotPasswordRequestDto(email.trim()))
+                when {
+                    response.isSuccessful -> PasswordResetResult.SENT
+                    response.code() == HTTP_TOO_MANY_REQUESTS -> PasswordResetResult.TOO_MANY_REQUESTS
+                    response.code() == HTTP_BAD_REQUEST -> PasswordResetResult.INVALID_EMAIL
+                    else -> PasswordResetResult.FAILED
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IOException) {
+                PasswordResetResult.NETWORK_ERROR
+            } catch (_: Exception) {
+                PasswordResetResult.FAILED
+            }
+
         private companion object {
             val errorJson = Json { ignoreUnknownKeys = true }
             const val HTTP_TOO_MANY_REQUESTS = 429
+            const val HTTP_BAD_REQUEST = 400
             const val NETWORK_ERROR_MESSAGE = "Kết nối thất bại. Vui lòng kiểm tra lại."
             const val GENERIC_ERROR_MESSAGE = "Đăng nhập thất bại. Vui lòng thử lại."
             const val GENERIC_GOOGLE_ERROR_MESSAGE = "Đăng nhập bằng Google thất bại. Vui lòng thử lại."

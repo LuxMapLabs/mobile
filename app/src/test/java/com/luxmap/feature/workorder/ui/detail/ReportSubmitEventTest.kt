@@ -52,7 +52,6 @@ class ReportSubmitEventTest {
             val vm = fixture.create()
             advanceUntilIdle()
             vm.onReportNoteChanged("Đã kiểm tra hiện trường")
-            vm.onMaterialsUsedChanged("1 bóng LED")
             vm.onFaultOutcomeSelected("F1", "fault_present")
             vm.submitEvents.test {
                 vm.submit()
@@ -63,7 +62,6 @@ class ReportSubmitEventTest {
             assertFalse(vm.success.isSubmitting)
             assertFalse(vm.success.justSubmitted)
             assertEquals("Đã kiểm tra hiện trường", vm.success.reportNote)
-            assertEquals("1 bóng LED", vm.success.materialsUsed)
             assertEquals(mapOf("F1" to "fault_present"), vm.success.faultOutcomes)
             assertEquals("disk full", vm.success.submitError)
         }

@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.luxmap.core.ui.components.BottomNavBar
 import com.luxmap.core.ui.components.BottomNavItem
+import com.luxmap.feature.auth.ui.ForgotPasswordScreen
 import com.luxmap.feature.auth.ui.LoginScreen
 import com.luxmap.feature.auth.ui.SessionViewModel
 import com.luxmap.feature.history.ui.HistoryRoute
@@ -53,6 +54,7 @@ import com.luxmap.feature.survey.ui.polephoto.PolePhotoResultRoute
 import com.luxmap.feature.survey.ui.polephoto.PoleSurveySummaryRoute
 import com.luxmap.feature.survey.ui.polephoto.PoleVideoCaptureRoute
 import com.luxmap.feature.survey.ui.polephoto.PoleVideoCaptureSource
+import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetDetailRoute
 import com.luxmap.feature.workorder.polegps.ui.measure.PoleGpsMeasureRoute
 import com.luxmap.feature.workorder.polegps.ui.pdf.PoleGpsPdfViewerRoute
 import com.luxmap.feature.workorder.ui.detail.WorkOrderDetailRoute
@@ -111,7 +113,7 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
     val sessionViewModel: SessionViewModel = hiltViewModel()
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
     LaunchedEffect(isLoggedIn, currentRoute) {
-        if (isLoggedIn == false && currentRoute != null && currentRoute != Routes.Login.route) {
+        if (isLoggedIn == false && currentRoute != null && currentRoute !in signedOutRoutes) {
             navController.navigate(Routes.Login.route) {
                 popUpTo(navController.graph.id) { inclusive = true }
             }
@@ -180,7 +182,11 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                             popUpTo(Routes.Login.route) { inclusive = true }
                         }
                     },
+                    onForgotPassword = { navController.navigate(Routes.ForgotPassword.route) },
                 )
+            }
+            composable(Routes.ForgotPassword.route) {
+                ForgotPasswordScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.Home.route) {
                 HomeRoute(
@@ -434,12 +440,28 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                 PoleDetailRoute(onBack = { navController.popBackStack() })
             }
             composable(
+                route = Routes.MaintenanceAssetDetail.route,
+                arguments =
+                    listOf(
+                        navArgument("workOrderId") { type = NavType.StringType },
+                        navArgument("assetKind") { type = NavType.StringType },
+                        navArgument("assetId") { type = NavType.StringType },
+                    ),
+            ) {
+                MaintenanceAssetDetailRoute(onBack = { navController.popBackStack() })
+            }
+            composable(
                 route = Routes.WorkOrderDetail.route,
                 arguments = listOf(navArgument("workOrderId") { type = NavType.StringType }),
             ) { backStackEntry ->
                 val workOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
                 WorkOrderDetailRoute(
                     onBack = { navController.popBackStack() },
+                    onOpenMaintenanceAsset = { assetKind, assetId ->
+                        navController.navigate(
+                            Routes.MaintenanceAssetDetail.createRoute(workOrderId, assetKind, assetId),
+                        )
+                    },
                     onStartSurvey = {
                         navController.navigate(Routes.PolePhotoList.createRoute(workOrderId))
                     },
@@ -484,3 +506,5 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
 }
+
+private val signedOutRoutes = setOf(Routes.Login.route, Routes.ForgotPassword.route)

@@ -2,8 +2,11 @@ package com.luxmap.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -51,7 +54,7 @@ fun <T> LuxSegmented(
     val activeContent = if (branded) LuxTheme.brand.onLumen else MaterialTheme.colorScheme.onSecondaryContainer
     val labelStyle =
         if (segments.size <= 2) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         segments.forEachIndexed { index, segment ->
             SegmentedButton(
                 selected = segment.value == selected,
@@ -72,7 +75,7 @@ fun <T> LuxSegmented(
                         inactiveContentColor = MaterialTheme.colorScheme.onSurface,
                         inactiveBorderColor = MaterialTheme.colorScheme.outline,
                     ),
-                modifier = Modifier.heightIn(min = Dimens.minTouchTarget),
+                modifier = Modifier.fillMaxHeight().heightIn(min = Dimens.minTouchTarget),
                 label = { Text(text = segment.label, style = labelStyle, maxLines = 2) },
                 icon = {
                     SegmentedButtonDefaults.Icon(

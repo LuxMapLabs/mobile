@@ -8,8 +8,11 @@ import com.luxmap.core.offline.LocalOfflineSnapshotEntity
 import com.luxmap.core.offline.OfflineSnapshotDao
 import com.luxmap.feature.auth.data.CommuneSummaryDto
 import com.luxmap.feature.auth.data.CurrentUserResponseDto
+import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.workorder.data.dto.WorkOrderItemDto
+import com.luxmap.feature.workorder.maintenance.data.MaintenanceAssetRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -42,6 +45,9 @@ class RealHomeRepositoryTest {
             override suspend fun clear() = saved.clear()
         }
 
+    private val maintenanceAssets = mockk<MaintenanceAssetRepository>(relaxed = true)
+    private val poleLists = mockk<PoleListRepository>(relaxed = true)
+
     private fun repository(items: List<WorkOrderItemDto>): RealHomeRepository {
         val userApi = mockk<UserApi>()
         coEvery { userApi.me() } returns
@@ -58,7 +64,7 @@ class RealHomeRepositoryTest {
         coEvery {
             workOrdersApi.list(assignedTo = USER_ID, woStatus = "assigned,in_progress", page = 1, pageSize = 200)
         } returns PagedResultDto(page = 1, pageSize = 200, total = items.size, items = items)
-        return RealHomeRepository(userApi, workOrdersApi, snapshots)
+        return RealHomeRepository(userApi, workOrdersApi, snapshots, maintenanceAssets, poleLists)
     }
 
     private fun workOrder(
@@ -85,6 +91,29 @@ class RealHomeRepositoryTest {
         dueDate = dueDate,
         scheduledDate = scheduledDate,
     )
+
+    @Test
+    fun `prefetches the assets of maintenance orders after listing them`() =
+        runTest {
+            val items = listOf(workOrder("WO-1"), workOrder("WO-2", kind = "maintenance"))
+            repository(items).observeHomeData().test {
+                awaitItem()
+                awaitComplete()
+            }
+            coVerify(exactly = 1) { maintenanceAssets.prefetch(listOf("WO-2")) }
+        }
+
+    @Test
+    fun `stops prefetching repair poles at the first failure`() =
+        runTest {
+            coEvery { poleLists.poles("WO-1") } returns Result.failure(IOException("offline"))
+            val items = listOf(workOrder("WO-1"), workOrder("WO-2"))
+            repository(items).observeHomeData().test {
+                awaitItem()
+                awaitComplete()
+            }
+            coVerify(exactly = 0) { poleLists.poles("WO-2") }
+        }
 
     @Test
     fun `reuses full name and commune names from existing me request`() =
@@ -223,7 +252,13 @@ class RealHomeRepositoryTest {
             }
             val offlineUser = mockk<UserApi> { coEvery { me() } throws IOException("offline") }
 
-            RealHomeRepository(offlineUser, mockk(), snapshots).observeHomeData().test {
+            RealHomeRepository(
+                offlineUser,
+                mockk(),
+                snapshots,
+                maintenanceAssets,
+                mockk(relaxed = true),
+            ).observeHomeData().test {
                 val data = awaitItem()
                 assertNotNull(data.cachedAt)
                 assertEquals("Khảo sát tuyến", data.clusters.single().items.single().title)

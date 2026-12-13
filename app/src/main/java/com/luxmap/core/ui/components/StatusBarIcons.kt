@@ -19,6 +19,10 @@ internal class StatusBarIconsCounter(
         if (owners == 1) apply(true)
     }
 
+    fun reapply() {
+        if (owners > 0) apply(true)
+    }
+
     fun release() {
         if (owners == 0) return
         owners -= 1
@@ -45,6 +49,8 @@ private val sharedCounter =
             if (!light) activeController = null
         }
     }
+
+internal fun reapplyLightStatusBarIcons() = sharedCounter.reapply()
 
 @Composable
 internal fun LightStatusBarIcons() {

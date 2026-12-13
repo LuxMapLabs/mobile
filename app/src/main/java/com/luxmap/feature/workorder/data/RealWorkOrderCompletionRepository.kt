@@ -11,6 +11,8 @@ import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.EvidenceSyncPayload
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
+import com.luxmap.feature.workorder.repairfixture.data.toRequestDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +26,7 @@ import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,6 +42,7 @@ class RealWorkOrderCompletionRepository
         private val workOrdersApi: WorkOrdersApi,
         private val evidenceRepository: WorkOrderEvidenceRepository,
         private val tokenStore: TokenStore,
+        private val repairFixtureRepository: RepairFixtureRepository,
     ) : WorkOrderCompletionRepository {
         override fun observeEvidence(workOrderId: String): Flow<LocalWorkOrderEvidenceEntity?> =
             dao.observeLatestEvidence(workOrderId)
@@ -49,6 +53,9 @@ class RealWorkOrderCompletionRepository
         override fun observeCompletion(workOrderId: String): Flow<LocalWorkOrderCompletionEntity?> =
             dao.observeCompletion(workOrderId)
 
+        override fun observeSubmissionError(workOrderId: String): Flow<String?> =
+            dao.observeFailedSubmissionError(workOrderId)
+
         override suspend fun captureEvidence(
             workOrderId: String,
             kind: EvidenceKind,
@@ -57,6 +64,9 @@ class RealWorkOrderCompletionRepository
             lat: Double,
             lng: Double,
             capturedAt: Instant,
+            poleId: String?,
+            assetKind: String?,
+            assetId: String?,
         ) {
             dao.insertDraftEvidence(
                 LocalWorkOrderEvidenceEntity(
@@ -68,6 +78,9 @@ class RealWorkOrderCompletionRepository
                     lat = lat,
                     lng = lng,
                     uploadStatus = "draft",
+                    poleId = poleId,
+                    assetKind = assetKind,
+                    assetId = assetId,
                 ),
             )
         }
@@ -160,7 +173,7 @@ class RealWorkOrderCompletionRepository
             }
             val gps = remote.taskKind == "pole_gps_update"
             if (remote.workOrderId != workOrderId ||
-                remote.taskKind !in setOf("inspection", "repair", "pole_gps_update") ||
+                remote.taskKind !in setOf("inspection", "repair", "pole_gps_update", "maintenance") ||
                 (!gps && payload.poleLocations != null)
             ) {
                 return EvidenceReconciliation.Blocked("Loại công việc trên máy chủ đã thay đổi.")
@@ -354,13 +367,26 @@ class RealWorkOrderCompletionRepository
             val evidenceKind =
                 when (taskKind) {
                     "repair" -> EvidenceKind.AFTER
-                    "inspection" -> EvidenceKind.OBSERVATION
+                    "inspection", "maintenance" -> EvidenceKind.OBSERVATION
                     else -> null
                 }
             if (evidenceKind != null) {
                 val hasServerAfterEvidence =
                     taskKind == "repair" && evidenceRepository.cached(workOrderId).any { it.kind == "after" }
-                if (dao.stageEvidenceCompletion(completion, evidenceKind.wireValue, hasServerAfterEvidence)) {
+                val performedAt = if (taskKind == "maintenance" || taskKind == "repair") nowMillis() else null
+                val declarations =
+                    if (taskKind == "repair") repairFixtureRepository.declarations(workOrderId) else emptyList()
+                val staged =
+                    dao.stageEvidenceCompletion(
+                        completion,
+                        evidenceKind.wireValue,
+                        hasServerAfterEvidence,
+                        performedAt,
+                        declarations.map { it.toRequestDto() }.ifEmpty { null },
+                        declarations.filter { it.action.installsFixture }.map { it.poleId }.toSet(),
+                    )
+                if (staged) {
+                    if (declarations.isNotEmpty()) repairFixtureRepository.markSubmitted(workOrderId)
                     syncQueueManager.triggerSync()
                 }
                 return
@@ -384,6 +410,8 @@ class RealWorkOrderCompletionRepository
                 dao.deleteEvidence(clientOpId)
             }
         }
+
+        private fun nowMillis() = Instant.now().truncatedTo(ChronoUnit.MILLIS).toString()
 
         private companion object {
             val json = Json { ignoreUnknownKeys = true }

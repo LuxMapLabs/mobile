@@ -2,6 +2,7 @@ package com.luxmap.feature.workorder.data
 
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto
+import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLampReportDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLocationDto
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -26,12 +27,37 @@ data class WorkOrderDetail(
     val segmentId: String? = null,
     val attachments: List<WorkOrderAttachment> = emptyList(),
     val poleLocations: List<WorkOrderPoleLocation> = emptyList(),
+    val gpsOptionalPoleIds: List<String> = emptyList(),
+    val assetTargets: List<WorkOrderAssetTarget> = emptyList(),
+    val assignedAt: Instant? = null,
+    val fixtureChanges: List<WorkOrderFixtureChange> = emptyList(),
     // Started on this device without signal: the start is queued and sent when the network
     // returns. The order is shown as in progress meanwhile.
     val startPendingSync: Boolean = false,
     val startFailed: Boolean = false,
     val updatedAt: String? = null,
     val isStale: Boolean = false,
+)
+
+data class WorkOrderFixtureChange(
+    val poleId: String,
+    val action: String,
+    val replacedOn: String?,
+    val manufacturer: String?,
+    val lampModel: String?,
+    val lampCode: String?,
+    val lampWatt: Int?,
+    val lampCount: Int?,
+    val warrantyMonths: Int?,
+    val labelPhotoMissingReason: String?,
+    val note: String?,
+    val newFixtureId: String?,
+    val fixtureMissing: Boolean,
+)
+
+data class WorkOrderAssetTarget(
+    val assetKind: String,
+    val assetId: String,
 )
 
 data class WorkOrderAttachment(
@@ -42,10 +68,11 @@ data class WorkOrderAttachment(
     val downloadUrl: String,
 )
 
+// lat and lng are null for a lamp-only report (PG-24): the pole keeps the position it already had.
 data class WorkOrderPoleLocation(
     val poleId: String,
-    val lat: Double,
-    val lng: Double,
+    val lat: Double?,
+    val lng: Double?,
     val accuracyM: Double?,
     val capturedAt: Instant,
     val observedLampState: String? = null,
@@ -98,11 +125,39 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
                     it.downloadUrl,
                 )
             },
-        poleLocations = poleLocations.map { it.toWorkOrderPoleLocation() },
+        poleLocations = reportedPoleLocations(),
+        gpsOptionalPoleIds = gpsOptionalPoleIds,
+        assetTargets = assetTargets.map { WorkOrderAssetTarget(it.assetKind, it.assetId) },
+        assignedAt = assignedAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() },
+        fixtureChanges =
+            fixtureChanges.map {
+                WorkOrderFixtureChange(
+                    poleId = it.poleId,
+                    action = it.action,
+                    replacedOn = it.replacedOn,
+                    manufacturer = it.manufacturer,
+                    lampModel = it.lampModel,
+                    lampCode = it.lampCode,
+                    lampWatt = it.lampWatt,
+                    lampCount = it.lampCount,
+                    warrantyMonths = it.warrantyMonths,
+                    labelPhotoMissingReason = it.labelPhotoMissingReason,
+                    note = it.note,
+                    newFixtureId = it.newFixtureId,
+                    fixtureMissing = it.fixtureMissing,
+                )
+            },
     )
+
+// Every pole the server holds a report for: with a position, or with the lamp state only (PG-24).
+internal fun WorkOrderDetailDto.reportedPoleLocations(): List<WorkOrderPoleLocation> =
+    poleLocations.map { it.toWorkOrderPoleLocation() } + poleLampReports.map { it.toWorkOrderPoleLocation() }
 
 internal fun WorkOrderPoleLocationDto.toWorkOrderPoleLocation() =
     WorkOrderPoleLocation(poleId, lat, lng, accuracyM, OffsetDateTime.parse(capturedAt).toInstant(), observedLampState)
+
+internal fun WorkOrderPoleLampReportDto.toWorkOrderPoleLocation() =
+    WorkOrderPoleLocation(poleId, null, null, null, OffsetDateTime.parse(capturedAt).toInstant(), observedLampState)
 
 private fun WorkOrderFaultDetailDto.toWorkOrderFaultDetail() =
     WorkOrderFaultDetail(

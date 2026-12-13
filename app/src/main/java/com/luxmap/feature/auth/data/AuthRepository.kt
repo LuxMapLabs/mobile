@@ -2,6 +2,8 @@ package com.luxmap.feature.auth.data
 
 import kotlinx.coroutines.flow.Flow
 
+enum class PasswordResetResult { SENT, INVALID_EMAIL, TOO_MANY_REQUESTS, NETWORK_ERROR, FAILED }
+
 interface AuthRepository {
     suspend fun login(
         identifier: String,
@@ -31,4 +33,6 @@ interface AuthRepository {
 
     // The name used to sign in (null if the session was saved before the app kept it).
     fun observeUsername(): Flow<String?>
+
+    suspend fun requestPasswordReset(email: String): PasswordResetResult
 }

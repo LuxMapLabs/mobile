@@ -23,7 +23,7 @@ import java.time.LocalDate
 class WorkOrderDraftTest {
     @get:Rule val main = DetailMainDispatcherRule()
 
-    private val draft = WorkOrderDraft("Đã kiểm tra hiện trường", "1 bóng LED", mapOf("F1" to "fault_present"))
+    private val draft = WorkOrderDraft("Đã kiểm tra hiện trường", "", mapOf("F1" to "fault_present"))
 
     @Test
     fun `slow restore never overwrites newer typing`() =
@@ -78,7 +78,6 @@ class WorkOrderDraftTest {
             runCurrent()
             advanceTimeBy(300)
             vm.onReportNoteChanged(draft.reportNote)
-            vm.onMaterialsUsedChanged(draft.materialsUsed)
             vm.onFaultOutcomeSelected("F1", "fault_present")
             runCurrent()
             advanceTimeBy(499)
@@ -92,7 +91,7 @@ class WorkOrderDraftTest {
         }
 
     @Test
-    fun `a recreated viewmodel restores persisted text materials and outcomes`() =
+    fun `a recreated viewmodel restores persisted text and outcomes`() =
         runTest {
             val fixture = DetailViewModelFixture()
             var stored: WorkOrderDraft? = null
@@ -101,7 +100,6 @@ class WorkOrderDraftTest {
             val first = fixture.create()
             runCurrent()
             first.onReportNoteChanged(draft.reportNote)
-            first.onMaterialsUsedChanged(draft.materialsUsed)
             first.onFaultOutcomeSelected("F1", "fault_present")
             advanceUntilIdle()
             val reopened = fixture.create()

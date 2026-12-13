@@ -56,13 +56,17 @@ import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
+import com.luxmap.feature.workorder.polegps.data.keepsPosition
+import com.luxmap.feature.workorder.polegps.data.poleShiftMetres
 import com.luxmap.feature.workorder.polegps.ui.corridorListLabel
 import com.luxmap.feature.workorder.polegps.ui.measure.label
 import com.luxmap.feature.workorder.polegps.ui.outsideCorridorLabel
+import com.luxmap.feature.workorder.polegps.ui.poleShiftLabel
 import com.luxmap.feature.workorder.ui.detail.PoleGpsOutsidePole
 import com.luxmap.feature.workorder.ui.detail.PoleGpsReportSummary
 import kotlinx.coroutines.Dispatchers
@@ -175,9 +179,12 @@ internal fun PoleGpsSection(
                                 .bringIntoViewRequester(requester),
                         canCapture = canCapture,
                         onOpenMap = {
+                            val lat = measurement?.lat
+                            val lng = measurement?.lng
+                            val keeps = measurement?.keepsPosition(reference.mayKeepPosition) == true
                             when {
-                                measurement != null -> {
-                                    onOpenMap(reference.poleId, measurement.lat, measurement.lng, true)
+                                !keeps && lat != null && lng != null -> {
+                                    onOpenMap(reference.poleId, lat, lng, true)
                                 }
                                 else -> onOpenMap(reference.poleId, reference.lat, reference.lng, false)
                             }
@@ -341,6 +348,7 @@ private fun PoleGpsItem(
             colors = badgeColors,
             modifier = Modifier.padding(horizontal = Spacing.lg),
         )
+        val keeps = measurement?.keepsPosition(reference.mayKeepPosition) == true
         reference.identification?.let { item ->
             PoleIdentificationDetails(
                 poleId = reference.poleId,
@@ -354,8 +362,8 @@ private fun PoleGpsItem(
                 lampCount = item.lampCount,
                 fixtureCount = item.fixtureCount,
                 nearSensitivePoi = item.nearSensitivePoi,
-                lat = measurement?.lat ?: reference.lat,
-                lng = measurement?.lng ?: reference.lng,
+                lat = measurement?.lat?.takeUnless { keeps } ?: reference.lat,
+                lng = measurement?.lng?.takeUnless { keeps } ?: reference.lng,
                 onOpenMap = onOpenMap,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
             )
@@ -368,7 +376,11 @@ private fun PoleGpsItem(
         )
         measurement?.let {
             Text(
-                "GPS đã ghi nhận: %.6f, %.6f".format(Locale.ROOT, it.lat, it.lng),
+                if (keeps || it.lat == null || it.lng == null) {
+                    "Giữ vị trí cũ, chỉ ghi trạng thái đèn"
+                } else {
+                    "GPS đã ghi nhận: %.6f, %.6f".format(Locale.ROOT, it.lat, it.lng)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
             )
@@ -379,34 +391,41 @@ private fun PoleGpsItem(
                     modifier = Modifier.padding(horizontal = Spacing.lg),
                 )
             }
-            corridorListLabel(it.corridor)?.let { label ->
-                val outside = it.corridor is CorridorCheck.Outside
-                Row(
-                    modifier = Modifier.padding(horizontal = Spacing.lg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    if (outside) {
-                        Icon(
-                            imageVector = Icons.Rounded.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color =
-                            if (outside) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
+            if (!keeps) {
+                poleShiftMetres(reference.lat, reference.lng, it.lat, it.lng)?.let { shift ->
+                    CheckLine(poleShiftLabel(shift), warn = shift > POLE_SHIFT_WARNING_METRES)
+                }
+                corridorListLabel(it.corridor)?.let { label ->
+                    CheckLine(label, warn = it.corridor is CorridorCheck.Outside)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CheckLine(
+    label: String,
+    warn: Boolean,
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = Spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        if (warn) {
+            Icon(
+                imageVector = Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -414,7 +433,7 @@ internal enum class PoleReportStatus(val label: String, val ready: Boolean) {
     NOT_INCLUDED("Chưa đo", false),
     MISSING_PHOTO("Thiếu ảnh", false),
     UNVERIFIED_PHOTO("Chưa xác minh ảnh", false),
-    NEW("Đo lần này", true),
+    NEW("Đã đo", true),
     RETAINED("Giữ từ lần trước", true),
 }
 
@@ -469,8 +488,11 @@ private fun PoleGpsReportOverview(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text("Kiểm tra trước khi nộp", style = MaterialTheme.typography.titleMedium)
-            PoleGpsReportRow("Đo lần này", poleCountLabel(summary.newPoleIds.size))
-            PoleGpsReportRow("Giữ từ lần trước", poleCountLabel(summary.retainedPoleIds.size))
+            PoleGpsReportRow("Cập nhật vị trí", poleCountLabel(summary.movedPoleIds.size))
+            PoleGpsReportRow("Giữ vị trí cũ", poleCountLabel(summary.keptPositionPoleIds.size))
+            if (summary.retainedPoleIds.isNotEmpty()) {
+                PoleGpsReportRow("Giữ từ lần trước", poleCountLabel(summary.retainedPoleIds.size))
+            }
             PoleGpsReportRow("Chưa đưa vào báo cáo", poleCountLabel(summary.notIncludedPoleIds.size))
             if (summary.notIncludedPoleIds.isNotEmpty()) {
                 Text(

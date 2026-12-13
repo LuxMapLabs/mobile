@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
+import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.survey.data.PoleListRepository
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
@@ -12,9 +13,12 @@ import com.luxmap.feature.workorder.data.WorkOrderDetailRepository
 import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
+import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.observationPoleIds
+import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
+import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -54,6 +58,7 @@ class WorkOrderDetailViewModel
         private val connectivityObserver: ConnectivityObserver,
         private val draftRepository: WorkOrderDraftRepository,
         private val evidenceRepository: WorkOrderEvidenceRepository,
+        private val repairFixtureRepository: RepairFixtureRepository,
     ) : ViewModel() {
         private val workOrderId: String = checkNotNull(savedStateHandle[WORK_ORDER_ID_ARG])
 
@@ -70,6 +75,9 @@ class WorkOrderDetailViewModel
         private val poleReferencesState =
             MutableStateFlow<List<com.luxmap.feature.workorder.polegps.data.PoleReference>>(emptyList())
         private val poleLabelsState = MutableStateFlow(OrderPoleLabels())
+        private val orderPolesState = MutableStateFlow<List<PoleListItem>>(emptyList())
+        private val serverLabelPoleIds = MutableStateFlow<Set<String>>(emptySet())
+        private val serverAfterPoleIds = MutableStateFlow<Set<String>>(emptySet())
 
         private val _startedSurveyWorkOrderId = MutableSharedFlow<String>(extraBufferCapacity = 1)
         val startedSurveyWorkOrderId: SharedFlow<String> = _startedSurveyWorkOrderId.asSharedFlow()
@@ -84,6 +92,7 @@ class WorkOrderDetailViewModel
         private var draftDirty = false
         private var draftLoaded = false
         private var draftOwner: String? = null
+        private var fixtureSeedKey: String? = null
 
         init {
             load()
@@ -136,8 +145,14 @@ class WorkOrderDetailViewModel
             }
             if (detail.taskKind != "repair") return
             try {
-                serverAfterEvidenceCount.value = evidenceRepository.cached(workOrderId).count { it.kind == "after" }
-                serverAfterEvidenceCount.value = evidenceRepository.refresh(workOrderId).count { it.kind == "after" }
+                val cached = evidenceRepository.cached(workOrderId)
+                serverAfterEvidenceCount.value = cached.count { it.kind == "after" }
+                serverLabelPoleIds.value = cached.labelPoleIds()
+                serverAfterPoleIds.value = cached.afterPoleIds()
+                val fresh = evidenceRepository.refresh(workOrderId)
+                serverAfterEvidenceCount.value = fresh.count { it.kind == "after" }
+                serverLabelPoleIds.value = fresh.labelPoleIds()
+                serverAfterPoleIds.value = fresh.afterPoleIds()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpException) {
@@ -165,9 +180,13 @@ class WorkOrderDetailViewModel
             if (!hasPoles) return
             try {
                 val cached = poleListRepository.cachedPoles(workOrderId)
-                if (cached.isNotEmpty()) poleLabelsState.value = orderPoleLabels(detail, cached)
+                if (cached.isNotEmpty()) {
+                    poleLabelsState.value = orderPoleLabels(detail, cached)
+                    orderPolesState.value = cached
+                }
                 poleListRepository.poles(workOrderId).onSuccess {
                     poleLabelsState.value = orderPoleLabels(detail, it.poles)
+                    orderPolesState.value = it.poles
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -247,7 +266,19 @@ class WorkOrderDetailViewModel
                     }
                     .combine(serverAfterEvidenceCount) { data, count -> data to count }
                     .combine(serverObservationPoleIds) { data, poleIds -> data to poleIds }
-                    .collect { (serverData, observationPoleIds) ->
+                    .combine(
+                        combine(
+                            repairFixtureRepository.observe(workOrderId),
+                            orderPolesState,
+                            serverLabelPoleIds,
+                            serverAfterPoleIds,
+                            completionRepository.observeSubmissionError(workOrderId),
+                        ) { declarations, poles, labels, afters, error ->
+                            FixtureData(declarations, poles, labels, afters, error)
+                        },
+                    ) { data, fixtures -> data to fixtures }
+                    .collect { (withObservations, fixtures) ->
+                        val (serverData, observationPoleIds) = withObservations
                         val (data, serverCount) = serverData
                         val (latestDetail, evidence, completion, isOnline, poleGpsData) = data
                         if (latestDetail != null) {
@@ -270,6 +301,12 @@ class WorkOrderDetailViewModel
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
                                     poleLabels = poleGpsData.labels,
+                                    fixtureDeclarations = fixtures.declarations,
+                                    orderPoles = fixtures.poles,
+                                    serverLabelPoleIds = fixtures.labelPoleIds,
+                                    serverAfterPoleIds = fixtures.afterPoleIds,
+                                    submissionError = fixtures.submissionError,
+                                    today = serverToday(),
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
                                     localEvidence = evidence,
@@ -281,6 +318,12 @@ class WorkOrderDetailViewModel
                                     poleAttachments = poleGpsData.attachments,
                                     poleReferences = poleGpsData.references,
                                     poleLabels = poleGpsData.labels,
+                                    fixtureDeclarations = fixtures.declarations,
+                                    orderPoles = fixtures.poles,
+                                    serverLabelPoleIds = fixtures.labelPoleIds,
+                                    serverAfterPoleIds = fixtures.afterPoleIds,
+                                    submissionError = fixtures.submissionError,
+                                    today = serverToday(),
                                 )
                             val restoredDraft =
                                 completion?.takeIf {
@@ -301,6 +344,7 @@ class WorkOrderDetailViewModel
                                         justSubmitted = false,
                                     )
                                 }
+                            seedFixturesFromServer(next)
                             if (!draftLoaded) {
                                 draftLoaded = true
                                 restoreDraft()
@@ -347,14 +391,6 @@ class WorkOrderDetailViewModel
             scheduleDraftSave()
         }
 
-        fun onMaterialsUsedChanged(value: String) {
-            if ((_uiState.value as? WorkOrderDetailUiState.Success)?.isSubmitting == true) return
-            updateSuccess { it.copy(materialsUsed = value) }
-            draftDirty = true
-            draftRevision++
-            scheduleDraftSave()
-        }
-
         fun onFaultOutcomeSelected(
             faultId: String,
             outcome: String,
@@ -378,6 +414,9 @@ class WorkOrderDetailViewModel
                 try {
                     draftJob?.cancelAndJoin()
                     prepareReworkIfNeeded(current)
+                    if (current.detail.taskKind == "repair") {
+                        current.staleFixturePoleIds().forEach { repairFixtureRepository.remove(workOrderId, it) }
+                    }
                     val faultOutcomes =
                         if (current.detail.taskKind == "inspection" && current.detail.faults.isNotEmpty()) {
                             current.detail.faults.map { fault ->
@@ -390,7 +429,7 @@ class WorkOrderDetailViewModel
                         workOrderId = workOrderId,
                         taskKind = current.detail.taskKind,
                         reportNote = current.reportNote,
-                        materialsUsed = current.materialsUsed.ifBlank { null },
+                        materialsUsed = null,
                         faultOutcomes = faultOutcomes,
                     )
                     submittedDetail = current.detail
@@ -463,7 +502,7 @@ class WorkOrderDetailViewModel
         fun recoverEvidenceSubmission(replace: Boolean) {
             val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
             val requiresReconciliation =
-                current.detail.taskKind in setOf("inspection", "repair", "pole_gps_update") &&
+                current.detail.taskKind in setOf("inspection", "repair", "pole_gps_update", "maintenance") &&
                     (
                         current.localCompletion?.submitStatus == "conflict" ||
                             current.localEvidence.any { it.uploadStatus == "conflict" }
@@ -538,6 +577,33 @@ class WorkOrderDetailViewModel
                 } finally {
                     updateSuccess { it.copy(isSubmitting = false) }
                 }
+            }
+        }
+
+        private fun seedFixturesFromServer(state: WorkOrderDetailUiState.Success) {
+            val detail = state.detail
+            if (detail.taskKind != "repair" || "complete" !in detail.allowedActions) return
+            if (state.localCompletion?.submitStatus in setOf("pending", "failed", "conflict")) return
+            val key = detail.updatedAt ?: detail.workOrderId
+            if (key == fixtureSeedKey) return
+            fixtureSeedKey = key
+            viewModelScope.launch { repairFixtureRepository.seedFromServer(workOrderId, detail.fixtureChanges) }
+        }
+
+        fun saveFixtureDeclaration(declaration: FixtureDeclaration) {
+            viewModelScope.launch { repairFixtureRepository.save(workOrderId, declaration) }
+        }
+
+        fun captureFixturePhoto(
+            declaration: FixtureDeclaration,
+            onReady: () -> Unit,
+        ) {
+            val current = _uiState.value as? WorkOrderDetailUiState.Success ?: return
+            viewModelScope.launch {
+                repairFixtureRepository.save(workOrderId, declaration)
+                flushDraft()
+                prepareReworkIfNeeded(current)
+                onReady()
             }
         }
 
@@ -617,7 +683,7 @@ class WorkOrderDetailViewModel
 
         private suspend fun prepareReworkIfNeeded(state: WorkOrderDetailUiState.Success) {
             val previous = state.localCompletion ?: return
-            if (state.detail.taskKind !in listOf("repair", "inspection", "pole_gps_update")) return
+            if (state.detail.taskKind !in listOf("repair", "inspection", "pole_gps_update", "maintenance")) return
             if (previous.submitStatus == "synced" && isReturnedForRework(state)) {
                 completionRepository.prepareEvidenceRework(workOrderId, previous.clientOpId)
             }
@@ -651,3 +717,17 @@ class WorkOrderDetailViewModel
             const val WORK_ORDER_ID_ARG = "workOrderId"
         }
     }
+
+private data class FixtureData(
+    val declarations: List<FixtureDeclaration>,
+    val poles: List<PoleListItem>,
+    val labelPoleIds: Set<String>,
+    val afterPoleIds: Set<String>,
+    val submissionError: String?,
+)
+
+private fun List<EvidenceItemDto>.labelPoleIds(): Set<String> =
+    filter { it.kind == "fixture_label" }.mapNotNull { it.poleId }.toSet()
+
+private fun List<EvidenceItemDto>.afterPoleIds(): Set<String> =
+    filter { it.kind == "after" }.mapNotNull { it.poleId }.toSet()

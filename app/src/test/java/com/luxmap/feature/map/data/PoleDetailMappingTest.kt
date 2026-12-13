@@ -39,6 +39,8 @@ class PoleDetailMappingTest {
         assertNull(detail.lat)
         assertNull(detail.lng)
         assertNull(detail.fixtureType)
+        assertNull(detail.fixtureId)
+        assertNull(detail.manufacturer)
         assertNull(detail.powerSource)
         assertNull(detail.lampWatt)
         assertNull(detail.warrantyExpiry)
@@ -59,8 +61,15 @@ class PoleDetailMappingTest {
                         lampWatt = 100,
                         installDate = "2022-03-24",
                         warrantyExpiry = "2024-03-24",
+                        fixtureId = "FIX-0005",
+                        manufacturer = "Rạng Đông",
                     ),
-                currentStatus = PoleDetailCurrentStatusDto(fixtureStatus = "normal"),
+                currentStatus =
+                    PoleDetailCurrentStatusDto(
+                        fixtureStatus = "normal",
+                        sourceChannel = "repair",
+                        workOrderId = "WO-0018",
+                    ),
                 iotNode =
                     PoleDetailIotNodeDto(
                         nodeId = "NODE-1",
@@ -76,6 +85,10 @@ class PoleDetailMappingTest {
         assertEquals(106.49, detail.lng!!, 0.0)
         assertEquals("led_road_lamp", detail.fixtureType)
         assertEquals(100, detail.lampWatt)
+        assertEquals("FIX-0005", detail.fixtureId)
+        assertEquals("repair", detail.sourceChannel)
+        assertEquals("WO-0018", detail.statusWorkOrderId)
+        assertEquals("Rạng Đông", detail.manufacturer)
         assertEquals(AssetCondition.NORMAL, detail.fixtureStatus)
         assertTrue(detail.hasIotNode)
         assertEquals("online", detail.iotNodeStatus)

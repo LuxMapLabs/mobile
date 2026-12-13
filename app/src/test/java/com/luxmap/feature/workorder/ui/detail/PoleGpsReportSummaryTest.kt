@@ -4,6 +4,7 @@ import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderPoleLocation
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -102,6 +103,33 @@ class PoleGpsReportSummaryTest {
         assertEquals(listOf("P-1"), summary.missingPhotoPoleIds)
         assertEquals(listOf("P-2"), summary.unverifiedPhotoPoleIds)
         assertEquals(listOf("P-2"), summary.retainedPoleIds)
+    }
+
+    @Test
+    fun `splits poles measured this time into moved and kept positions`() {
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail =
+                    detail(
+                        poleIds = listOf("P-1", "P-2", "P-3", "P-4"),
+                    ).copy(gpsOptionalPoleIds = listOf("P-2", "P-3", "P-4")),
+                serverObservationPoleIds = emptySet(),
+                poleMeasurements =
+                    listOf(
+                        measurement("P-1"),
+                        measurement("P-2").copy(keepPosition = true, observedLampState = ObservedLampState.ON),
+                        measurement("P-3").copy(keepPosition = true, observedLampState = ObservedLampState.OFF),
+                        measurement("P-4").copy(keepPosition = true),
+                    ),
+            )
+
+        val summary = state.poleGpsReportSummary()
+
+        assertEquals(listOf("P-1", "P-2", "P-3", "P-4"), summary.newPoleIds)
+        assertEquals(listOf("P-2", "P-3"), summary.keptPositionPoleIds)
+        assertEquals(listOf("P-1", "P-4"), summary.movedPoleIds)
+        assertTrue(summary.retainedPoleIds.isEmpty())
+        assertEquals(4, summary.includedCount)
     }
 
     @Test

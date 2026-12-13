@@ -13,6 +13,8 @@ interface WorkOrderCompletionRepository {
 
     fun observeCompletion(workOrderId: String): Flow<LocalWorkOrderCompletionEntity?>
 
+    fun observeSubmissionError(workOrderId: String): Flow<String?>
+
     suspend fun captureEvidence(
         workOrderId: String,
         kind: EvidenceKind,
@@ -21,6 +23,9 @@ interface WorkOrderCompletionRepository {
         lat: Double,
         lng: Double,
         capturedAt: Instant,
+        poleId: String? = null,
+        assetKind: String? = null,
+        assetId: String? = null,
     )
 
     suspend fun removeDraftEvidence(

@@ -62,20 +62,21 @@ class HomeTaskListTest {
     }
 
     @Test
-    fun `visible tasks keep the four known kinds, dropping unknown kinds`() {
+    fun `visible tasks keep the five known kinds, dropping unknown kinds`() {
         val visible =
             data(
                 item("R", kind = "repair"),
                 item("I", kind = "inspection"),
                 item("S", kind = "survey"),
                 item("G", kind = "pole_gps_update"),
+                item("M", kind = "maintenance"),
                 item("X", kind = "audit"),
             ).visibleTasks()
-        assertEquals(listOf("R", "I", "S", "G"), visible.map { it.workOrderId })
+        assertEquals(listOf("R", "I", "S", "G", "M"), visible.map { it.workOrderId })
     }
 
     @Test
-    fun `survey and pole gps tabs appear only when they have work`() {
+    fun `survey, pole gps and maintenance tabs appear only when they have work`() {
         assertEquals(
             listOf(HomeTaskTab.REPAIR, HomeTaskTab.INSPECTION),
             data(item("R")).visibleTasks().availableTabs(),
@@ -85,8 +86,16 @@ class HomeTaskListTest {
             data(item("S", kind = "survey")).visibleTasks().availableTabs(),
         )
         assertEquals(
+            listOf(HomeTaskTab.REPAIR, HomeTaskTab.INSPECTION, HomeTaskTab.MAINTENANCE),
+            data(item("M", kind = "maintenance")).visibleTasks().availableTabs(),
+        )
+        assertEquals(
             HomeTaskTab.entries,
-            data(item("S", kind = "survey"), item("G", kind = "pole_gps_update")).visibleTasks().availableTabs(),
+            data(
+                item("S", kind = "survey"),
+                item("G", kind = "pole_gps_update"),
+                item("M", kind = "maintenance"),
+            ).visibleTasks().availableTabs(),
         )
     }
 
@@ -99,6 +108,10 @@ class HomeTaskListTest {
         assertEquals(
             HomeTaskTab.POLE_GPS_UPDATE,
             initialHomeTab(HomeUiState.Success(data(item("G", kind = "pole_gps_update"))), null),
+        )
+        assertEquals(
+            HomeTaskTab.MAINTENANCE,
+            initialHomeTab(HomeUiState.Success(data(item("M", kind = "maintenance"))), null),
         )
     }
 

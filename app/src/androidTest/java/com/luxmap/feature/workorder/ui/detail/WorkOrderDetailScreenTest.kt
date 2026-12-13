@@ -42,6 +42,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
@@ -136,12 +137,13 @@ class WorkOrderDetailScreenTest {
         onStart: () -> Unit = {},
         onNavigateFault: (Double, Double) -> Unit = { _, _ -> },
         onReportNoteChanged: (String) -> Unit = {},
-        onMaterialsUsedChanged: (String) -> Unit = {},
         onFaultOutcomeSelected: (String, String) -> Unit = { _, _ -> },
         onSubmit: () -> Unit = {},
         submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
         onOpenMap: (String, Double?, Double?, Boolean) -> Unit = { _, _, _, _ -> },
         onCaptureEvidence: () -> Unit = {},
+        onCaptureBeforeEvidence: () -> Unit = {},
+        onCaptureEvidenceForPole: (String) -> Unit = {},
         onRemoveEvidence: (String) -> Unit = {},
         onRecoverEvidence: (Boolean) -> Unit = {},
         onOpenPdf: (String) -> Unit = {},
@@ -170,12 +172,13 @@ class WorkOrderDetailScreenTest {
                             onStart = onStart,
                             onNavigateFault = onNavigateFault,
                             onReportNoteChanged = onReportNoteChanged,
-                            onMaterialsUsedChanged = onMaterialsUsedChanged,
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
                             onSubmit = onSubmit,
                             submitEvents = submitEvents,
                             onOpenMap = onOpenMap,
                             onCaptureEvidence = onCaptureEvidence,
+                            onCaptureBeforeEvidence = onCaptureBeforeEvidence,
+                            onCaptureEvidenceForPole = onCaptureEvidenceForPole,
                             onRemoveEvidence = onRemoveEvidence,
                             onRecoverEvidence = onRecoverEvidence,
                             onOpenPdf = onOpenPdf,
@@ -252,6 +255,17 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail(woStatus = "cancelled")))
         composeRule.onNodeWithText("Đã hủy").assertExists()
         composeRule.onNodeWithText("Giai đoạn hiện tại", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun no_order_shows_materials_fields() {
+        val detail =
+            repairDetail(
+                allowedActions = listOf("complete"),
+            ).copy(taskKind = "maintenance", faults = emptyList())
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
+        composeRule.onNodeWithContentDescription("Vật tư đã dùng").assertDoesNotExist()
+        composeRule.onNodeWithText("Vật tư, thiết bị cần mang").assertDoesNotExist()
     }
 
     @Test
@@ -502,6 +516,14 @@ class WorkOrderDetailScreenTest {
                 detail = repairDetail(allowedActions = listOf("complete")),
                 reportNote = "Đã sửa chữa và kiểm tra đèn",
                 serverAfterEvidenceCount = 2,
+                serverAfterPoleIds = setOf("POLE-0047"),
+                fixtureDeclarations =
+                    listOf(
+                        com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration(
+                            "POLE-0047",
+                            com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction.REPAIRED_IN_PLACE,
+                        ),
+                    ),
             )
         setContent(uiState = state)
 
@@ -510,14 +532,69 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun a_repair_offers_an_optional_before_photo_above_the_after_photo() {
+        var before = 0
+        var after = 0
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = detail),
+            onCaptureEvidence = { after++ },
+            onCaptureBeforeEvidence = { before++ },
+        )
+        composeRule.onNodeWithContentDescription("Ảnh trước sửa chữa").performScrollTo().assertExists()
+        composeRule.onAllNodesWithText("Thêm ảnh")[0].performScrollTo().performClick()
+        assertEquals(1, before)
+        assertEquals(0, after)
+    }
+
+    @Test
     fun a_repair_with_complete_allowed_shows_the_add_tile_and_the_unmet_requirement() {
         var captured = 0
-        val detail = repairDetail(allowedActions = listOf("complete"))
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { captured++ })
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithText("ảnh sau sửa chữa", substring = true, ignoreCase = false).assertExists()
-        composeRule.onNodeWithText("Thêm ảnh").performScrollTo().performClick()
+        composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(1, captured)
+    }
+
+    @Test
+    fun a_repair_with_fault_poles_takes_photos_per_pole_and_keeps_old_unassigned_ones_apart() {
+        val unassigned =
+            LocalWorkOrderEvidenceEntity("A-9", "WO-1042", "after", "/f", java.time.Instant.EPOCH, 0.0, 0.0, "draft")
+        val detail = repairDetail(allowedActions = listOf("complete"))
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localEvidence = listOf(unassigned)))
+        composeRule.onNodeWithText("0/1 bắt buộc").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Ảnh chưa gắn cột").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Thêm ảnh").assertDoesNotExist()
+    }
+
+    @Test
+    fun an_inspection_takes_one_photo_section_per_fault_pole() {
+        val captured = mutableListOf<String>()
+        val faults = listOf(fault("FAULT-1", "POLE-1"), fault("FAULT-2", "POLE-1"), fault("FAULT-3", "POLE-2"))
+        val old =
+            LocalWorkOrderEvidenceEntity(
+                "O-1",
+                "WO-1042",
+                "observation",
+                "/f",
+                java.time.Instant.EPOCH,
+                0.0,
+                0.0,
+                "draft",
+            )
+        setContent(
+            uiState = WorkOrderDetailUiState.Success(detail = inspectionDetail(faults), localEvidence = listOf(old)),
+            onCaptureEvidenceForPole = { captured += it },
+        )
+        composeRule.onNodeWithContentDescription("Ảnh cột POLE-1").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh cột POLE-2").assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh hiện trường").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Ảnh chưa gắn cột").performScrollTo().assertExists()
+        composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
+        assertEquals(listOf("POLE-2"), captured)
     }
 
     @Test
@@ -533,17 +610,16 @@ class WorkOrderDetailScreenTest {
 
     @Test
     fun a_repair_in_progress_lists_only_the_real_completion_fields_without_fake_steps() {
-        val detail = repairDetail(allowedActions = listOf("complete"))
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("0/2 bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertExists()
+        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithText("Không bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertExists()
-        composeRule.onNodeWithContentDescription("Vật tư đã thay, bắt buộc").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Vật tư đã thay").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt đầu thực hiện").assertDoesNotExist()
         composeRule.onNodeWithText("Xác nhận sự cố").assertDoesNotExist()
     }
@@ -656,8 +732,8 @@ class WorkOrderDetailScreenTest {
                 faultOutcomes = mapOf("FAULT-1" to "fault_present"),
             )
         setContent(uiState = state)
-        composeRule.onAllNodesWithText("POLE-0047", substring = true).assertCountEquals(1)
-        composeRule.onAllNodesWithText("POLE-0048", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("FAULT-1", substring = true).assertCountEquals(1)
+        composeRule.onAllNodesWithText("FAULT-2", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("Có sự cố").assertCountEquals(2)
         composeRule.onNodeWithText("1/2 sự cố đã có kết quả").assertExists()
         composeRule.onNodeWithText("0/10 ký tự tối thiểu").assertExists()
@@ -1084,7 +1160,7 @@ class WorkOrderDetailScreenTest {
     fun a_reworked_gps_order_counts_new_kept_and_absent_poles_the_same_on_the_order_and_the_sheet() {
         setContent(uiState = reworkState(), compact = true)
 
-        composeRule.onNode(onOverview and hasText("Đo lần này") and hasText("2 cột")).performScrollTo()
+        composeRule.onNode(onOverview and hasText("Cập nhật vị trí") and hasText("2 cột")).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNode(onOverview and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(onOverview and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
@@ -1094,13 +1170,43 @@ class WorkOrderDetailScreenTest {
 
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
 
-        composeRule.onNode(inSheet and hasText("Đo lần này") and hasText("2 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Cập nhật vị trí") and hasText("2 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNode(inSheet and hasText("P-2 · cách tuyến 31.4 m")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun a_first_gps_report_splits_moved_and_kept_poles_and_hides_the_retained_row() {
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = poleGpsDetail(poleIds = listOf("P-1", "P-2")).copy(gpsOptionalPoleIds = listOf("P-2")),
+                    reportNote = "Đã đo xong 2 cột",
+                    serverObservationPoleIds = emptySet(),
+                    poleReferences = listOf(PoleReference("P-1", 1, 10.0, 106.0), PoleReference("P-2", 2, 10.0, 106.0)),
+                    poleMeasurements =
+                        listOf(
+                            gpsPole("P-1"),
+                            gpsPole("P-2").copy(keepPosition = true, observedLampState = ObservedLampState.ON),
+                        ),
+                ),
+            compact = true,
+        )
+
+        composeRule.onNode(onOverview and hasText("Cập nhật vị trí") and hasText("1 cột")).performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNode(onOverview and hasText("Giữ vị trí cũ") and hasText("1 cột")).assertExists()
+        composeRule.onNode(onOverview and hasText("Giữ từ lần trước")).assertDoesNotExist()
+
+        composeRule.onNodeWithText("Nộp báo cáo").performClick()
+
+        composeRule.onNode(inSheet and hasText("Cập nhật vị trí") and hasText("1 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Giữ vị trí cũ") and hasText("1 cột")).assertExists()
+        composeRule.onNode(inSheet and hasText("Giữ từ lần trước")).assertDoesNotExist()
     }
 
     @Test

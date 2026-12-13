@@ -9,6 +9,8 @@ data class CompleteWorkOrderRequestDto(
     @SerialName("materials_used") val materialsUsed: String? = null,
     @SerialName("fault_outcomes") val faultOutcomes: List<FaultOutcomeRequestDto>? = null,
     @SerialName("pole_locations") val poleLocations: List<PoleLocationRequestDto>? = null,
+    @SerialName("performed_at") val performedAt: String? = null,
+    @SerialName("fixture_changes") val fixtureChanges: List<FixtureChangeRequestDto>? = null,
 )
 
 @Serializable
@@ -20,8 +22,9 @@ data class FaultOutcomeRequestDto(
 @Serializable
 data class PoleLocationRequestDto(
     @SerialName("pole_id") val poleId: String,
-    val lat: Double,
-    val lng: Double,
+    // Both null for a lamp-only report (PG-24): the pole keeps the position it already had.
+    val lat: Double?,
+    val lng: Double?,
     @SerialName("accuracy_m") val accuracyM: Double?,
     @SerialName("captured_at") val capturedAt: String,
     @SerialName("observed_lamp_state") val observedLampState: String? = null,
@@ -42,4 +45,6 @@ data class EvidenceItemDto(
     @SerialName("thumbnail_url") val thumbnailUrl: String,
     @SerialName("original_url") val originalUrl: String,
     @SerialName("pole_id") val poleId: String? = null,
+    @SerialName("asset_kind") val assetKind: String? = null,
+    @SerialName("asset_id") val assetId: String? = null,
 )

@@ -54,6 +54,8 @@ data class PoleDetailFixtureDto(
     @SerialName("rated_lifetime_hours") val ratedLifetimeHours: Double? = null,
     @SerialName("total_on_hours") val totalOnHours: Double? = null,
     @SerialName("remaining_lifetime_hours") val remainingLifetimeHours: Double? = null,
+    @SerialName("fixture_id") val fixtureId: String? = null,
+    val manufacturer: String? = null,
 )
 
 @Serializable
@@ -63,6 +65,7 @@ data class PoleDetailCurrentStatusDto(
     @SerialName("status_confidence") val statusConfidence: Double? = null,
     @SerialName("determined_at") val determinedAt: String? = null,
     @SerialName("source_channel") val sourceChannel: String? = null,
+    @SerialName("work_order_id") val workOrderId: String? = null,
 )
 
 @Serializable

@@ -20,6 +20,10 @@ data class PoleListItem(
     val externalRef: String? = null,
     val segmentExternalRef: String? = null,
     val segmentName: String? = null,
+    val fixtureId: String? = null,
+    val warrantyExpiry: String? = null,
+    val manufacturer: String? = null,
+    val lampModel: String? = null,
 ) {
     val displayCode: String get() = poleDisplayCode(poleId, externalRef)
     val segmentLabel: String? get() = segmentDisplayLabel(segmentId, segmentExternalRef, segmentName)

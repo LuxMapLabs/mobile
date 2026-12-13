@@ -35,4 +35,13 @@ class StatusBarIconsTest {
         counter.release()
         assertEquals(emptyList<Boolean>(), applied)
     }
+
+    @Test
+    fun `reapplying keeps light icons only while an owner holds them`() {
+        counter.reapply()
+        assertEquals(emptyList<Boolean>(), applied)
+        counter.acquire()
+        counter.reapply()
+        assertEquals(listOf(true, true), applied)
+    }
 }

@@ -38,6 +38,8 @@ private fun detail(
     fixtureType = "led_road_lamp",
     powerSource = "grid",
     lampWatt = 60,
+    fixtureId = "FIX-0005",
+    manufacturer = "Rạng Đông",
     installDate = "2024-03-18",
     warrantyExpiry = "2027-01-01",
     fixtureStatus = fixtureStatus,
@@ -136,6 +138,26 @@ class PoleDetailScreenTest {
     }
 
     @Test
+    fun the_status_source_names_a_verified_repair_and_its_order() {
+        val repaired =
+            detail(fixtureStatus = AssetCondition.NORMAL).copy(sourceChannel = "repair", statusWorkOrderId = "WO-0018")
+        composeRule.setContent {
+            LuxMapTheme { PoleDetailScreen(uiState = PoleDetailUiState.Success(repaired), onBack = {}) }
+        }
+        composeRule.onNodeWithText("Nguồn: Nghiệm thu sửa chữa (WO-0018)", substring = true).assertExists()
+        composeRule.onNodeWithText("Phát hiện từ", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_field_report_source_is_named() {
+        val reported = detail(fixtureStatus = AssetCondition.NORMAL).copy(sourceChannel = "field_report")
+        composeRule.setContent {
+            LuxMapTheme { PoleDetailScreen(uiState = PoleDetailUiState.Success(reported), onBack = {}) }
+        }
+        composeRule.onNodeWithText("Nguồn: Báo cáo hiện trường", substring = true).assertExists()
+    }
+
+    @Test
     fun a_normal_lamp_on_a_switched_off_circuit_says_it_is_off() {
         composeRule.setContent {
             LuxMapTheme {
@@ -177,6 +199,10 @@ class PoleDetailScreenTest {
             "Điện lưới",
             "Bộ đèn",
             "Đèn LED đường phố (60W × 2)",
+            "Hãng",
+            "Rạng Đông",
+            "Mã bộ đèn",
+            "FIX-0005",
             "Tọa độ GPS",
             "Lắp đặt",
             "Hạn bảo hành",

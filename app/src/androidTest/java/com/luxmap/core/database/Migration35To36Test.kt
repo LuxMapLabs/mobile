@@ -39,11 +39,11 @@ class Migration35To36Test {
             }
             val after =
                 Room.databaseBuilder(context, AppDatabase::class.java, name)
-                    .addMigrations(*chainToLatest(MIGRATION_35_36))
+                    .addMigrations(*chainToLatest(MIGRATION_35_36, MIGRATION_41_42))
                     .build()
             val row = after.poleGpsDao().measurements("WO-1").single()
             assertEquals("P-1", row.poleId)
-            assertEquals(10.5, row.lat, 0.0)
+            assertEquals(10.5, row.lat!!, 0.0)
             assertEquals("/photo.jpg", row.photoFilePath)
             assertEquals("queued", row.evidenceUploadStatus)
             assertNull(row.observedLampState)

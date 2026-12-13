@@ -62,6 +62,7 @@ internal fun CompletionEvidenceSection(
     editable: Boolean,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit,
+    canAdd: Boolean = editable,
 ) {
     var previewId by rememberSaveable { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -86,7 +87,7 @@ internal fun CompletionEvidenceSection(
                     onRemove = { onRemove(photo.clientOpId) },
                 )
             }
-            if (editable) AddPhotoTile(onClick = onAdd)
+            if (editable && canAdd) AddPhotoTile(onClick = onAdd)
         }
     }
     photos.firstOrNull { it.clientOpId == previewId }?.let { photo ->

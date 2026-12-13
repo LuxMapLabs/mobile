@@ -94,9 +94,10 @@ internal val LuxMapDarkColorScheme =
 @Composable
 fun LuxMapTheme(
     forceDark: Boolean = false,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit,
 ) {
-    val useDarkTheme = forceDark || isSystemInDarkTheme()
+    val useDarkTheme = forceDark || themeMode.useDark(isSystemInDarkTheme())
     CompositionLocalProvider(
         LocalLuxExtendedColors provides if (useDarkTheme) NightFieldExtendedColors else LightExtendedColors,
         LocalLuxStatusColors provides if (useDarkTheme) NightFieldStatusColors else LightStatusColors,

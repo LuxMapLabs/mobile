@@ -256,3 +256,52 @@ val MIGRATION_40_41: Migration =
             db.execSQL("ALTER TABLE local_lux_reading ADD COLUMN waiverReason TEXT")
         }
     }
+
+// PG-24: a lamp-only report read back from the server has no position, so lat and lng become nullable, and the
+// engineer's choice to keep a pole's stored position is recorded with the measurement.
+val MIGRATION_41_42: Migration =
+    object : Migration(41, 42) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE local_pole_gps_measurement_new (workOrderId TEXT NOT NULL, " +
+                    "poleId TEXT NOT NULL, lat REAL, lng REAL, accuracyM REAL, " +
+                    "capturedAt INTEGER NOT NULL, source TEXT NOT NULL, photoFilePath TEXT, " +
+                    "evidenceClientOpId TEXT, evidenceUploadStatus TEXT, observedLampState TEXT, " +
+                    "keepPosition INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(workOrderId, poleId))",
+            )
+            db.execSQL(
+                "INSERT INTO local_pole_gps_measurement_new (workOrderId, poleId, lat, lng, accuracyM, " +
+                    "capturedAt, source, photoFilePath, evidenceClientOpId, evidenceUploadStatus, observedLampState) " +
+                    "SELECT workOrderId, poleId, lat, lng, accuracyM, capturedAt, source, photoFilePath, " +
+                    "evidenceClientOpId, evidenceUploadStatus, observedLampState FROM local_pole_gps_measurement",
+            )
+            db.execSQL("DROP TABLE local_pole_gps_measurement")
+            db.execSQL("ALTER TABLE local_pole_gps_measurement_new RENAME TO local_pole_gps_measurement")
+        }
+    }
+
+val MIGRATION_42_43: Migration =
+    object : Migration(42, 43) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS local_repair_fixture_change (ownerUserId TEXT NOT NULL, " +
+                    "workOrderId TEXT NOT NULL, poleId TEXT NOT NULL, action TEXT NOT NULL, replacedOn TEXT, " +
+                    "manufacturer TEXT NOT NULL, lampModel TEXT NOT NULL, lampCode TEXT NOT NULL, lampWatt INTEGER, " +
+                    "lampCount INTEGER, warrantyMonths INTEGER, labelPhotoMissingReason TEXT NOT NULL, " +
+                    "note TEXT NOT NULL, serverErrorCode TEXT, submitted INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(ownerUserId, workOrderId, poleId))",
+            )
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN fixtureId TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN warrantyExpiry TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN manufacturer TEXT")
+            db.execSQL("ALTER TABLE local_pole_list_item ADD COLUMN lampModel TEXT")
+        }
+    }
+
+val MIGRATION_43_44: Migration =
+    object : Migration(43, 44) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_work_order_evidence ADD COLUMN assetKind TEXT")
+            db.execSQL("ALTER TABLE local_work_order_evidence ADD COLUMN assetId TEXT")
+        }
+    }

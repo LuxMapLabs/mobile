@@ -9,6 +9,7 @@ import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.sync.SYNC_ATTEMPTS_EXHAUSTED
 import com.luxmap.core.sync.SyncQueueProcessor
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
+import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.CompleteWorkOrderSyncHandler
@@ -94,6 +95,19 @@ class WorkOrderCompletionDaoTest {
         }
 
     @Test
+    fun observeEvidenceListKeepsThePoleAndAssetOfEachPhoto() =
+        runTest {
+            dao.insertEvidence(evidence("A").copy(kind = "observation", assetKind = "cabinet", assetId = "CAB-001"))
+            dao.insertEvidence(evidence("B").copy(kind = "after", poleId = "P-1"))
+
+            dao.observeEvidenceList("WO-1").test {
+                val photos = awaitItem().associateBy { it.clientOpId }
+                assertEquals("cabinet" to "CAB-001", photos.getValue("A").let { it.assetKind to it.assetId })
+                assertEquals("P-1", photos.getValue("B").poleId)
+            }
+        }
+
+    @Test
     fun observeEvidenceListReturnsOnlyTheOrdersPhotosInStableNewestFirstOrder() =
         runTest {
             dao.insertEvidence(evidence("A"))
@@ -123,6 +137,83 @@ class WorkOrderCompletionDaoTest {
             dao.updateEvidenceUploadStatus("OP-1", "synced")
 
             assertEquals("synced", dao.evidenceByClientOpId("OP-1")?.uploadStatus)
+        }
+
+    @Test
+    fun aRepairReportUploadsItsBeforePhotosWithTheAfterPhotos() =
+        runTest {
+            dao.insertDraftEvidence(evidence("before-1").copy(kind = "before", uploadStatus = "draft"))
+            dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
+
+            assertTrue(dao.stageEvidenceCompletion(completion(), "after"))
+
+            val queued = database.syncQueueDao().queuedRows().map { it.clientOpId }
+            assertEquals(setOf("before-1", "after-1", "COMP-1"), queued.toSet())
+            val payload =
+                Json.decodeFromString<CompletionSyncPayload>(
+                    database.syncQueueDao().queuedRows().last().payloadJson,
+                )
+            assertTrue("before-1" in payload.evidenceClientOpIds.orEmpty())
+        }
+
+    @Test
+    fun beforePhotosAloneDoNotSatisfyTheAfterPhotoRule() =
+        runTest {
+            dao.insertDraftEvidence(evidence("before-1").copy(kind = "before", uploadStatus = "draft"))
+            val error = runCatching { dao.stageEvidenceCompletion(completion(), "after") }.exceptionOrNull()
+            assertTrue(error is IllegalStateException)
+        }
+
+    @Test
+    fun onlyUploadsLabelPhotosOfPolesThatInstallAFixture() =
+        runTest {
+            dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
+            dao.insertDraftEvidence(
+                evidence("label-1").copy(kind = "fixture_label", poleId = "P-1", uploadStatus = "draft"),
+            )
+            dao.insertDraftEvidence(
+                evidence("label-2").copy(kind = "fixture_label", poleId = "P-2", uploadStatus = "draft"),
+            )
+            val changes =
+                listOf(FixtureChangeRequestDto("P-1", "replaced"), FixtureChangeRequestDto("P-2", "repaired_in_place"))
+
+            assertTrue(
+                dao.stageEvidenceCompletion(
+                    completion(),
+                    "after",
+                    fixtureChanges = changes,
+                    labelPoleIds = setOf("P-1"),
+                ),
+            )
+
+            val queued = database.syncQueueDao().queuedRows()
+            assertEquals(listOf("after-1", "label-1", "COMP-1"), queued.map { it.clientOpId })
+            val payload = Json.decodeFromString<CompletionSyncPayload>(queued.last().payloadJson)
+            assertEquals(changes, payload.fixtureChanges)
+            assertEquals("draft", dao.evidenceByClientOpId("label-2")?.uploadStatus)
+        }
+
+    @Test
+    fun reopeningReturnsAFailedLabelPhotoToDraftSoItOnlyUploadsIfStillNeeded() =
+        runTest {
+            dao.insertDraftEvidence(evidence("after-1").copy(uploadStatus = "draft"))
+            dao.insertDraftEvidence(
+                evidence("label-1").copy(kind = "fixture_label", poleId = "P-1", uploadStatus = "draft"),
+            )
+            dao.stageEvidenceCompletion(completion(), "after", labelPoleIds = setOf("P-1"))
+            database.openHelper.writableDatabase.execSQL(
+                "UPDATE sync_queue SET status = 'failed', lastError = 'timeout' " +
+                    "WHERE clientOpId IN ('label-1', 'COMP-1')",
+            )
+            dao.updateCompletionSubmitStatus("WO-1", "failed")
+
+            dao.reopenEvidenceSubmission("WO-1")
+
+            assertNull(dao.submissionOperation("label-1", "upload_work_order_evidence"))
+            assertEquals("draft", dao.evidenceByClientOpId("label-1")?.uploadStatus)
+            dao.stageEvidenceCompletion(completion(clientOpId = "COMP-2"), "after")
+            val queued = database.syncQueueDao().queuedRows().map { it.clientOpId }
+            assertFalse("label-1" in queued)
         }
 
     @Test
@@ -176,6 +267,8 @@ class WorkOrderCompletionDaoTest {
                             lng: RequestBody,
                             clientOpId: RequestBody,
                             poleId: RequestBody?,
+                            assetKind: RequestBody?,
+                            assetId: RequestBody?,
                         ): EvidenceItemDto {
                             val photoId = Buffer().also { clientOpId.writeTo(it) }.readUtf8()
                             if (photoId !in available) throw IOException("Offline")
@@ -201,6 +294,7 @@ class WorkOrderCompletionDaoTest {
                                 dao,
                                 mockk<PoleGpsRepository> { coEvery { legacyCompletionPayload(any()) } returns null },
                                 evidenceRepository = mockk(relaxed = true),
+                                repairFixtures = mockk(relaxed = true),
                             ),
                         ),
                     )

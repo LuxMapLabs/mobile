@@ -158,6 +158,14 @@ class LoginScreenTest {
         assertEquals(0, googleSignIns)
     }
 
+    @Test
+    fun forgotPasswordLinkOpensTheResetScreen() {
+        var opened = 0
+        setContent(onForgotPassword = { opened++ })
+        composeRule.onNodeWithText("Quên mật khẩu?").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
     private fun assertSubmissionDisabled(loginLabel: String) {
         val fields = composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
         fields.assertCountEquals(2)
@@ -172,6 +180,7 @@ class LoginScreenTest {
         uiState: LoginUiState = LoginUiState.Idle,
         onLogin: () -> Unit = {},
         onGoogleSignIn: () -> Unit = {},
+        onForgotPassword: () -> Unit = {},
     ) {
         composeRule.setContent {
             var identifier by remember { mutableStateOf("") }
@@ -192,6 +201,7 @@ class LoginScreenTest {
                     onRememberMeChange = { rememberMe = it },
                     onLogin = onLogin,
                     onGoogleSignIn = onGoogleSignIn,
+                    onForgotPassword = onForgotPassword,
                 )
             }
         }
