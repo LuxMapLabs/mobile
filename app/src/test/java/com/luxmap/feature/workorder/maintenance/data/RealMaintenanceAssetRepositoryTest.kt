@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.maintenance.data
 
+import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.network.dto.PagedResultDto
 import com.luxmap.core.offline.LocalOfflineSnapshotEntity
@@ -41,7 +42,8 @@ class RealMaintenanceAssetRepositoryTest {
             override suspend fun clear() = saved.clear()
         }
     private val api = mockk<WorkOrdersApi>()
-    private val repository = RealMaintenanceAssetRepository(api, snapshots)
+    private val assetsApi = mockk<AssetsApi>()
+    private val repository = RealMaintenanceAssetRepository(api, assetsApi, snapshots)
 
     private fun asset(
         position: Int,
@@ -134,5 +136,43 @@ class RealMaintenanceAssetRepositoryTest {
             repository.prefetch(listOf("WO-1", "WO-2"))
 
             coVerify(exactly = 0) { api.assets("WO-2", any(), any()) }
+        }
+
+    private fun record(
+        id: String,
+        workOrderId: String? = "WO-9",
+    ) = MaintenanceRecordDto(id, "2026-12-12T08:39:01Z", "Kỹ sư A", "  Vệ sinh tủ  ", workOrderId)
+
+    @Test
+    fun `history loads newest records and keeps a copy for offline`() =
+        runTest {
+            coEvery { assetsApi.maintenanceHistory("cabinet", "CAB-001", 1, 20) } returns
+                MaintenanceRecordPageDto(listOf(record("AMT-2"), record("AMT-1", workOrderId = null)), 2)
+
+            val loaded = repository.history("cabinet", "CAB-001") as MaintenanceHistoryResult.Loaded
+
+            assertEquals(listOf("AMT-2", "AMT-1"), loaded.records.map { it.maintenanceId })
+            assertEquals("Vệ sinh tủ", loaded.records.first().note)
+            assertNull(loaded.records.last().workOrderId)
+            assertFalse(loaded.isStale)
+            assertTrue("maintenance_history:cabinet:CAB-001" in snapshots.saved)
+        }
+
+    @Test
+    fun `history falls back to the saved copy when offline`() =
+        runTest {
+            coEvery { assetsApi.maintenanceHistory(any(), any(), any(), any()) } returns
+                MaintenanceRecordPageDto(listOf(record("AMT-1")), 1)
+            repository.history("iot_node", "NODE-001")
+            coEvery { assetsApi.maintenanceHistory(any(), any(), any(), any()) } throws IOException("offline")
+
+            val cached = repository.history("iot_node", "NODE-001") as MaintenanceHistoryResult.Loaded
+
+            assertTrue(cached.isStale)
+            assertEquals(listOf("AMT-1"), cached.records.map { it.maintenanceId })
+            assertEquals(
+                MaintenanceHistoryResult.Unavailable(isNetworkError = true),
+                repository.history("iot_node", "NODE-002"),
+            )
         }
 }

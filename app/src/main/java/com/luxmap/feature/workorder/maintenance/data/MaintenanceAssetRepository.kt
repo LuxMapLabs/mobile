@@ -12,6 +12,8 @@ data class MaintenanceAsset(
     val cabinetName: String?,
     val lat: Double?,
     val lng: Double?,
+    val installDate: String? = null,
+    val maintenanceIntervalMonths: Int? = null,
     val lastMaintainedAt: String?,
     val nextMaintenanceDue: String?,
     val maintenanceStatus: String,
@@ -32,4 +34,9 @@ interface MaintenanceAssetRepository {
     suspend fun load(workOrderId: String): MaintenanceAssetsResult
 
     suspend fun prefetch(workOrderIds: List<String>)
+
+    suspend fun history(
+        assetKind: String,
+        assetId: String,
+    ): MaintenanceHistoryResult
 }

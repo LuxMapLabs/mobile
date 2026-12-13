@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.maintenance.data
 
+import com.luxmap.core.network.AssetsApi
 import com.luxmap.core.network.WorkOrdersApi
 import com.luxmap.core.offline.LocalOfflineSnapshotEntity
 import com.luxmap.core.offline.OfflineSnapshotDao
@@ -18,6 +19,7 @@ class RealMaintenanceAssetRepository
     @Inject
     constructor(
         private val api: WorkOrdersApi,
+        private val assetsApi: AssetsApi,
         private val snapshots: OfflineSnapshotDao,
     ) : MaintenanceAssetRepository {
         override suspend fun load(workOrderId: String): MaintenanceAssetsResult =
@@ -69,10 +71,42 @@ class RealMaintenanceAssetRepository
             )
         }
 
+        override suspend fun history(
+            assetKind: String,
+            assetId: String,
+        ): MaintenanceHistoryResult {
+            val key = "maintenance_history:$assetKind:$assetId"
+            return try {
+                val items = assetsApi.maintenanceHistory(assetKind, assetId, page = 1, pageSize = HISTORY_SIZE).items
+                snapshots.put(LocalOfflineSnapshotEntity(key, json.encodeToString(items), Instant.now()))
+                MaintenanceHistoryResult.Loaded(items.map { it.toDomain() })
+            } catch (_: IOException) {
+                cachedHistory(key) ?: MaintenanceHistoryResult.Unavailable(isNetworkError = true)
+            } catch (e: HttpException) {
+                if (e.code() == HTTP_NOT_FOUND || e.code() == HTTP_FORBIDDEN) snapshots.remove(key)
+                MaintenanceHistoryResult.Unavailable(isNetworkError = false)
+            } catch (_: SerializationException) {
+                MaintenanceHistoryResult.Unavailable(isNetworkError = false)
+            }
+        }
+
+        private suspend fun cachedHistory(key: String): MaintenanceHistoryResult.Loaded? {
+            val saved = snapshots.get(key) ?: return null
+            val items =
+                runCatching { json.decodeFromString<List<MaintenanceRecordDto>>(saved.json) }.getOrNull()
+                    ?: return null
+            return MaintenanceHistoryResult.Loaded(
+                items.map { it.toDomain() },
+                isStale = true,
+                fetchedAt = saved.fetchedAt,
+            )
+        }
+
         private fun key(workOrderId: String) = "maintenance_assets:$workOrderId"
 
         private companion object {
             const val PAGE_SIZE = 200
+            const val HISTORY_SIZE = 20
             const val HTTP_FORBIDDEN = 403
             const val HTTP_NOT_FOUND = 404
             val json = Json { ignoreUnknownKeys = true }
@@ -93,6 +127,8 @@ internal fun MaintenanceAssetDto.toDomain() =
         cabinetName = cabinetName,
         lat = location?.lat,
         lng = location?.lng,
+        installDate = installDate,
+        maintenanceIntervalMonths = maintenanceIntervalMonths,
         lastMaintainedAt = lastMaintainedAt,
         nextMaintenanceDue = nextMaintenanceDue,
         maintenanceStatus = maintenanceStatus,

@@ -5,6 +5,7 @@ import com.luxmap.feature.map.data.dto.AssetFeederPageDto
 import com.luxmap.feature.map.data.dto.AssetPoleDetailDto
 import com.luxmap.feature.map.data.dto.AssetPolePageDto
 import com.luxmap.feature.map.data.dto.AssetSegmentPageDto
+import com.luxmap.feature.workorder.maintenance.data.MaintenanceRecordPageDto
 import com.luxmap.feature.workorder.polegps.data.SegmentDetailDto
 import retrofit2.http.GET
 import retrofit2.http.Path
@@ -39,6 +40,14 @@ interface AssetsApi {
         @Query("page") page: Int,
         @Query("page_size") pageSize: Int,
     ): AssetFeederPageDto
+
+    @GET("api/v1/assets/maintenance")
+    suspend fun maintenanceHistory(
+        @Query("asset_kind") assetKind: String,
+        @Query("asset_id") assetId: String,
+        @Query("page") page: Int,
+        @Query("page_size") pageSize: Int,
+    ): MaintenanceRecordPageDto
 
     @GET("api/v1/assets/poles/{pole_id}")
     suspend fun pole(

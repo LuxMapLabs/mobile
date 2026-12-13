@@ -90,6 +90,16 @@ sealed interface Routes {
         fun createRoute(poleId: String) = "map/pole/$poleId"
     }
 
+    data object MaintenanceAssetDetail : Routes {
+        override val route = "work-order/{workOrderId}/asset/{assetKind}/{assetId}"
+
+        fun createRoute(
+            workOrderId: String,
+            assetKind: String,
+            assetId: String,
+        ) = "work-order/$workOrderId/asset/$assetKind/$assetId"
+    }
+
     data object WorkOrderDetail : Routes {
         override val route = "work-order/{workOrderId}"
 

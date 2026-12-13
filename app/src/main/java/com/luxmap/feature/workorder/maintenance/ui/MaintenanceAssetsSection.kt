@@ -51,6 +51,7 @@ fun MaintenanceAssetsSection(
     photosEditable: Boolean = false,
     onCapturePhoto: (assetKind: String, assetId: String) -> Unit = { _, _ -> },
     onRemovePhoto: (String) -> Unit = {},
+    onOpenAsset: ((assetKind: String, assetId: String) -> Unit)? = null,
 ) {
     val photos = AssetPhotos(photosOf, photosEditable, onCapturePhoto, onRemovePhoto)
     Column(
@@ -76,7 +77,12 @@ fun MaintenanceAssetsSection(
                         tone = LuxBannerTone.NEUTRAL,
                     )
                 }
-                AssetRows(rows = state.assets.map { it.toRow() }, onNavigate = onNavigate, photos = photos)
+                AssetRows(
+                    rows = state.assets.map { it.toRow() },
+                    onNavigate = onNavigate,
+                    photos = photos,
+                    onOpenAsset = onOpenAsset,
+                )
             }
             MaintenanceAssetsUiState.Empty ->
                 LuxCard(modifier = Modifier.fillMaxWidth()) {
@@ -98,7 +104,12 @@ fun MaintenanceAssetsSection(
                     tone = LuxBannerTone.NEUTRAL,
                 )
                 if (targets.isNotEmpty()) {
-                    AssetRows(rows = targets.map { it.toRow() }, onNavigate = onNavigate, photos = photos)
+                    AssetRows(
+                        rows = targets.map { it.toRow() },
+                        onNavigate = onNavigate,
+                        photos = photos,
+                        onOpenAsset = onOpenAsset,
+                    )
                 }
                 LuxSecondaryButton(text = "Thử lại", onClick = onRetry, modifier = Modifier.fillMaxWidth())
             }
@@ -128,6 +139,7 @@ private fun AssetRows(
     rows: List<AssetRow>,
     onNavigate: (lat: Double, lng: Double) -> Unit,
     photos: AssetPhotos,
+    onOpenAsset: ((String, String) -> Unit)?,
 ) {
     LuxCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
         rows.forEachIndexed { index, row ->
@@ -137,6 +149,8 @@ private fun AssetRows(
                 supporting = row.supporting,
                 supportingMaxLines = Int.MAX_VALUE,
                 leadingIcon = row.icon,
+                onClick = row.assetKind?.let { kind -> onOpenAsset?.let { open -> { open(kind, row.assetId) } } },
+                showChevron = false,
                 trailing = {
                     if (row.lat != null && row.lng != null) {
                         IconButton(
