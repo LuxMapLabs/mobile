@@ -1,6 +1,7 @@
 package com.luxmap.feature.home.ui
 
 import com.luxmap.feature.home.data.HomeData
+import com.luxmap.feature.home.ui.schedule.Schedule
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import java.time.Instant
 
@@ -9,6 +10,7 @@ sealed interface HomeUiState {
 
     data class Success(
         val data: HomeData,
+        val schedule: Schedule,
         val isStale: Boolean = false,
         val lastSyncedAt: Instant? = null,
         val completionSyncStates: Map<String, CompletionSyncState> = emptyMap(),

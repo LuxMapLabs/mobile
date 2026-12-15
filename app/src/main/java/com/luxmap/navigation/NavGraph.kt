@@ -10,8 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Scaffold
@@ -66,7 +66,7 @@ private const val SAVED_POLE_KEY = "saved_pole_id"
 // The 4 tabs of the main area, in the order given by spec section A5.
 private val bottomNavItems =
     listOf(
-        BottomNavItem(Routes.Home.route, "Hôm nay", Icons.Rounded.Home),
+        BottomNavItem(Routes.Home.route, "Lịch", Icons.Rounded.CalendarMonth),
         BottomNavItem(Routes.History.route, "Lịch sử", Icons.Rounded.History),
         BottomNavItem(Routes.Map.route, "Bản đồ", Icons.Rounded.Map),
         BottomNavItem(Routes.Profile.route, "Cá nhân", Icons.Rounded.Person),
