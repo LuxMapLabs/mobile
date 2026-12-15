@@ -76,7 +76,7 @@ fun ScheduleAgenda(
         val dayIndex = days.indexOf(selected)
         when {
             scrollRequest != handledRequest && dayIndex >= 0 ->
-                listState.animateScrollToItem(if (dayIndex == 0) 0 else bannerCount + dayIndex)
+                listState.animateScrollToItem(bannerCount + dayIndex)
             shownWeek != weekStart -> listState.scrollToItem(0)
         }
         handledRequest = scrollRequest

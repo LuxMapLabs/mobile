@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -106,6 +107,29 @@ class ScheduleScreenTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Lệnh WO-9").assertIsDisplayed()
+    }
+
+    @Test
+    fun tapping_monday_brings_its_row_to_the_top_past_the_banners() {
+        show(
+            success(
+                order("WO-LATE", "2026-12-11"),
+                order("WO-1", "2026-12-14"),
+                order("WO-2", "2026-12-15"),
+                order("WO-3", "2026-12-16"),
+                order("WO-4", "2026-12-17"),
+                order("WO-5", "2026-12-18"),
+                order("WO-9", "2026-12-20"),
+            ),
+        )
+        composeRule.onNodeWithContentDescription("Chủ nhật, 20/12/2026", substring = true).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Thứ Hai, 14/12/2026", substring = true).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Lệnh WO-1").assertIsDisplayed()
+        composeRule.onNodeWithText("1 lệnh quá lịch từ các tuần trước").assertIsNotDisplayed()
     }
 
     @Test
