@@ -130,7 +130,7 @@ class HomeViewModel
                             val history =
                                 when (closed) {
                                     ClosedOrders.Pending -> lastHistory
-                                    is ClosedOrders.Loaded -> closed.result?.also { lastHistory = it } ?: lastHistory
+                                    is ClosedOrders.Loaded -> closed.result.also { lastHistory = it }
                                 }
                             successOrEmpty(data, history, closed == ClosedOrders.Pending, syncStates)
                                 ?.let { _uiState.value = it }

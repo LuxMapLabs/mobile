@@ -747,4 +747,27 @@ class HomeViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `a failed history reload drops the closed orders it showed before`() =
+        runTest {
+            val closed = HistoryResult(listOf(historyItem("H1", "2026-12-10")), false)
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("R1", "repair")))
+            val history = fakeHistoryRepository(flowOf(closed), flow { throw IOException("offline") })
+            val viewModel = HomeViewModel(repository, history, fakeCompletionRepository(), fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val first = awaitItem() as HomeUiState.Success
+                assertEquals(1, first.schedule.countOn(LocalDate.of(2026, 12, 10)))
+
+                viewModel.retry()
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val reloaded = awaitItem() as HomeUiState.Success
+                assertEquals(0, reloaded.schedule.countOn(LocalDate.of(2026, 12, 10)))
+                assertEquals(listOf("R1"), reloaded.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+                assertFalse(reloaded.isStale)
+            }
+        }
 }
