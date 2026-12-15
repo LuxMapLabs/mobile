@@ -1,30 +1,30 @@
 package com.luxmap.feature.home.ui.schedule
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,17 +38,22 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.theme.label
+import com.luxmap.core.theme.workOrderTaskKindFromWire
+import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxPreviews
-import com.luxmap.core.ui.components.LuxTextButton
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -63,6 +68,25 @@ fun Schedule.dayInfo(
 ) = ScheduleDayInfo(count = countOn(day, kind), hasOverdue = hasOverdueOn(day, kind))
 
 fun mondayOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+private val FILTER_ORDER = listOf("repair", "inspection", "survey", "pole_gps_update", "maintenance")
+
+fun scheduleFilterKinds(kinds: Set<String>): List<String> = FILTER_ORDER.filter { it in kinds }
+
+fun weekTitle(
+    monday: LocalDate,
+    today: LocalDate,
+) = if (mondayOf(today) == monday) "Tuần này" else "Tuần làm việc"
+
+fun weekRange(monday: LocalDate): String {
+    val sunday = monday.plusDays(6)
+    val start = if (monday.year == sunday.year) shortDayMonth(monday) else fullDate(monday)
+    return "$start – ${fullDate(sunday)}"
+}
+
+fun shortDayMonth(day: LocalDate) = "%02d/%02d".format(day.dayOfMonth, day.monthValue)
+
+fun fullDate(day: LocalDate) = "${shortDayMonth(day)}/${day.year}"
 
 private const val WEEKS_EACH_SIDE = 104
 private const val PAGE_COUNT = WEEKS_EACH_SIDE * 2 + 1
@@ -89,14 +113,15 @@ val WEEKDAY_FULL =
         DayOfWeek.SUNDAY to "Chủ nhật",
     )
 
-fun shortDayMonth(day: LocalDate) = "%02d/%02d".format(day.dayOfMonth, day.monthValue)
-
 @Composable
-fun WeekStrip(
+fun ScheduleCalendar(
     selected: LocalDate,
     today: LocalDate,
+    kinds: List<String>,
+    filter: String?,
     dayInfo: (LocalDate) -> ScheduleDayInfo,
     onSelect: (LocalDate) -> Unit,
+    onFilterChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val anchor = remember(today) { mondayOf(today) }
@@ -120,59 +145,89 @@ fun WeekStrip(
         }
     }
 
-    val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = if (night) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
-        border = if (night) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-        shadowElevation = if (night) 0.dp else 4.dp,
-    ) {
-        Column(modifier = Modifier.padding(vertical = Spacing.sm)) {
+    Column(modifier = modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+        if (kinds.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                val shownWeek = weekOf(pagerState.currentPage).plusDays(3)
-                Text(
-                    text = "Tháng ${shownWeek.monthValue}, ${shownWeek.year}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                LuxFilterChip(
+                    label = "Tất cả",
+                    selected = filter == null,
+                    onClick = { onFilterChange(null) },
+                    branded = true,
                 )
-                if (selected != today) LuxTextButton(text = "Hôm nay", onClick = { onSelect(today) })
-                IconButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
-                    enabled = pagerState.currentPage > 0,
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Tuần trước")
-                }
-                IconButton(
-                    onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
-                    enabled = pagerState.currentPage < PAGE_COUNT - 1,
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Tuần sau")
-                }
-            }
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
-                val monday = weekOf(page)
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    for (offset in 0L..6L) {
-                        val day = monday.plusDays(offset)
-                        DayCell(
-                            day = day,
-                            info = dayInfo(day),
-                            isSelected = day == selected,
-                            isToday = day == today,
-                            onClick = { onSelect(day) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                for (kind in kinds) {
+                    LuxFilterChip(
+                        label = workOrderTaskKindFromWire(kind).label(),
+                        selected = filter == kind,
+                        onClick = { onFilterChange(kind) },
+                        branded = true,
+                    )
                 }
             }
         }
+        val shownWeek = weekOf(pagerState.currentPage)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                enabled = pagerState.currentPage > 0,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Tuần trước")
+            }
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = weekTitle(shownWeek, today),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+                Text(
+                    text = weekRange(shownWeek),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            }
+            IconButton(
+                onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                enabled = pagerState.currentPage < PAGE_COUNT - 1,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Tuần sau")
+            }
+        }
+        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
+            val monday = weekOf(page)
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.xs)) {
+                for (offset in 0L..6L) {
+                    val day = monday.plusDays(offset)
+                    DayCell(
+                        day = day,
+                        info = dayInfo(day),
+                        isSelected = day == selected,
+                        isToday = day == today,
+                        onClick = { onSelect(day) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -187,83 +242,82 @@ private fun DayCell(
 ) {
     val description =
         buildString {
-            append("${WEEKDAY_FULL.getValue(day.dayOfWeek)} ${shortDayMonth(day)}")
+            append("${WEEKDAY_FULL.getValue(day.dayOfWeek)}, ${fullDate(day)}")
             if (isToday) append(", hôm nay")
             append(if (info.count > 0) ", ${info.count} lệnh" else ", không có lệnh")
             if (info.hasOverdue) append(", có lệnh quá lịch")
         }
-    val numberColor =
-        when {
-            isSelected -> LuxTheme.brand.onLumen
-            else -> MaterialTheme.colorScheme.onSurface
-        }
     val circle =
         when {
-            isSelected -> Modifier.background(LuxTheme.brand.lumen, CircleShape)
+            isSelected -> Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
             isToday -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
             else -> Modifier
         }
     Column(
         modifier =
             modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
                 .semantics(mergeDescendants = true) { contentDescription = description }
                 .padding(vertical = Spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Text(
             text = WEEKDAY_SHORT.getValue(day.dayOfWeek),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Box(
-            modifier = Modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp).clip(CircleShape).then(circle),
+            modifier = Modifier.sizeIn(minWidth = 38.dp, minHeight = 38.dp).clip(CircleShape).then(circle),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "${day.dayOfMonth}",
-                style = MaterialTheme.typography.titleMedium,
-                color = numberColor,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
         }
-        val countColor =
-            if (info.count > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline
-        Row(modifier = Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (info.count > 0) "${info.count}" else "–",
-                style = MaterialTheme.typography.labelMedium,
-                color = countColor,
-                maxLines = 1,
+        DayMarker(info)
+    }
+}
+
+@Composable
+private fun DayMarker(info: ScheduleDayInfo) {
+    when {
+        info.hasOverdue ->
+            Box(
+                modifier =
+                    Modifier
+                        .size(6.dp)
+                        .rotate(45f)
+                        .background(LuxTheme.colors.dueOverdue),
             )
-            if (info.hasOverdue) {
-                Icon(
-                    imageVector = Icons.Rounded.Warning,
-                    contentDescription = null,
-                    tint = LuxTheme.colors.dueOverdue,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
+        info.count > 0 -> Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        else -> Box(modifier = Modifier.size(6.dp))
     }
 }
 
 @LuxPreviews
 @Composable
-private fun WeekStripPreview() {
+private fun ScheduleCalendarPreview() {
     val today = LocalDate.of(2026, 12, 15)
-    val counts = mapOf(14 to 2, 15 to 2, 16 to 1, 18 to 1, 20 to 2)
+    val counts = mapOf(14 to 2, 15 to 2, 16 to 1, 18 to 1, 20 to 1)
     var selected by remember { mutableStateOf(today) }
+    var filter by remember { mutableStateOf<String?>(null) }
     LuxMapTheme {
-        WeekStrip(
+        ScheduleCalendar(
             selected = selected,
             today = today,
+            kinds = listOf("repair", "inspection", "survey"),
+            filter = filter,
             dayInfo = { ScheduleDayInfo(count = counts[it.dayOfMonth] ?: 0, hasOverdue = it.dayOfMonth == 14) },
             onSelect = { selected = it },
-            modifier = Modifier.padding(Spacing.md),
+            onFilterChange = { filter = it },
         )
     }
 }
