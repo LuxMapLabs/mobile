@@ -187,7 +187,7 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Còn 1 cột cần xác nhận").assertExists()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsNotEnabled()
         composeRule.onNodeWithTag("confirm_card_POLE-2").assertDoesNotExist()
-        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần xử lý · đã chốt 0/1"))
+        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần xử lý · đã xác nhận 0/1"))
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("confirm_card_POLE-1"))
         composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()
