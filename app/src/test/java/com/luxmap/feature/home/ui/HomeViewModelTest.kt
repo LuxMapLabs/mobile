@@ -17,6 +17,7 @@ import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -645,6 +646,104 @@ class HomeViewModelTest {
                     listOf("H1"),
                     refreshed.schedule.entriesOn(LocalDate.of(2026, 12, 10)).map { it.item.workOrderId },
                 )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `open orders show before a slow history answers`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("R1", "repair")))
+            val slowHistory =
+                flow {
+                    gate.await()
+                    emit(HistoryResult(listOf(historyItem("H1", "2026-12-10")), false))
+                }
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(slowHistory),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val openOnly = awaitItem() as HomeUiState.Success
+                assertEquals(listOf("R1"), openOnly.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+                assertTrue(openOnly.schedule.entriesOn(LocalDate.of(2026, 12, 10)).isEmpty())
+
+                gate.complete(Unit)
+                val full = awaitItem() as HomeUiState.Success
+                assertEquals(
+                    listOf("H1"),
+                    full.schedule.entriesOn(LocalDate.of(2026, 12, 10)).map { it.item.workOrderId },
+                )
+            }
+        }
+
+    @Test
+    fun `with no open orders a slow history keeps loading instead of flashing empty`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData())
+            val slowHistory =
+                flow {
+                    gate.await()
+                    emit(HistoryResult(listOf(historyItem("H1", "2026-12-10")), false))
+                }
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(slowHistory),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                dispatcher.scheduler.advanceTimeBy(5_000)
+                expectNoEvents()
+
+                gate.complete(Unit)
+                assertTrue(awaitItem() is HomeUiState.Success)
+            }
+        }
+
+    @Test
+    fun `a slow refresh keeps the closed orders already on screen`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val closed = HistoryResult(listOf(historyItem("H1", "2026-12-10")), false)
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("R1", "repair")))
+            val history =
+                fakeHistoryRepository(
+                    flowOf(closed),
+                    flow {
+                        gate.await()
+                        emit(closed)
+                    },
+                )
+            val completionRepository = fakeCompletionRepository()
+            coJustRun { completionRepository.syncNow() }
+            val viewModel = HomeViewModel(repository, history, completionRepository, fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                awaitItem()
+                viewModel.onPullRefresh()
+                val whileWaiting = awaitItem() as HomeUiState.Success
+                assertEquals(
+                    listOf("H1"),
+                    whileWaiting.schedule.entriesOn(LocalDate.of(2026, 12, 10)).map { it.item.workOrderId },
+                )
+                gate.complete(Unit)
                 cancelAndIgnoreRemainingEvents()
             }
         }
