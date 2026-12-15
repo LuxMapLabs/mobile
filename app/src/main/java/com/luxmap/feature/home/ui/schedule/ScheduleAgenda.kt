@@ -18,6 +18,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +40,8 @@ import com.luxmap.core.ui.components.LuxPreviews
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import java.time.Instant
 import java.time.LocalDate
+
+private val DATE_COLUMN_WIDTH = 76.dp
 
 fun olderOverdue(
     schedule: Schedule,
@@ -63,11 +70,17 @@ fun ScheduleAgenda(
     val late = olderOverdue(schedule, weekStart, today, filter)
     val bannerCount = (if (savedAt != null) 1 else 0) + (if (late.isNotEmpty()) 1 else 0)
 
-    LaunchedEffect(scrollRequest) {
-        if (scrollRequest == 0) return@LaunchedEffect
+    var handledRequest by remember { mutableIntStateOf(scrollRequest) }
+    var shownWeek by remember { mutableStateOf(weekStart) }
+    LaunchedEffect(weekStart, scrollRequest) {
         val dayIndex = days.indexOf(selected)
-        if (dayIndex < 0) return@LaunchedEffect
-        listState.animateScrollToItem(if (dayIndex == 0) 0 else bannerCount + dayIndex)
+        when {
+            scrollRequest != handledRequest && dayIndex >= 0 ->
+                listState.animateScrollToItem(if (dayIndex == 0) 0 else bannerCount + dayIndex)
+            shownWeek != weekStart -> listState.scrollToItem(0)
+        }
+        handledRequest = scrollRequest
+        shownWeek = weekStart
     }
 
     LazyColumn(
@@ -129,9 +142,10 @@ private fun DayRow(
         ) {
             Column(
                 modifier =
-                    Modifier.width(
-                        68.dp,
-                    ).padding(top = Spacing.xs).semantics(mergeDescendants = true) { heading() },
+                    Modifier
+                        .width(DATE_COLUMN_WIDTH)
+                        .padding(top = Spacing.xs)
+                        .semantics(mergeDescendants = true) { heading() },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -154,6 +168,7 @@ private fun DayRow(
                         fontWeight = FontWeight.Bold,
                         color = LuxTheme.brand.onLumen,
                         maxLines = 1,
+                        softWrap = false,
                         modifier =
                             Modifier
                                 .padding(top = Spacing.xs)

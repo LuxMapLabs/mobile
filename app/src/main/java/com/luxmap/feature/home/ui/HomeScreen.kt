@@ -74,8 +74,6 @@ fun HomeRoute(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val username by viewModel.username.collectAsState()
-    val fullName by viewModel.fullName.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -96,10 +94,8 @@ fun HomeRoute(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    HomeScreen(
+    ScheduleScreen(
         uiState = uiState,
-        username = username,
-        fullName = fullName,
         onOpenWorkOrder = onOpenWorkOrder,
         onRetry = viewModel::retry,
         unreadNotificationCount = unreadNotificationCount,
