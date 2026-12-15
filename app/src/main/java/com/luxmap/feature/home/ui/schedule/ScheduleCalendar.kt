@@ -124,7 +124,7 @@ fun ScheduleCalendar(
     onFilterChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val anchor = remember(today) { mondayOf(today) }
+    val anchor = remember { mondayOf(today) }
     val weekOf = { page: Int -> anchor.plusWeeks((page - WEEKS_EACH_SIDE).toLong()) }
     val pageOf = { date: LocalDate ->
         (WEEKS_EACH_SIDE + ChronoUnit.WEEKS.between(anchor, mondayOf(date)).toInt()).coerceIn(0, PAGE_COUNT - 1)
@@ -133,6 +133,7 @@ fun ScheduleCalendar(
     val scope = rememberCoroutineScope()
     val currentSelected by rememberUpdatedState(selected)
     val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentToday by rememberUpdatedState(today)
 
     LaunchedEffect(selected) {
         val target = pageOf(selected)
@@ -141,7 +142,9 @@ fun ScheduleCalendar(
     LaunchedEffect(pagerState, anchor) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val week = weekOf(page)
-            if (mondayOf(currentSelected) != week) currentOnSelect(if (mondayOf(today) == week) today else week)
+            if (mondayOf(currentSelected) != week) {
+                currentOnSelect(if (mondayOf(currentToday) == week) currentToday else week)
+            }
         }
     }
 

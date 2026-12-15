@@ -5,12 +5,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.time.LocalDate
 
 // Nav-graph entry point (F02/FM-16) — nối HomeViewModel, đưa HomeScreen thành stateless để dễ
 // lái bằng dữ liệu cố định.
@@ -25,6 +28,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    var today by remember { mutableStateOf(LocalDate.now()) }
 
     // Home's own ViewModel survives navigating into another screen (work order detail, survey...)
     // and back - its data would otherwise go stale after an action there changes a work order's
@@ -37,6 +41,7 @@ fun HomeRoute(
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
+                    today = LocalDate.now()
                     viewModel.onResume()
                 }
             }
@@ -53,5 +58,6 @@ fun HomeRoute(
         modifier = modifier,
         isRefreshing = isRefreshing,
         onPullRefresh = viewModel::onPullRefresh,
+        today = today,
     )
 }

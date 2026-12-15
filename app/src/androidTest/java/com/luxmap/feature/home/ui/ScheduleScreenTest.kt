@@ -3,10 +3,14 @@ package com.luxmap.feature.home.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -194,6 +198,32 @@ class ScheduleScreenTest {
         composeRule
             .onNodeWithContentDescription("Chủ nhật, 20/12/2026", substring = true)
             .assertTouchTargetIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun a_new_day_moves_this_week_and_today_forward() {
+        var today by mutableStateOf(LocalDate.of(2026, 12, 20))
+        composeRule.setContent {
+            LuxMapTheme {
+                ScheduleScreen(
+                    uiState = success(order("WO-NEXT", "2026-12-21")),
+                    onOpenWorkOrder = {},
+                    onRetry = {},
+                    unreadNotificationCount = 0,
+                    onOpenNotifications = {},
+                    today = today,
+                )
+            }
+        }
+        composeRule.onNodeWithText("14/12 – 20/12/2026").assertIsDisplayed()
+
+        today = LocalDate.of(2026, 12, 21)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Tuần này").assertIsDisplayed()
+        composeRule.onNodeWithText("21/12 – 27/12/2026").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Thứ Hai, 21/12/2026, hôm nay", substring = true).assertIsSelected()
+        composeRule.onNodeWithText("Lệnh WO-NEXT").assertIsDisplayed()
     }
 
     @Test

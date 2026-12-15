@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,11 @@ fun ScheduleScreen(
     today: LocalDate = remember { LocalDate.now() },
 ) {
     var selectedIso by rememberSaveable { mutableStateOf(today.toString()) }
+    var shownTodayIso by rememberSaveable { mutableStateOf(today.toString()) }
+    LaunchedEffect(today) {
+        if (selectedIso == shownTodayIso) selectedIso = today.toString()
+        shownTodayIso = today.toString()
+    }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     var scrollRequest by remember { mutableIntStateOf(0) }
     val selected = LocalDate.parse(selectedIso)
