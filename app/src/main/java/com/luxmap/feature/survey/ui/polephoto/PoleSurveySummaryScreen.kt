@@ -154,7 +154,7 @@ fun PoleSurveySummaryScreen(
         lastUnconfirmed = state.unconfirmedCount
     }
     Scaffold(
-        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, subtitle = state.segmentLabel) },
+        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, subtitle = state.routeTitle) },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         bottomBar = {
             SummaryBottomBar(
