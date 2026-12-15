@@ -186,7 +186,7 @@ class HomeViewModelTest {
                 viewModel.onResume()
                 assertEquals(HomeUiState.Loading, awaitItem())
                 val refreshed = awaitItem() as HomeUiState.Success
-                assertEquals(listOf(repair), refreshed.data.visibleTasks())
+                assertEquals(listOf("R1"), refreshed.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
             }
         }
 
@@ -208,7 +208,10 @@ class HomeViewModelTest {
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
                 val success = awaitItem() as HomeUiState.Success
-                assertEquals(listOf("S1", "G1"), success.data.visibleTasks().map { it.workOrderId })
+                assertEquals(
+                    listOf("S1", "G1"),
+                    success.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId },
+                )
             }
         }
 
