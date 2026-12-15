@@ -33,7 +33,7 @@ Hướng C (gọi `GET /work-orders?scheduled_from=&scheduled_to=` theo tuần �
 - Lệnh đã đóng: `HistoryRepository.observeHistory()` — y nguyên (`done,verified,cancelled`, 200 lệnh mới nhất, cache `local_history_item`).
 - Trạng thái nộp cục bộ: `WorkOrderCompletionRepository.observeCompletionSyncStates()` như Home đang dùng, để thẻ lệnh vẫn hiện "Đã nộp, chờ đồng bộ".
 
-Hai nguồn độc lập: một nguồn lỗi mạng mà nguồn kia có dữ liệu thì vẫn hiện phần có được (xem 3.4).
+Hai nguồn không ngang nhau: lệnh còn mở là nguồn bắt buộc, lệnh đã đóng là phần bổ sung (xem 3.4).
 
 ### 3.2 Xếp lệnh vào ngày — hàm thuần `buildSchedule`
 
@@ -61,11 +61,11 @@ Chip "Tất cả" + một chip cho mỗi `task_kind` **có ít nhất một lệ
 | Trạng thái | Khi nào | Hiển thị |
 |---|---|---|
 | Đang tải | Chưa có kết quả nào từ hai nguồn | Khung xương: thẻ tuần + 3 thẻ lệnh |
-| Có dữ liệu | Ít nhất một nguồn có dữ liệu | Lịch. Nếu nguồn nào là bản lưu (`cachedAt`/`isStale`) → dải "Đang offline · lịch tải lúc HH:mm", lấy mốc **cũ hơn** của hai nguồn |
+| Có dữ liệu | Nguồn lệnh còn mở có dữ liệu (thật hoặc bản lưu) | Lịch. Nếu nguồn nào là bản lưu (`cachedAt`/`isStale`) → dải "Đang offline · lịch tải lúc HH:mm", lấy mốc **cũ hơn** của hai nguồn |
 | Rỗng | Cả hai nguồn thành công và không có lệnh nào xếp được ngày | Minh hoạ cột đèn + "Chưa có lệnh nào được giao" + gợi ý kéo xuống để làm mới |
-| Lỗi | Cả hai nguồn lỗi và không có bản lưu | Minh hoạ + "Không tải được lịch" + nút "Thử lại" |
+| Lỗi | Nguồn lệnh còn mở lỗi và không có bản lưu (kể cả khi Lịch sử có dữ liệu) | Minh hoạ + "Không tải được lịch" + nút "Thử lại" |
 
-Một nguồn lỗi, nguồn kia có dữ liệu → "Có dữ liệu" + dải offline. Không thêm trạng thái thứ 5.
+Lịch sử lỗi (không có bản lưu) → vẫn "Có dữ liệu", chỉ thiếu lệnh đã đóng. Lệnh còn mở lỗi → "Lỗi": nếu chỉ hiện lệnh đã đóng, ô hôm nay sẽ trống và kỹ sư tưởng mình không có việc. Không thêm trạng thái thứ 5.
 
 ## 4. Giao diện
 
