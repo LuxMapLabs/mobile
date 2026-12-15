@@ -4,10 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.feature.auth.data.AuthRepository
+import com.luxmap.feature.history.data.HistoryRepository
+import com.luxmap.feature.history.data.HistoryResult
 import com.luxmap.feature.home.data.HomeData
 import com.luxmap.feature.home.data.HomeRepository
+import com.luxmap.feature.home.ui.schedule.buildSchedule
+import com.luxmap.feature.home.ui.schedule.toScheduleItem
+import com.luxmap.feature.workorder.data.CompletionSyncState
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,6 +44,7 @@ class HomeViewModel
     @Inject
     constructor(
         private val repository: HomeRepository,
+        private val historyRepository: HistoryRepository,
         private val completionRepository: WorkOrderCompletionRepository,
         authRepository: AuthRepository,
         connectivityObserver: ConnectivityObserver,
@@ -105,40 +113,60 @@ class HomeViewModel
             loadJob =
                 viewModelScope.launch {
                     combine(
-                        homeData(),
+                        sources(),
                         completionRepository.observeCompletionSyncStates(),
-                    ) { data, syncStates -> data to syncStates }
+                    ) { (data, history), syncStates -> Triple(data, history, syncStates) }
                         .catch { e ->
                             _uiState.value =
                                 HomeUiState.Error(
                                     message = e.message ?: "Không tải được dữ liệu",
                                     isNetworkError = e is IOException,
                                 )
-                        }.collect { (data, syncStates) ->
+                        }.collect { (data, history, syncStates) ->
                             _fullName.value = data.fullName
-                            _uiState.value =
-                                if (data.visibleTasks().isEmpty()) {
-                                    HomeUiState.Empty
-                                } else {
-                                    HomeUiState.Success(
-                                        data = data,
-                                        isStale = data.cachedAt != null,
-                                        lastSyncedAt = data.cachedAt ?: Instant.now(),
-                                        completionSyncStates = syncStates,
-                                    )
-                                }
+                            _uiState.value = successOrEmpty(data, history, syncStates)
                         }
                 }
         }
 
-        private fun homeData(): Flow<HomeData> =
+        private fun successOrEmpty(
+            data: HomeData,
+            history: HistoryResult?,
+            syncStates: Map<String, CompletionSyncState>,
+        ): HomeUiState {
+            val schedule =
+                buildSchedule(
+                    open = data.clusters.flatMap { it.items }.map { it.toScheduleItem() },
+                    closed = history?.items.orEmpty().map { it.toScheduleItem() },
+                    today = LocalDate.now(),
+                )
+            if (schedule.isEmpty) return HomeUiState.Empty
+            val historyIsStale = history?.isStale == true
+            return HomeUiState.Success(
+                data = data,
+                schedule = schedule,
+                isStale = data.cachedAt != null || historyIsStale,
+                lastSyncedAt =
+                    listOfNotNull(data.cachedAt, history?.syncedAt?.takeIf { historyIsStale }).minOrNull()
+                        ?: Instant.now(),
+                completionSyncStates = syncStates,
+            )
+        }
+
+        private fun sources(): Flow<Pair<HomeData, HistoryResult?>> =
             refresh.map { true }.onStart { emit(false) }.flatMapLatest { isRefresh ->
-                val data = repository.observeHomeData()
+                val both = combine(repository.observeHomeData(), closedOrders()) { data, history -> data to history }
                 if (isRefresh) {
-                    data.catch { if (it !is Exception) throw it }.onCompletion { _isRefreshing.value = false }
+                    both.catch { if (it !is Exception) throw it }.onCompletion { _isRefreshing.value = false }
                 } else {
-                    data
+                    both
                 }
+            }
+
+        private fun closedOrders(): Flow<HistoryResult?> =
+            historyRepository.observeHistory().map<HistoryResult, HistoryResult?> { it }.catch { e ->
+                if (e is CancellationException) throw e
+                emit(null)
             }
 
         private companion object {

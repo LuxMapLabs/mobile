@@ -3,6 +3,9 @@ package com.luxmap.feature.home.ui
 import app.cash.turbine.test
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.feature.auth.data.AuthRepository
+import com.luxmap.feature.history.data.HistoryItem
+import com.luxmap.feature.history.data.HistoryRepository
+import com.luxmap.feature.history.data.HistoryResult
 import com.luxmap.feature.home.data.HomeData
 import com.luxmap.feature.home.data.HomeMetrics
 import com.luxmap.feature.home.data.HomeRepository
@@ -32,6 +35,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
 
 private fun fakeCompletionRepository(
     states: Flow<Map<String, CompletionSyncState>> = flowOf(emptyMap()),
@@ -47,9 +52,31 @@ private fun fakeAuthRepository(username: String? = "kysu1"): AuthRepository {
     return repository
 }
 
+private fun fakeHistoryRepository(
+    vararg results: Flow<HistoryResult> = arrayOf(flowOf(HistoryResult(emptyList(), isStale = false))),
+): HistoryRepository {
+    val repository = mockk<HistoryRepository>()
+    every { repository.observeHistory() } returnsMany results.toList()
+    return repository
+}
+
+private fun historyItem(
+    id: String,
+    scheduled: String?,
+) = HistoryItem(
+    workOrderId = id,
+    title = "Lệnh $id",
+    taskKind = "repair",
+    woStatus = "verified",
+    communeId = "COM-001",
+    updatedAt = "2026-12-10T02:00:00Z",
+    scheduledDate = scheduled,
+)
+
 private fun summaryItem(
     id: String,
     kind: String,
+    scheduled: String? = LocalDate.now().toString(),
 ) = WorkOrderSummaryItem(
     workOrderId = id,
     woStatus = "assigned",
@@ -58,7 +85,7 @@ private fun summaryItem(
     taskKind = kind,
     communeId = "COM-001",
     title = "Lệnh $id",
-    scheduledDate = null,
+    scheduledDate = scheduled,
     faultCount = 0,
 )
 
@@ -84,7 +111,14 @@ class HomeViewModelTest {
         runTest {
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns flowOf(homeData().copy(fullName = "Nguyễn Văn Bình"))
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
                 assertEquals(HomeUiState.Empty, awaitItem())
@@ -113,7 +147,14 @@ class HomeViewModelTest {
         runTest {
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns flowOf(homeData())
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -127,7 +168,14 @@ class HomeViewModelTest {
             val repair = summaryItem("R1", "repair").copy(woStatus = "in_progress")
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returnsMany listOf(flowOf(homeData()), flowOf(homeData(repair)))
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -148,7 +196,14 @@ class HomeViewModelTest {
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns
                 flowOf(homeData(summaryItem("S1", "survey"), summaryItem("G1", "pole_gps_update")))
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -163,7 +218,14 @@ class HomeViewModelTest {
             val data = homeData(summaryItem("R1", "repair"))
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns flowOf(data)
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -177,7 +239,14 @@ class HomeViewModelTest {
             val states = MutableStateFlow(mapOf("WO-1" to CompletionSyncState.PENDING))
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("WO-1", "repair")))
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(states), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(states),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -203,7 +272,14 @@ class HomeViewModelTest {
                     flow { throw IOException("timeout") },
                     flow { throw IllegalStateException("boom") },
                 )
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -223,7 +299,7 @@ class HomeViewModelTest {
             every { completion.observeCompletionSyncStates() } returnsMany listOf(oldStates, newStates)
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("WO-1", "repair")))
-            val viewModel = HomeViewModel(repository, completion, fakeAuthRepository(), online)
+            val viewModel = HomeViewModel(repository, fakeHistoryRepository(), completion, fakeAuthRepository(), online)
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -244,7 +320,14 @@ class HomeViewModelTest {
         runTest {
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returns flow { throw IllegalStateException("network down") }
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -263,7 +346,14 @@ class HomeViewModelTest {
                     flow { throw IllegalStateException("network down") },
                     flowOf(data),
                 )
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -289,7 +379,14 @@ class HomeViewModelTest {
                     emit(homeData().copy(fullName = "Bình"))
                 }
             network.value = false
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
             dispatcher.scheduler.advanceUntilIdle()
             assertEquals(true, viewModel.uiState.value is HomeUiState.Error)
 
@@ -307,7 +404,14 @@ class HomeViewModelTest {
             val states = MutableStateFlow(mapOf("R1" to CompletionSyncState.PENDING))
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returnsMany listOf(flowOf(homeData(repair)), flowOf(homeData()))
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(states), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(states),
+                    fakeAuthRepository(),
+                    online,
+                )
             dispatcher.scheduler.advanceUntilIdle()
             val seen = mutableListOf<HomeUiState>()
             val job = launch(dispatcher) { viewModel.uiState.collect { seen += it } }
@@ -328,7 +432,14 @@ class HomeViewModelTest {
             val repository = mockk<HomeRepository>()
             every { repository.observeHomeData() } returnsMany
                 listOf(flowOf(homeData(summaryItem("R1", "repair"))), flow { throw IOException("offline") })
-            val viewModel = HomeViewModel(repository, fakeCompletionRepository(states), fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(states),
+                    fakeAuthRepository(),
+                    online,
+                )
             dispatcher.scheduler.advanceUntilIdle()
 
             states.value = emptyMap()
@@ -346,7 +457,8 @@ class HomeViewModelTest {
             every { repository.observeHomeData() } returnsMany listOf(flowOf(first), flowOf(second))
             val completionRepository = fakeCompletionRepository()
             coJustRun { completionRepository.syncNow() }
-            val viewModel = HomeViewModel(repository, completionRepository, fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(repository, fakeHistoryRepository(), completionRepository, fakeAuthRepository(), online)
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -372,7 +484,8 @@ class HomeViewModelTest {
                 listOf(flowOf(data), flow { throw IllegalStateException("boom") })
             val completionRepository = fakeCompletionRepository()
             coJustRun { completionRepository.syncNow() }
-            val viewModel = HomeViewModel(repository, completionRepository, fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(repository, fakeHistoryRepository(), completionRepository, fakeAuthRepository(), online)
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -395,7 +508,8 @@ class HomeViewModelTest {
                 listOf(flow { throw IOException("offline") }, flowOf(data))
             val completionRepository = fakeCompletionRepository()
             coJustRun { completionRepository.syncNow() }
-            val viewModel = HomeViewModel(repository, completionRepository, fakeAuthRepository(), online)
+            val viewModel =
+                HomeViewModel(repository, fakeHistoryRepository(), completionRepository, fakeAuthRepository(), online)
 
             viewModel.uiState.test {
                 assertEquals(HomeUiState.Loading, awaitItem())
@@ -407,6 +521,128 @@ class HomeViewModelTest {
                 dispatcher.scheduler.advanceUntilIdle()
                 assertFalse(viewModel.isRefreshing.value)
                 coVerify(exactly = 1) { completionRepository.syncNow() }
+            }
+        }
+
+    @Test
+    fun `closed orders from history fill the calendar even with no open work`() =
+        runTest {
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData())
+            val history = fakeHistoryRepository(flowOf(HistoryResult(listOf(historyItem("H1", "2026-12-10")), false)))
+            val viewModel = HomeViewModel(repository, history, fakeCompletionRepository(), fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val schedule = (awaitItem() as HomeUiState.Success).schedule
+                assertEquals(listOf("H1"), schedule.entriesOn(LocalDate.of(2026, 12, 10)).map { it.item.workOrderId })
+            }
+        }
+
+    @Test
+    fun `an open order without a scheduled date leaves the calendar empty`() =
+        runTest {
+            val repository = mockk<HomeRepository>()
+            val unscheduled = summaryItem("R1", "repair", scheduled = null)
+            every { repository.observeHomeData() } returns flowOf(homeData(unscheduled))
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertEquals(HomeUiState.Empty, awaitItem())
+            }
+        }
+
+    @Test
+    fun `a failed history still shows the open orders`() =
+        runTest {
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("R1", "repair")))
+            val history = fakeHistoryRepository(flow { throw IOException("offline") })
+            val viewModel = HomeViewModel(repository, history, fakeCompletionRepository(), fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val success = awaitItem() as HomeUiState.Success
+                assertEquals(listOf("R1"), success.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+                assertFalse(success.isStale)
+            }
+        }
+
+    @Test
+    fun `a failed home is an error even when history has orders`() =
+        runTest {
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flow { throw IOException("offline") }
+            val history = fakeHistoryRepository(flowOf(HistoryResult(listOf(historyItem("H1", "2026-12-10")), false)))
+            val viewModel = HomeViewModel(repository, history, fakeCompletionRepository(), fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertTrue((awaitItem() as HomeUiState.Error).isNetworkError)
+            }
+        }
+
+    @Test
+    fun `the offline label uses the older of the two saved copies`() =
+        runTest {
+            val homeSavedAt = Instant.parse("2026-12-15T01:00:00Z")
+            val historySavedAt = Instant.parse("2026-12-14T23:00:00Z")
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany
+                listOf(
+                    flowOf(homeData(summaryItem("R1", "repair")).copy(cachedAt = homeSavedAt)),
+                    flowOf(homeData(summaryItem("R1", "repair"))),
+                )
+            val staleHistory = flowOf(HistoryResult(emptyList(), isStale = true, syncedAt = historySavedAt))
+            val history = fakeHistoryRepository(staleHistory)
+            val viewModel = HomeViewModel(repository, history, fakeCompletionRepository(), fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val bothSaved = awaitItem() as HomeUiState.Success
+                assertTrue(bothSaved.isStale)
+                assertEquals(historySavedAt, bothSaved.lastSyncedAt)
+
+                viewModel.retry()
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val historySaved = awaitItem() as HomeUiState.Success
+                assertTrue(historySaved.isStale)
+                assertEquals(historySavedAt, historySaved.lastSyncedAt)
+            }
+        }
+
+    @Test
+    fun `pulling to refresh reloads history too`() =
+        runTest {
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returns flowOf(homeData(summaryItem("R1", "repair")))
+            val history =
+                fakeHistoryRepository(
+                    flowOf(HistoryResult(emptyList(), false)),
+                    flowOf(HistoryResult(listOf(historyItem("H1", "2026-12-10")), false)),
+                )
+            val completionRepository = fakeCompletionRepository()
+            coJustRun { completionRepository.syncNow() }
+            val viewModel = HomeViewModel(repository, history, completionRepository, fakeAuthRepository(), online)
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                awaitItem()
+                viewModel.onPullRefresh()
+                val refreshed = awaitItem() as HomeUiState.Success
+                assertEquals(
+                    listOf("H1"),
+                    refreshed.schedule.entriesOn(LocalDate.of(2026, 12, 10)).map { it.item.workOrderId },
+                )
+                cancelAndIgnoreRemainingEvents()
             }
         }
 }
