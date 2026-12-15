@@ -293,6 +293,39 @@ class PoleSurveySummaryScreenTest {
     }
 
     @Test
+    fun a_multi_route_survey_names_the_route_of_each_pole_and_counts_the_routes() {
+        fun onRoute(
+            row: PoleListRowState,
+            code: String,
+            segmentId: String,
+            route: String,
+        ) = row.copy(
+            identification =
+                com.luxmap.feature.survey.data.PoleListItem(
+                    row.poleId,
+                    1,
+                    10.0,
+                    106.0,
+                    "normal",
+                    segmentId = segmentId,
+                    externalRef = code,
+                    segmentExternalRef = route,
+                ),
+        )
+        show(
+            listOf(
+                onRoute(labelled("POLE-1", Observation.ON, cvState = "off"), "LB-001", "SEG-001", "QL-1A"),
+                onRoute(labelled("POLE-2", Observation.ON, cvState = "on"), "LB-101", "SEG-003", "ĐT-742"),
+            ),
+        )
+
+        composeRule.onNodeWithText("2 tuyến").assertExists()
+        composeRule.onNodeWithText("Cột 1 · LB-001 · QL-1A").assertExists()
+        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cả 2 tuyến · 2 cột"))
+        composeRule.onNodeWithText("Cả 2 tuyến · 2 cột").assertExists()
+    }
+
+    @Test
     fun the_summary_opens_with_the_same_overview_as_the_pole_list() {
         show(
             listOf(

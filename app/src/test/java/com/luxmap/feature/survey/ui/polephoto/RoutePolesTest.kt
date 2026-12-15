@@ -85,4 +85,25 @@ class RoutePolesTest {
         assertEquals("Cột 5 · LB-003 · ĐT-741", poleReference(5, "LB-003", "ĐT-741"))
         assertEquals("LB-003", poleReference(null, "LB-003", null))
     }
+
+    private fun row(item: PoleListItem) =
+        PoleListRowState(
+            item.poleId,
+            item.position,
+            "normal",
+            null,
+            null,
+            identification = item,
+        )
+
+    @Test
+    fun rows_name_their_route_and_the_overview_counts_routes_only_on_multi_route_surveys() {
+        val multi = PoleListUiState.Success(poles = twoRoutes.take(5).map(::row))
+        val single = PoleListUiState.Success(poles = twoRoutes.take(2).map(::row))
+
+        assertEquals("REF-SEG-003", multi.routeLabelOf(multi.poles[3]))
+        assertNull(single.routeLabelOf(single.poles[0]))
+        assertEquals("Cả 2 tuyến · 5 cột", overviewTitle(multi))
+        assertEquals("Toàn tuyến · 2 cột", overviewTitle(single))
+    }
 }

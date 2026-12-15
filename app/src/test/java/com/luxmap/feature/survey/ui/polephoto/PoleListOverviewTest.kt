@@ -81,10 +81,10 @@ class PoleListOverviewTest {
     }
 
     @Test
-    fun `the road name is shown only when every pole is on the same road`() {
-        assertEquals("S1", state(row("P1", segmentId = "S1"), row("P2", segmentId = "S1")).segmentLabel)
-        assertNull(state(row("P1", segmentId = "S1"), row("P2", segmentId = "S2")).segmentLabel)
-        assertNull(state(row("P1")).segmentLabel)
+    fun `the title names the road, or counts the roads when the survey spans several`() {
+        assertEquals("S1", state(row("P1", segmentId = "S1"), row("P2", segmentId = "S1")).routeTitle)
+        assertEquals("2 tuyến", state(row("P1", segmentId = "S1"), row("P2", segmentId = "S2")).routeTitle)
+        assertNull(state(row("P1")).routeTitle)
     }
 
     @Test

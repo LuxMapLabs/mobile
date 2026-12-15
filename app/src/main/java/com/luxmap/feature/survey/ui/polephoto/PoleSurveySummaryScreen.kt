@@ -243,11 +243,12 @@ fun PoleSurveySummaryScreen(
                         onRequestAuthorizationHeader = onRequestAuthorizationHeader,
                         expanded = row.poleId == activePoleId,
                         onExpand = { expandedPoleId = row.poleId },
+                        routeLabel = state.routeLabelOf(row),
                     )
                 }
             }
             item {
-                LuxSectionHeader(title = "Toàn tuyến · ${state.poles.size} cột")
+                LuxSectionHeader(title = overviewTitle(state))
                 PoleListOverview(state)
             }
             if (matching.isNotEmpty()) {
@@ -264,7 +265,7 @@ fun PoleSurveySummaryScreen(
                             Column {
                                 matching.forEachIndexed { index, row ->
                                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    SurveyMatchRow(row)
+                                    SurveyMatchRow(row, routeLabel = state.routeLabelOf(row))
                                 }
                             }
                         }
