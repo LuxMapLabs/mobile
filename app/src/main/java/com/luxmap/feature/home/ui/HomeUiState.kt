@@ -10,7 +10,7 @@ sealed interface HomeUiState {
 
     data class Success(
         val data: HomeData,
-        val schedule: Schedule = Schedule(days = emptyMap(), overdue = emptyList()),
+        val schedule: Schedule,
         val isStale: Boolean = false,
         val lastSyncedAt: Instant? = null,
         val completionSyncStates: Map<String, CompletionSyncState> = emptyMap(),
