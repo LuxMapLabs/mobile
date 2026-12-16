@@ -116,6 +116,29 @@ class RealAuthRepositoryTest {
         }
 
     @Test
+    fun `password and Google login show an inactive commune message without saving a session`() =
+        runTest {
+            val authApi = mockk<AuthApi>()
+            val tokenStore = mockk<TokenStore>()
+            coEvery { authApi.login(any()) } throws httpException(403, "COMMUNE_INACTIVE")
+            coEvery { authApi.google(any()) } throws httpException(403, "COMMUNE_INACTIVE")
+            val repository = RealAuthRepository(authApi, tokenStore, mockk(relaxed = true), mockk(relaxed = true))
+
+            val passwordResult = repository.login("crew", "password", rememberMe = true)
+            val googleResult = repository.loginWithGoogle("id-token", rememberMe = true, displayName = "crew")
+
+            for (result in listOf(passwordResult, googleResult)) {
+                val failure = result.exceptionOrNull() as? LoginFailedException
+                assertEquals(LoginFailureReason.CommuneInactive, failure?.reason)
+                assertEquals(
+                    "Địa bàn được giao đã ngừng hoạt động. Vui lòng liên hệ quản trị viên.",
+                    failure?.message,
+                )
+            }
+            coVerify(exactly = 0) { tokenStore.saveSession(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
     fun `password login still maps INVALID_CREDENTIALS to InvalidCredentials, unaffected by the Google change`() =
         runTest {
             val authApi = mockk<AuthApi>()

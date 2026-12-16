@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiến độ LuxMap Android</title>
+  <style>
+    body { max-width: 52rem; margin: 3rem auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; color: #18233a; }
+    section { border-top: 1px solid #d9e2ef; margin-top: 1.5rem; }
+    progress { width: 100%; accent-color: #275f54; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Tiến độ LuxMap Android</h1>
+    <p>Ứng dụng khảo sát, kiểm tra và sửa chữa chiếu sáng dành cho kỹ sư hiện trường.</p>
+    <label for="auth-progress">Thông báo đăng nhập khi địa bàn ngừng hoạt động · 1/1 hạng mục</label>
+    <progress id="auth-progress" value="1" max="1">1/1</progress>
+
+    <section>
+      <h2>Đã hoàn thành</h2>
+      <p><time datetime="2026-12-16">16/12/2026</time> · Màn F01 hiển thị thông báo tiếng Việt khi API trả <code>403 COMMUNE_INACTIVE</code>.</p>
+      <p>Thay đổi trong <code>LoginFailure.kt</code>, <code>RealAuthRepository.kt</code>, <code>LoginScreen.kt</code>
+      và <code>RealAuthRepositoryTest.kt</code>. Commit <code>feat(auth): explain inactive commune sign-in failures</code>.</p>
+      <p>Build debug, ktlint và 33 test xác thực đạt. Đăng nhập bằng mật khẩu trên Pixel 9 giả lập bị chặn khi địa bàn đã ngừng
+      và vào được màn hình Việc hôm nay sau khi kích hoạt lại.</p>
+    </section>
+
+    <section>
+      <h2>Còn lại</h2>
+      <p>Chờ phát hành cùng backend.</p>
+    </section>
+
+    <section>
+      <h2>Giới hạn kiểm thử</h2>
+      <p>Nhánh đăng nhập Google có unit test kiểm tra cách hiển thị lỗi. Luồng Google OAuth chưa được chạy trên giả lập.</p>
+    </section>
+  </main>
+</body>
+</html>

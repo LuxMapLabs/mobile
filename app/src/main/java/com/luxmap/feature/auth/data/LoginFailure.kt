@@ -8,6 +8,7 @@ enum class LoginFailureReason {
     MissingPassword,
     InvalidCredentials,
     AccountLocked,
+    CommuneInactive,
 
     // Too many sign-in attempts from this device (HTTP 429): the server blocks it for a while.
     RateLimited,
