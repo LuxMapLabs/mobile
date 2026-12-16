@@ -58,7 +58,7 @@ fun LuxChildTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    extended: Boolean = false,
+    titleMaxLines: Int = 2,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     LightStatusBarIcons()
@@ -69,7 +69,7 @@ fun LuxChildTopBar(
                 title = title,
                 subtitle = subtitle,
                 subtitleColor = LuxTheme.brand.onHeroVariant,
-                titleMaxLines = if (extended) 1 else 2,
+                titleMaxLines = titleMaxLines,
             )
         },
         navigationIcon = {
@@ -83,7 +83,7 @@ fun LuxChildTopBar(
 }
 
 @Composable
-fun LuxTopBarExtension(
+internal fun LuxTopBarExtension(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -204,10 +204,12 @@ private fun LuxTopBarsPreview() {
             LuxRootTopBar(title = "Lịch làm việc", unreadNotificationCount = 3, onOpenNotifications = {}) {
                 LuxTopBarTextAction(text = "Hôm nay", onClick = {})
             }
-            LuxChildTopBar(title = "Lệnh sửa chữa", subtitle = "WO-1042", onBack = {}, extended = true)
-            LuxTopBarExtension {
-                LuxSummaryCard(overline = "Sửa chữa · WO-1042", title = "Sửa đèn tuyến nhánh Đông")
-            }
+            LuxChildTopBar(title = "Lệnh sửa chữa", subtitle = "WO-1042", onBack = {}, titleMaxLines = 1)
+            LuxSummaryCard(
+                overline = "Sửa chữa · WO-1042",
+                title = "Sửa đèn tuyến nhánh Đông",
+                overlapsTopBar = true,
+            )
         }
     }
 }

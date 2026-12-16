@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -71,5 +73,17 @@ class LuxSummaryCardTest {
         }
         composeRule.onNodeWithText(WorkOrderStatus.ASSIGNED.label()).assertIsDisplayed()
         composeRule.onNodeWithText("Hạn xử lý 18/12/2026").assertIsDisplayed()
+    }
+
+    @Test
+    fun overlapping_the_top_bar_keeps_the_screen_gutter() {
+        composeRule.setContent {
+            LuxMapTheme {
+                LuxSummaryCard(title = "Kiểm tra tuyến", overlapsTopBar = true, modifier = Modifier.width(360.dp))
+            }
+        }
+        val title = composeRule.onNodeWithText("Kiểm tra tuyến").getUnclippedBoundsInRoot()
+        title.left.assertIsEqualTo(32.dp, "gutter plus card padding")
+        title.top.assertIsEqualTo(16.dp, "card padding from the top of the navy band")
     }
 }

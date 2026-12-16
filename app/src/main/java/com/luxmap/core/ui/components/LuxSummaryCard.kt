@@ -24,14 +24,32 @@ import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LuxSummaryCard(
     title: String,
     modifier: Modifier = Modifier,
     overline: String? = null,
+    overlapsTopBar: Boolean = false,
     badges: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    if (overlapsTopBar) {
+        LuxTopBarExtension(modifier = modifier) {
+            SummaryCardBody(title, Modifier, overline, badges, content)
+        }
+    } else {
+        SummaryCardBody(title, modifier, overline, badges, content)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SummaryCardBody(
+    title: String,
+    modifier: Modifier,
+    overline: String?,
+    badges: (@Composable () -> Unit)?,
+    content: (@Composable ColumnScope.() -> Unit)?,
 ) {
     LuxCard(modifier = modifier, tier = LuxCardTier.Summary) {
         if (overline != null) {
