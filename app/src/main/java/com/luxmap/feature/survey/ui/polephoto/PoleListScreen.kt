@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -802,7 +803,13 @@ private fun RouteChips(
     selectedKey: String,
     onSelect: (String) -> Unit,
 ) {
+    val chipState = rememberLazyListState()
+    val selectedIndex = routes.indexOfFirst { it.key == selectedKey }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) chipState.animateScrollToItem(selectedIndex)
+    }
     LazyRow(
+        state = chipState,
         modifier = Modifier.fillMaxWidth().testTag("route_chips"),
         contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),

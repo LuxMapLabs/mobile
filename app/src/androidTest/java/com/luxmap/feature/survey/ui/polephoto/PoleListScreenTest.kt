@@ -992,4 +992,27 @@ class PoleListScreenTest {
         composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("POLE-120")
         composeRule.onNodeWithText("POLE-120").assertExists()
     }
+
+    @Test
+    fun the_chip_of_a_route_picked_by_the_app_is_scrolled_into_view() {
+        val done = { id: String, segment: Int ->
+            routed(id, 1, "SEG-$segment", "Tuyến số $segment")
+                .copy(serverPhotoId = "PH-$id", syncStatus = SyncStatus.DONE, observation = Observation.ON)
+        }
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-9",
+                    state =
+                        PoleListUiState.Success(
+                            poles = (1..8).map { done("P$it", it) } + routed("P9", 1, "SEG-9", "Tuyến số 9"),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tuyến số 9 0/1").assertIsSelected().assertIsDisplayed()
+    }
 }
