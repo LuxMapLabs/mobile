@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.SyncStatus
 import org.junit.Assert.assertEquals
@@ -972,5 +974,22 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Lúc chụp: Sáng").assertExists()
         composeRule.onNodeWithText("Chụp lại ảnh").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertExists()
+    }
+
+    @Test
+    fun a_long_route_only_builds_the_rows_on_screen() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(poles = (1..120).map { pole(poleId = "POLE-$it", position = it) }),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("POLE-120").assertDoesNotExist()
+        composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("POLE-120")
+        composeRule.onNodeWithText("POLE-120").assertExists()
     }
 }

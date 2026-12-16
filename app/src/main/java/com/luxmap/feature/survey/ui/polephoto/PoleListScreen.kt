@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -81,12 +82,12 @@ import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxLoadingRegion
-import com.luxmap.core.ui.components.LuxRowGroup
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.components.luxRowGroupItem
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.delay
 
@@ -277,11 +278,11 @@ fun PoleListScreen(
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-                                verticalArrangement = Arrangement.spacedBy(Spacing.md),
                             ) {
                                 if (state.isStale) {
                                     item {
                                         LuxBanner(
+                                            modifier = Modifier.padding(bottom = Spacing.md),
                                             message =
                                                 "Đang xem danh sách cột đã lưu trên máy, " +
                                                     "có thể chưa phải bản mới nhất",
@@ -292,6 +293,7 @@ fun PoleListScreen(
                                 if (state.submissionStatus.canRequestReopen) {
                                     item {
                                         LuxBanner(
+                                            modifier = Modifier.padding(bottom = Spacing.md),
                                             message =
                                                 if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
                                                     "Khảo sát xung đột với trạng thái trên máy chủ. " +
@@ -307,11 +309,14 @@ fun PoleListScreen(
                                 for (route in shownRoutes) {
                                     if (!state.isMultiSegment) {
                                         item(key = "route:${route.segmentId}") {
-                                            LuxSectionHeader(title = route.label)
+                                            LuxSectionHeader(
+                                                title = route.label,
+                                                modifier = Modifier.padding(bottom = Spacing.sm),
+                                            )
                                         }
                                     }
-                                    item(key = "poles:${route.segmentId}") {
-                                        LuxRowGroup(items = route.items) { pole ->
+                                    itemsIndexed(route.items, key = { _, pole -> pole.poleId }) { index, pole ->
+                                        Box(Modifier.luxRowGroupItem(index, route.items.size)) {
                                             val action = poleRowAction(pole, state.isCompleted)
                                             PoleRow(
                                                 pole = pole,

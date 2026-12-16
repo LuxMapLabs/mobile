@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Build
@@ -27,7 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -242,6 +248,39 @@ fun <T> LuxRowGroup(
         items.forEachIndexed { index, item ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             row(item)
+        }
+    }
+}
+
+@Composable
+fun Modifier.luxRowGroupItem(
+    index: Int,
+    count: Int,
+): Modifier {
+    val base = MaterialTheme.shapes.medium
+    val square = CornerSize(0.dp)
+    val first = index == 0
+    val last = index == count - 1
+    val shape =
+        base.copy(
+            topStart = if (first) base.topStart else square,
+            topEnd = if (first) base.topEnd else square,
+            bottomStart = if (last) base.bottomStart else square,
+            bottomEnd = if (last) base.bottomEnd else square,
+        )
+    val container = LuxTheme.colors.cardContainer
+    val line = MaterialTheme.colorScheme.outlineVariant
+    return clip(shape).background(container).drawWithContent {
+        drawContent()
+        val stroke = 1.dp.toPx()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawOutline(outline, line, style = Stroke(width = stroke * 2))
+        if (!last) {
+            drawRect(
+                color = container,
+                topLeft = Offset(stroke, size.height - stroke),
+                size = Size(size.width - stroke * 2, stroke),
+            )
         }
     }
 }
