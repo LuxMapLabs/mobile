@@ -291,6 +291,16 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun plain_notes_start_collapsed_behind_a_summary_line() {
+        val detail = repairDetail(woStatus = "verified").copy(note = "Ưu tiên trước mưa")
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
+        composeRule.onNodeWithText("Ghi chú & lịch sử").assertExists()
+        composeRule.onNodeWithText("Ưu tiên trước mưa").assertDoesNotExist()
+        composeRule.onNodeWithText("Ghi chú & lịch sử").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ưu tiên trước mưa").assertExists()
+    }
+
+    @Test
     fun a_late_report_warns_but_keeps_the_form_open() {
         val yesterday = LocalDate.now().minusDays(1).toString()
         val detail = repairDetail(allowedActions = listOf("complete")).copy(scheduledDate = yesterday)

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,6 +87,7 @@ import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
+import com.luxmap.core.ui.components.LuxCollapsibleSection
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
@@ -1202,20 +1202,18 @@ private const val NOTE_CLAMP_LINES = 3
 
 @Composable
 private fun WorkOrderNotesCard(notes: List<WorkOrderNote>) {
-    LuxCard(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = "Ghi chú & lịch sử",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+    LuxCollapsibleSection(
+        title = "Ghi chú & lịch sử",
+        summary = notes.joinToString(" · ") { it.label },
+        initiallyExpanded = notes.any { it.important },
+        modifier = Modifier.fillMaxWidth().testTag("work_order_notes"),
+    ) {
         notes.forEachIndexed { index, note ->
             if (index > 0) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(vertical = Spacing.md),
+                    modifier = Modifier.padding(vertical = Spacing.xs),
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
-            } else {
-                Spacer(Modifier.height(Spacing.md))
             }
             WorkOrderNoteRow(note = note)
         }

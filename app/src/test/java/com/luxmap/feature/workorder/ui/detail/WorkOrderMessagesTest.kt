@@ -135,6 +135,7 @@ class WorkOrderMessagesTest {
             )
         assertEquals("Đã quá lịch", result.prominent?.title)
         assertEquals(listOf("Quản lý yêu cầu bổ sung", "Ghi chú giao việc"), result.notes.map { it.label })
+        assertEquals(listOf(true, false), result.notes.map { it.important })
     }
 
     @Test
