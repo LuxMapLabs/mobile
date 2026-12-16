@@ -979,12 +979,6 @@ private fun WorkOrderDetailContent(
                 }
                 feederRepair()
                 repairFixtures()
-                if (state.serverAfterEvidenceCount > 0) {
-                    Text(
-                        text = "Máy chủ đã có ${state.serverAfterEvidenceCount} ảnh sau sửa chữa",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
                 val photos = state.localEvidence.filter { it.kind == "after" && it.poleId == null }
                 val beforePhotos = state.localEvidence.filter { it.kind == "before" && it.poleId == null }
                 if (canComplete || photos.isNotEmpty() || beforePhotos.isNotEmpty()) {

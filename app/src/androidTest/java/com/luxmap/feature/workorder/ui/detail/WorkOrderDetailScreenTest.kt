@@ -526,7 +526,7 @@ class WorkOrderDetailScreenTest {
             )
         setContent(uiState = state)
 
-        composeRule.onNodeWithText("Máy chủ đã có 2 ảnh sau sửa chữa").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Máy chủ đã có", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Hoàn thành lệnh").assertIsEnabled()
     }
 
