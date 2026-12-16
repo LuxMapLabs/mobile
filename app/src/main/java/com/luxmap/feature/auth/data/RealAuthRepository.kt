@@ -71,6 +71,8 @@ class RealAuthRepository
 
         override fun observeIsLoggedIn(): Flow<Boolean> = tokenStore.observeIsLoggedIn()
 
+        override suspend fun consumeCommuneInactiveNotice(): Boolean = tokenStore.consumeCommuneInactive()
+
         override fun observeUsername(): Flow<String?> = tokenStore.observeUsername()
 
         private suspend fun startSession(
@@ -146,7 +148,7 @@ class RealAuthRepository
                 "COMMUNE_INACTIVE" ->
                     LoginFailedException(
                         LoginFailureReason.CommuneInactive,
-                        "Địa bàn được giao đã ngừng hoạt động. Vui lòng liên hệ quản trị viên.",
+                        COMMUNE_INACTIVE_MESSAGE,
                     )
                 else ->
                     LoginFailedException(

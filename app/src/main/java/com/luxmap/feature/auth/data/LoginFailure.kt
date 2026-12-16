@@ -22,6 +22,8 @@ enum class LoginFailureReason {
     GoogleSignInFailed,
 }
 
+const val COMMUNE_INACTIVE_MESSAGE = "Địa bàn được giao đã ngừng hoạt động. Vui lòng liên hệ quản trị viên."
+
 class LoginFailedException(
     val reason: LoginFailureReason,
     message: String,

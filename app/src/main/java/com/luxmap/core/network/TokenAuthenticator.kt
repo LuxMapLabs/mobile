@@ -49,7 +49,12 @@ class TokenAuthenticator
                     } catch (e: HttpException) {
                         // Only log out when the server rejects the refresh token. A server error
                         // (5xx) says nothing about the token, so keep the session.
-                        return if (e.code() in REJECTED_CODES) forceLogoutAndFail() else null
+                        if (e.code() !in REJECTED_CODES) return null
+                        // Marked before the session is cleared: clearing is what opens Login.
+                        if (e.errorCodeOrNull() == "COMMUNE_INACTIVE") {
+                            runBlocking { tokenStore.markCommuneInactive() }
+                        }
+                        return forceLogoutAndFail()
                     } catch (_: IOException) {
                         // No network: keep the session so the crew is not logged out in the field.
                         return null

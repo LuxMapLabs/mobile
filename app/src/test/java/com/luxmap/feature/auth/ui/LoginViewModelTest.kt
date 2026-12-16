@@ -31,9 +31,11 @@ class LoginViewModelTest {
     private fun viewModel(
         isOnline: Boolean = true,
         isLoggedIn: Boolean = false,
+        communeInactive: Boolean = false,
     ): Triple<LoginViewModel, AuthRepository, GoogleSignInHelper> {
         val authRepository = mockk<AuthRepository>()
         coEvery { authRepository.observeIsLoggedIn() } returns flowOf(isLoggedIn)
+        coEvery { authRepository.consumeCommuneInactiveNotice() } returns communeInactive
         val googleSignInHelper = mockk<GoogleSignInHelper>()
         val connectivityObserver = mockk<ConnectivityObserver>()
         every { connectivityObserver.isOnline } returns flowOf(isOnline)
@@ -50,6 +52,16 @@ class LoginViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `a session ended by an inactive commune is explained on Login`() =
+        runTest {
+            val (vm, _, _) = viewModel(communeInactive = true)
+            advanceUntilIdle()
+            val error = vm.uiState.value as LoginUiState.Error
+            assertEquals(LoginFailureReason.CommuneInactive, error.reason)
+            assertEquals("Địa bàn được giao đã ngừng hoạt động. Vui lòng liên hệ quản trị viên.", error.message)
+        }
 
     @Test
     fun `a missing identifier is rejected before calling authentication`() =

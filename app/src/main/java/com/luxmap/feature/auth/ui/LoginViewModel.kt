@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.feature.auth.data.AuthRepository
+import com.luxmap.feature.auth.data.COMMUNE_INACTIVE_MESSAGE
 import com.luxmap.feature.auth.data.LoginFailedException
 import com.luxmap.feature.auth.data.LoginFailureReason
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,6 +56,9 @@ class LoginViewModel
                 // thẳng không cần nhập lại, kể cả khi offline hoàn toàn.
                 if (authRepository.observeIsLoggedIn().first()) {
                     runPrefetchAndSucceed()
+                } else if (authRepository.consumeCommuneInactiveNotice()) {
+                    _uiState.value =
+                        LoginUiState.Error(LoginFailureReason.CommuneInactive, COMMUNE_INACTIVE_MESSAGE)
                 }
             }
         }
