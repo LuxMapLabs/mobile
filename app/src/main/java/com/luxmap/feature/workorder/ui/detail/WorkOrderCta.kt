@@ -70,7 +70,7 @@ internal fun workOrderCtaState(
     val kind = workOrderTaskKindFromWire(detail.taskKind)
     val scheduleWindow = workOrderScheduleWindow(detail.scheduledDate, today)
     val submitLock = scheduleSubmitLock(scheduleWindow)
-    val canSubmitNow = state.canSubmit() && !state.isSubmitting && submitLock == null
+    val canSubmitNow = state.canSubmitNow(today)
     val hint =
         submitHint(
             submitLock = submitLock?.first,

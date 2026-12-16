@@ -53,6 +53,8 @@ class SubmissionRequirementsTest {
         val requirements = state.submissionRequirements().orEmpty()
         assertEquals(requirements.size, requirements.doneCount())
         assertTrue(state.canSubmit())
+        assertFalse(state.canSubmitNow(today))
+        assertTrue(state.canSubmitNow(LocalDate.of(2026, 12, 18)))
         val window = workOrderScheduleWindow(state.detail.scheduledDate, today)
         assertNotNull(window.submitOpensOn)
         assertEquals(

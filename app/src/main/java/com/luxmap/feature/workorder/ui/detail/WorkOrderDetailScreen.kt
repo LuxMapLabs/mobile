@@ -852,7 +852,7 @@ private fun WorkOrderDetailContent(
             if (canComplete && requirements.isNotEmpty()) {
                 RequirementList(
                     items = requirements.map { it.toRequirement() },
-                    notes = state.submissionNotes(),
+                    notes = if (state.canSubmitNow(LocalDate.now())) state.submissionNotes() else emptyList(),
                     modifier = Modifier.fillMaxWidth().testTag("submit_checklist"),
                 )
             }

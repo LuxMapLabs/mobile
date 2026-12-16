@@ -2,6 +2,7 @@ package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.core.ui.components.Requirement
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import java.time.LocalDate
 
 internal data class SubmitRequirement(
     val label: String,
@@ -107,6 +108,9 @@ internal fun WorkOrderDetailUiState.Success.submissionNotes(): List<String> {
         else -> emptyList()
     }
 }
+
+internal fun WorkOrderDetailUiState.Success.canSubmitNow(today: LocalDate): Boolean =
+    canSubmit() && !isSubmitting && workOrderScheduleWindow(detail.scheduledDate, today).submitOpensOn == null
 
 internal fun submitHint(
     submitLock: String?,
