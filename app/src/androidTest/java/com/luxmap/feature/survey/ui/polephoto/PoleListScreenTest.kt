@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -153,14 +154,45 @@ class PoleListScreenTest {
 
         composeRule.onNodeWithText("2 tuyến").assertExists()
         composeRule.onNodeWithText("WO-21").assertExists()
-        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        composeRule.onNode(heading and hasText("QL-1A") and hasText("2")).assertExists()
-        composeRule.onNode(heading and hasText("ĐT-742") and hasText("1")).assertExists()
+        composeRule.onNodeWithText("QL-1A 2/2").assertExists()
+        composeRule.onNodeWithText("ĐT-742 0/1").assertIsSelected()
+        composeRule.onNodeWithText("P1").assertDoesNotExist()
+        composeRule.onNodeWithText("P3").assertExists()
         composeRule.onNodeWithText("Danh sách cột").assertDoesNotExist()
 
         composeRule.onNodeWithTag("capture_next_pole").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
         composeRule.onNodeWithText("Cột 1/1 · ĐT-742").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_route_chip_shows_only_the_poles_of_that_route() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-21",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    routed("P1", 1, "SEG-001", "QL-1A"),
+                                    routed("P2", 2, "SEG-001", "QL-1A"),
+                                    routed("P3", 1, "SEG-003", "ĐT-742"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("QL-1A 0/2").assertIsSelected()
+        composeRule.onNodeWithText("P3").assertDoesNotExist()
+        composeRule.onNodeWithText("ĐT-742 0/1").performClick()
+        composeRule.onNodeWithText("P3").assertExists()
+        composeRule.onNodeWithText("P1").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        composeRule.onNodeWithText("QL-1A 0/2").assertIsSelected()
     }
 
     @Test

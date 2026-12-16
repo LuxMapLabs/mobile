@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -77,6 +78,7 @@ import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
+import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxRowGroup
 import com.luxmap.core.ui.components.LuxSectionHeader
@@ -161,10 +163,12 @@ fun PoleListScreen(
     var savedPoleToAnnounce by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastCaptureMethod by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
+    var selectedRouteKey by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
 
     fun canReuseCaptureMethod(pole: PoleListRowState) = !pole.isMissingLocation && lastCaptureMethod != null
 
     fun captureNext(pole: PoleListRowState) {
+        selectedRouteKey = pole.identification?.segmentId ?: OFF_ROUTE_LABEL
         when {
             !canReuseCaptureMethod(pole) -> reportMethodSheetPoleId = pole.poleId
             lastCaptureMethod == "video" -> onCaptureVideo(pole.poleId, PoleVideoCaptureSource.CAMERA)
@@ -248,8 +252,29 @@ fun PoleListScreen(
                             } else {
                                 listOf(RouteSegment(null, "Danh sách cột", state.poles))
                             }
+                        val nextRouteKey =
+                            routes.firstOrNull {
+                                    route ->
+                                route.items.any { it.poleId == nextPoleId }
+                            }?.key
+                        LaunchedEffect(nextRouteKey) {
+                            if (nextRouteKey != null) selectedRouteKey = nextRouteKey
+                        }
+                        val shownRoutes =
+                            if (state.isMultiSegment) {
+                                listOf(routes.firstOrNull { it.key == selectedRouteKey } ?: routes.first())
+                            } else {
+                                routes
+                            }
                         Column(Modifier.fillMaxSize()) {
                             RouteProgressStrip(state, workOrderId)
+                            if (state.isMultiSegment) {
+                                RouteChips(
+                                    routes = routes,
+                                    selectedKey = shownRoutes.first().key,
+                                    onSelect = { selectedRouteKey = it },
+                                )
+                            }
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
@@ -280,12 +305,11 @@ fun PoleListScreen(
                                         )
                                     }
                                 }
-                                for (route in routes) {
-                                    item(key = "route:${route.segmentId}") {
-                                        LuxSectionHeader(
-                                            title = route.label,
-                                            count = route.items.size.takeIf { state.isMultiSegment },
-                                        )
+                                for (route in shownRoutes) {
+                                    if (!state.isMultiSegment) {
+                                        item(key = "route:${route.segmentId}") {
+                                            LuxSectionHeader(title = route.label)
+                                        }
                                     }
                                     item(key = "poles:${route.segmentId}") {
                                         LuxRowGroup(items = route.items) { pole ->
@@ -783,5 +807,30 @@ private fun PoleNumberAvatar(
         contentAlignment = Alignment.Center,
     ) {
         Text(text = position?.toString() ?: "–", style = MaterialTheme.typography.labelLarge, color = textColor)
+    }
+}
+
+private val RouteSegment<PoleListRowState>.key: String get() = segmentId ?: OFF_ROUTE_LABEL
+
+@Composable
+private fun RouteChips(
+    routes: List<RouteSegment<PoleListRowState>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().testTag("route_chips"),
+        contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        items(routes, key = { it.key }) { route ->
+            val done = route.items.count { it.isCovered }
+            LuxFilterChip(
+                label = "${route.label} $done/${route.items.size}",
+                selected = route.key == selectedKey,
+                onClick = { onSelect(route.key) },
+                branded = true,
+            )
+        }
     }
 }
