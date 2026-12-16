@@ -563,7 +563,8 @@ class WorkOrderDetailScreenTest {
         val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { captured++ })
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithText("ảnh sau sửa chữa", substring = true, ignoreCase = false).assertExists()
+        composeRule.onNodeWithText("Có ít nhất 1 ảnh sau sửa chữa").assertExists()
+        composeRule.onNodeWithText("Cần có ít nhất 1 ảnh sau sửa chữa").assertExists()
         composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(1, captured)
     }
