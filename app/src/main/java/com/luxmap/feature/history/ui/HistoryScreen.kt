@@ -16,10 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +39,7 @@ import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
+import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSkeleton
@@ -138,10 +137,12 @@ private fun HistoryContent(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             filters.forEach { filter ->
-                FilterChip(
+                LuxFilterChip(
+                    label = filter.label,
+                    count = items.countFor(filter),
                     selected = filter == current,
                     onClick = { selected = filter },
-                    label = { Text("${filter.label} (${items.countFor(filter)})") },
+                    branded = true,
                 )
             }
         }
