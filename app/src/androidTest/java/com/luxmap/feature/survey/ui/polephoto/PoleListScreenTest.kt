@@ -75,7 +75,7 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Đèn LED, 100W × 2").assertExists()
         assertTrue(composeRule.onAllNodesWithText("Trước cổng trường").fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithText("Đường đi").assertExists()
-        composeRule.onNodeWithText("Xem trên bản đồ").performClick()
+        composeRule.onNodeWithText("Xem bản đồ").performClick()
         assertEquals("POLE-1", mapped)
     }
 
@@ -276,8 +276,6 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("POLE-1").performClick()
         composeRule.onNodeWithText("Chụp ảnh").assertExists()
         composeRule.onNodeWithText("Quay video").assertExists()
-        composeRule.onNodeWithText("Ảnh từ thư viện").assertDoesNotExist()
-        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
         composeRule.onNodeWithText("Ảnh từ thư viện").assertExists()
         composeRule.onNodeWithText("Video từ thư viện").assertExists()
     }
@@ -339,7 +337,6 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
-        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
         composeRule.onNodeWithText("Video từ thư viện").performClick()
         assertEquals(PoleVideoCaptureSource.GALLERY, capturedSource)
     }
@@ -694,7 +691,6 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
-        composeRule.onNodeWithText("Chọn từ thư viện").performClick()
         composeRule.onNodeWithText("Ảnh từ thư viện").performClick()
         assertEquals(PolePhotoCaptureSource.GALLERY, capturedSource)
     }

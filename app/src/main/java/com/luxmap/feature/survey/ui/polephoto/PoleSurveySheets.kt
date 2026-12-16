@@ -12,8 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Park
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -29,8 +27,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +53,6 @@ internal fun ReportMethodSheet(
     onChooseVideoGallery: () -> Unit,
     onChooseSkip: () -> Unit,
 ) {
-    var showGallery by rememberSaveable { mutableStateOf(false) }
     LuxBottomSheet(title = poleLabel, onDismiss = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().testTag("report_method_sheet"),
@@ -89,25 +84,19 @@ internal fun ReportMethodSheet(
                 }
                 SheetOptionRow(
                     icon = Icons.Rounded.PhotoLibrary,
-                    label = "Chọn từ thư viện",
-                    supporting = "Không đo lux được",
-                    trailing = if (showGallery) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    onClick = { showGallery = !showGallery },
+                    label = "Ảnh từ thư viện",
+                    onClick = onChooseGallery,
                 )
-                if (showGallery) {
-                    SheetOptionRow(
-                        icon = Icons.Rounded.PhotoLibrary,
-                        label = "Ảnh từ thư viện",
-                        onClick = onChooseGallery,
-                        modifier = Modifier.padding(start = Spacing.xl),
-                    )
-                    SheetOptionRow(
-                        icon = Icons.Rounded.VideoLibrary,
-                        label = "Video từ thư viện",
-                        onClick = onChooseVideoGallery,
-                        modifier = Modifier.padding(start = Spacing.xl),
-                    )
-                }
+                SheetOptionRow(
+                    icon = Icons.Rounded.VideoLibrary,
+                    label = "Video từ thư viện",
+                    onClick = onChooseVideoGallery,
+                )
+                Text(
+                    text = "Ảnh/video có sẵn không đo lux được.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SheetOptionRow(
