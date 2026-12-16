@@ -1,8 +1,11 @@
 package com.luxmap.core.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
@@ -14,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
@@ -29,7 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.LuxSpacing
 import com.luxmap.core.theme.LuxTheme
+
+private val TopBarExtensionHeight = 28.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +58,7 @@ fun LuxChildTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    extended: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     LightStatusBarIcons()
@@ -61,6 +69,7 @@ fun LuxChildTopBar(
                 title = title,
                 subtitle = subtitle,
                 subtitleColor = LuxTheme.brand.onHeroVariant,
+                titleMaxLines = if (extended) 1 else 2,
             )
         },
         navigationIcon = {
@@ -74,17 +83,76 @@ fun LuxChildTopBar(
 }
 
 @Composable
+fun LuxTopBarExtension(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(TopBarExtensionHeight)
+                    .background(LuxTheme.brand.hero),
+        )
+        Box(modifier = Modifier.padding(horizontal = LuxSpacing.screen)) {
+            content()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LuxRootTopBar(
+    title: String,
+    unreadNotificationCount: Int,
+    onOpenNotifications: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    LightStatusBarIcons()
+    TopAppBar(
+        modifier = modifier,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+        actions = {
+            actions()
+            NotificationAction(unreadCount = unreadNotificationCount, onClick = onOpenNotifications)
+        },
+        colors = luxTopBarColors(),
+    )
+}
+
+@Composable
+fun LuxTopBarTextAction(
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick) {
+        Text(text = text, style = MaterialTheme.typography.labelLarge, color = LuxTheme.brand.onHero)
+    }
+}
+
+@Composable
 private fun TitleBlock(
     title: String,
     subtitle: String?,
     subtitleColor: Color,
     modifier: Modifier = Modifier,
+    titleMaxLines: Int = 2,
 ) {
     Column(modifier = modifier) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
+            maxLines = titleMaxLines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() },
         )
@@ -133,7 +201,13 @@ internal fun NotificationAction(
 private fun LuxTopBarsPreview() {
     LuxMapTheme {
         Column {
-            LuxChildTopBar(title = "Lệnh sửa chữa", subtitle = "WO-1042", onBack = {})
+            LuxRootTopBar(title = "Lịch làm việc", unreadNotificationCount = 3, onOpenNotifications = {}) {
+                LuxTopBarTextAction(text = "Hôm nay", onClick = {})
+            }
+            LuxChildTopBar(title = "Lệnh sửa chữa", subtitle = "WO-1042", onBack = {}, extended = true)
+            LuxTopBarExtension {
+                LuxSummaryCard(overline = "Sửa chữa · WO-1042", title = "Sửa đèn tuyến nhánh Đông")
+            }
         }
     }
 }
