@@ -383,7 +383,7 @@ fun WorkOrderDetailScreen(
         LuxSubmittedDialog(
             onDismiss = { showSubmitted = false },
             title = "Đã lưu báo cáo",
-            message = "Báo cáo đã được lưu trên thiết bị và sẽ tự gửi khi có kết nối.",
+            message = "Ứng dụng sẽ tự gửi cho Quản lý, kể cả khi đang mất mạng.",
         )
     }
 

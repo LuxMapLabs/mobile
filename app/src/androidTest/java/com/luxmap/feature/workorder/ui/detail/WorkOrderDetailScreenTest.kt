@@ -201,7 +201,7 @@ class WorkOrderDetailScreenTest {
         composeRule.runOnIdle { events.tryEmit(ReportSubmitEvent.SavedLocally) }
         composeRule.onNodeWithTag("submitted_dialog").assertExists()
         composeRule.onNodeWithText("Đã lưu báo cáo").assertExists()
-        composeRule.onNodeWithText("Báo cáo đã được lưu trên thiết bị và sẽ tự gửi khi có kết nối.").assertExists()
+        composeRule.onNodeWithText("Ứng dụng sẽ tự gửi cho Quản lý, kể cả khi đang mất mạng.").assertExists()
         composeRule.onNodeWithText("Nộp báo cáo thành công", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("submitted_dialog_confirm").performClick()
         composeRule.onNodeWithTag("submitted_dialog").assertDoesNotExist()
