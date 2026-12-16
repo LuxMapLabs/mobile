@@ -5,9 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -19,7 +17,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +32,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
-import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 
@@ -69,8 +65,8 @@ val SKIP_REASONS =
     )
 
 // Bottom of the photo preview: saving the photo IS picking what the engineer saw, so there is
-// no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt are the two big,
-// filled answers (gloves, one hand, at night); "Không rõ" is the deliberate third option below.
+// no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt/Không rõ sit in one
+// row of filled answers that stay well above the 48dp target (gloves, one hand, at night).
 @Composable
 fun ObservationActions(
     isSaving: Boolean,
@@ -89,54 +85,16 @@ fun ObservationActions(
     val enabled = !isSaving && observeEnabled
     CaptureStep(number = stepNumber, title = if (isSaving) "Đang lưu…" else "Đèn đang thế nào?") {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ObservationTile(
-                observation = Observation.ON,
-                enabled = enabled,
-                isSavingThis = isSaving && chosen == Observation.ON,
-                onClick = ::observe,
-                modifier = Modifier.weight(1f),
-            )
-            ObservationTile(
-                observation = Observation.OFF,
-                enabled = enabled,
-                isSavingThis = isSaving && chosen == Observation.OFF,
-                onClick = ::observe,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        OutlinedButton(
-            onClick = { observe(Observation.UNSURE) },
-            enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
-            border =
-                BorderStroke(
-                    1.dp,
-                    if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant,
-                ),
-            colors =
-                ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    disabledContentColor = LuxTheme.colors.disabledContent,
-                ),
-            modifier =
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("observe_${Observation.UNSURE.wireValue}"),
-        ) {
-            if (isSaving && chosen == Observation.UNSURE) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(imageVector = Observation.UNSURE.icon, contentDescription = null)
+            Observation.entries.forEach { observation ->
+                ObservationTile(
+                    observation = observation,
+                    enabled = enabled,
+                    isSavingThis = isSaving && chosen == observation,
+                    onClick = ::observe,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Text(
-                text = Observation.UNSURE.label,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(start = Spacing.sm),
-            )
         }
-        Text(
-            text = "Chạm để lưu ngay, tự gửi khi có mạng",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -154,7 +112,7 @@ private fun ObservationTile(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(2.dp, if (enabled || isSavingThis) colors.text else colors.text.copy(alpha = 0.38f)),
-        contentPadding = PaddingValues(Spacing.md),
+        contentPadding = PaddingValues(horizontal = Spacing.xs, vertical = Spacing.sm),
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = colors.background,
@@ -162,7 +120,7 @@ private fun ObservationTile(
                 disabledContainerColor = colors.background.copy(alpha = if (isSavingThis) 1f else 0.38f),
                 disabledContentColor = colors.text.copy(alpha = if (isSavingThis) 1f else 0.38f),
             ),
-        modifier = modifier.heightIn(min = 96.dp).testTag("observe_${observation.wireValue}"),
+        modifier = modifier.heightIn(min = 64.dp).testTag("observe_${observation.wireValue}"),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -170,14 +128,14 @@ private fun ObservationTile(
         ) {
             if (isSavingThis) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(24.dp),
                     color = colors.text,
                     strokeWidth = 3.dp,
                 )
             } else {
-                Icon(imageVector = observation.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+                Icon(imageVector = observation.icon, contentDescription = null, modifier = Modifier.size(24.dp))
             }
-            Text(text = observation.label, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(text = observation.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
     }
 }
