@@ -1312,4 +1312,25 @@ class WorkOrderDetailScreenTest {
         composeRule.onNodeWithText("Tuyến").assertDoesNotExist()
         composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
     }
+
+    @Test
+    fun an_order_being_completed_lists_what_is_left_before_submitting() {
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(taskKind = "inspection")
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = detail,
+                    reportNote = "Ngắn",
+                    faultOutcomes = mapOf("FAULT-1" to "fault_present"),
+                ),
+        )
+        composeRule.onNodeWithContentDescription("Cần xong để nộp, đã xong 1 trên 2").assertExists()
+        composeRule.onNodeWithText("Ghi chú kiểm tra tối thiểu 10 ký tự").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun an_order_that_cannot_be_completed_has_no_submit_checklist() {
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail(woStatus = "assigned")))
+        composeRule.onNodeWithTag("submit_checklist").assertDoesNotExist()
+    }
 }

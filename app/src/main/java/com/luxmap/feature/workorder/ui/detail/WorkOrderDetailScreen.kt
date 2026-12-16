@@ -101,6 +101,7 @@ import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.components.RequirementList
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
 import com.luxmap.feature.workorder.data.EvidenceKind
@@ -845,6 +846,14 @@ private fun WorkOrderDetailContent(
                 EvidenceRecoveryActions(
                     state = state,
                     onRecover = onRecoverEvidence,
+                )
+            }
+            val requirements = state.submissionRequirements().orEmpty()
+            if (canComplete && requirements.isNotEmpty()) {
+                RequirementList(
+                    items = requirements.map { it.toRequirement() },
+                    notes = state.submissionNotes(),
+                    modifier = Modifier.fillMaxWidth().testTag("submit_checklist"),
                 )
             }
             if (messages.notes.isNotEmpty()) {
