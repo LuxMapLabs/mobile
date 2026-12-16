@@ -64,7 +64,7 @@ import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxSkeleton
-import com.luxmap.core.ui.components.LuxTextButton
+import com.luxmap.core.ui.components.LuxTopBarTextAction
 import com.luxmap.core.ui.components.luxRowGroupItem
 import com.luxmap.feature.notification.data.NotificationType
 import com.luxmap.feature.notification.data.notificationTypeFromWire
@@ -117,7 +117,7 @@ fun NotificationListScreen(
                 titleMaxLines = 1,
                 actions = {
                     if (unreadCount > 0) {
-                        LuxTextButton(text = "Đọc tất cả", onClick = onMarkAllRead)
+                        LuxTopBarTextAction(text = "Đọc tất cả", onClick = onMarkAllRead)
                     }
                 },
             )
