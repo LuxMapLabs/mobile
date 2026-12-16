@@ -30,7 +30,9 @@ class RealWorkOrderDetailRepository
     ) : WorkOrderDetailRepository {
         override fun observeWorkOrderDetail(workOrderId: String): Flow<WorkOrderDetail?> =
             flow {
-                val detail =
+                val saved = cached(workOrderId)?.let { withPendingStart(it).copy(isStale = true) }
+                if (saved != null) emit(saved)
+                val fresh =
                     try {
                         val dto = workOrdersApi.detail(workOrderId)
                         poleGpsDetailSync.store(dto)
@@ -40,11 +42,10 @@ class RealWorkOrderDetailRepository
                     } catch (e: HttpException) {
                         if (e.code() == 404) null else throw e
                     } catch (e: IOException) {
-                        // Offline-first: the last copy seen on this device, so a weak signal does not
-                        // stop the engineer from opening an order they already looked at.
-                        cached(workOrderId)?.let { withPendingStart(it).copy(isStale = true) } ?: throw e
+                        if (saved == null) throw e
+                        return@flow
                     }
-                emit(detail)
+                emit(fresh)
             }
 
         override suspend fun start(workOrderId: String): Result<WorkOrderDetail> =

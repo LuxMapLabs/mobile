@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -117,7 +117,7 @@ class WorkOrderDetailViewModel
             _isRefreshing.value = true
             viewModelScope.launch {
                 try {
-                    detailRepository.observeWorkOrderDetail(workOrderId).first()?.let { detail ->
+                    detailRepository.observeWorkOrderDetail(workOrderId).lastOrNull()?.let { detail ->
                         detailState.value = detail
                         refreshServerEvidence(detail)
                     }
@@ -197,20 +197,27 @@ class WorkOrderDetailViewModel
         private suspend fun collectDetail() =
             coroutineScope {
                 launch {
-                    val detail =
-                        try {
-                            detailRepository.observeWorkOrderDetail(workOrderId).first()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                    var latest: WorkOrderDetail? = null
+                    try {
+                        detailRepository.observeWorkOrderDetail(workOrderId).collect { emitted ->
+                            latest = emitted
+                            if (emitted != null) detailState.value = emitted
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (detailState.value == null) {
                             _uiState.value =
                                 WorkOrderDetailUiState.Error(
                                     message = e.message ?: "Không tải được dữ liệu lệnh",
                                     isNetworkError = e is IOException,
                                 )
-                            return@launch
                         }
+                        return@launch
+                    }
+                    val detail = latest
                     if (detail == null) {
+                        detailState.value = null
                         _uiState.value = WorkOrderDetailUiState.Empty
                     } else {
                         if (detail.taskKind == "pole_gps_update") {
@@ -218,7 +225,6 @@ class WorkOrderDetailViewModel
                             refreshPoleLabels(detail)
                             poleReferencesState.value = poleGpsRepository.poleReferences(workOrderId)
                         }
-                        detailState.value = detail
                         if (detail.taskKind == "pole_gps_update") {
                             launch {
                                 evidenceRepository.observeCachedSnapshot(workOrderId).collect {
