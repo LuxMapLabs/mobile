@@ -137,7 +137,8 @@ private fun KeyValueCell(
 private fun LuxKeyValueGridPreview() {
     LuxMapTheme {
         LuxSummaryCard(
-            overline = "Kiểm tra · WO-0023",
+            overline = "Kiểm tra",
+            overlineEnd = "WO-0023",
             title = "Kiểm tra đèn tắt cột cot-lan111",
             modifier = Modifier.padding(Spacing.lg),
         ) {

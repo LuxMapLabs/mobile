@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,16 +30,17 @@ fun LuxSummaryCard(
     title: String,
     modifier: Modifier = Modifier,
     overline: String? = null,
+    overlineEnd: String? = null,
     overlapsTopBar: Boolean = false,
     badges: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     if (overlapsTopBar) {
         LuxTopBarExtension(modifier = modifier) {
-            SummaryCardBody(title, Modifier, overline, badges, content)
+            SummaryCardBody(title, Modifier, overline, overlineEnd, badges, content)
         }
     } else {
-        SummaryCardBody(title, modifier, overline, badges, content)
+        SummaryCardBody(title, modifier, overline, overlineEnd, badges, content)
     }
 }
 
@@ -48,18 +50,30 @@ private fun SummaryCardBody(
     title: String,
     modifier: Modifier,
     overline: String?,
+    overlineEnd: String?,
     badges: (@Composable () -> Unit)?,
     content: (@Composable ColumnScope.() -> Unit)?,
 ) {
     LuxCard(modifier = modifier, tier = LuxCardTier.Summary) {
-        if (overline != null) {
-            Text(
-                text = overline,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (overline != null || overlineEnd != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Text(
+                    text = overline.orEmpty(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (overlineEnd != null) {
+                    Text(
+                        text = overlineEnd,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
             Spacer(Modifier.height(Spacing.xs))
         }
         Text(
@@ -90,7 +104,8 @@ private fun LuxSummaryCardPreview() {
     LuxMapTheme {
         Column(modifier = Modifier.padding(Spacing.lg)) {
             LuxSummaryCard(
-                overline = "Sửa chữa · WO-0012",
+                overline = "Sửa chữa",
+                overlineEnd = "WO-0012",
                 title = "Sửa đèn tuyến nhánh Đông, đoạn từ cầu Long Bình tới trạm biến áp số 3",
                 badges = {
                     StatusBadge(

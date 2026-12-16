@@ -206,7 +206,8 @@ private fun LuxTopBarsPreview() {
             }
             LuxChildTopBar(title = "Lệnh sửa chữa", subtitle = "WO-1042", onBack = {}, titleMaxLines = 1)
             LuxSummaryCard(
-                overline = "Sửa chữa · WO-1042",
+                overline = "Sửa chữa",
+                overlineEnd = "WO-1042",
                 title = "Sửa đèn tuyến nhánh Đông",
                 overlapsTopBar = true,
             )

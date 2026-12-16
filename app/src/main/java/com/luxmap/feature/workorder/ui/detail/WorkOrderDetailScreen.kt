@@ -1175,7 +1175,8 @@ private fun WorkOrderSummaryCard(
         )
     LuxSummaryCard(
         title = detail.title,
-        overline = "${kind.label()} · ${detail.workOrderId}",
+        overline = kind.label(),
+        overlineEnd = detail.workOrderId,
         overlapsTopBar = true,
         modifier = Modifier.testTag("work_order_summary"),
         badges = {
@@ -1204,7 +1205,7 @@ private const val NOTE_CLAMP_LINES = 3
 private fun WorkOrderNotesCard(notes: List<WorkOrderNote>) {
     LuxCollapsibleSection(
         title = "Ghi chú & lịch sử",
-        summary = notes.joinToString(" · ") { it.label },
+        summary = notes.joinToString(", ") { it.label },
         initiallyExpanded = notes.any { it.important },
         modifier = Modifier.fillMaxWidth().testTag("work_order_notes"),
     ) {

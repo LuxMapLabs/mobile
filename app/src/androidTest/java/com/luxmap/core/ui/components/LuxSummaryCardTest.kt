@@ -35,7 +35,8 @@ class LuxSummaryCardTest {
             LuxMapTheme {
                 LuxSummaryCard(
                     title = longTitle,
-                    overline = "Sửa chữa · WO-0012",
+                    overline = "Sửa chữa",
+                    overlineEnd = "WO-0012",
                     modifier = Modifier.width(240.dp),
                 )
             }
