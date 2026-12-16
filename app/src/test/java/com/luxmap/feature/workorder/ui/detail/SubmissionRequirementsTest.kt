@@ -1,0 +1,119 @@
+package com.luxmap.feature.workorder.ui.detail
+
+import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.polegps.data.CorridorCheck
+import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+
+class SubmissionRequirementsTest {
+    private val note = "Đã kiểm tra xong toàn tuyến"
+    private val photo = File.createTempFile("submit-req", ".jpg").apply { deleteOnExit() }
+
+    private fun detail(
+        taskKind: String,
+        scheduledDate: String? = null,
+        faults: List<WorkOrderFaultDetail> = emptyList(),
+        poleIds: List<String> = emptyList(),
+    ) = WorkOrderDetail(
+        workOrderId = "WO-9",
+        title = "Lệnh thử",
+        woStatus = "in_progress",
+        taskKind = taskKind,
+        dueDate = null,
+        scheduledDate = scheduledDate,
+        note = null,
+        allowedActions = listOf("complete"),
+        faults = faults,
+        poleIds = poleIds,
+    )
+
+    private fun fault(id: String) = WorkOrderFaultDetail(id, null, 10.0, 106.0, "lamp_out", "in_progress", "high", null)
+
+    private fun List<SubmitRequirement>.doneCount() = count { it.met }
+
+    @Test
+    fun `a complete report waiting for its day lists y of y and the bar shows the date lock`() {
+        val today = LocalDate.of(2026, 12, 17)
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail = detail("inspection", scheduledDate = "2026-12-18", faults = listOf(fault("F-1"))),
+                reportNote = note,
+                faultOutcomes = mapOf("F-1" to "fault_present"),
+            )
+        val requirements = state.submissionRequirements().orEmpty()
+        assertEquals(requirements.size, requirements.doneCount())
+        assertTrue(state.canSubmit())
+        val window = workOrderScheduleWindow(state.detail.scheduledDate, today)
+        assertNotNull(window.submitOpensOn)
+        assertEquals(
+            "Nộp được từ 18/12/2026",
+            submitHint("Nộp được từ 18/12/2026", requirements, state.submissionNotes(), null),
+        )
+    }
+
+    @Test
+    fun `a gps report with one measured pole is ready and warns about the rest`() {
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail = detail("pole_gps_update", poleIds = listOf("P-1", "P-2", "P-3")),
+                reportNote = note,
+                poleMeasurements =
+                    listOf(
+                        PoleMeasurement(
+                            poleId = "P-1",
+                            lat = 10.5,
+                            lng = 106.0,
+                            accuracyM = 4.0,
+                            capturedAt = Instant.EPOCH,
+                            source = MeasurementSource.DEVICE,
+                            photoFilePath = photo.absolutePath,
+                            corridor = CorridorCheck.Unknown,
+                        ),
+                    ),
+            )
+        val requirements = state.submissionRequirements().orEmpty()
+        assertEquals(4, requirements.size)
+        assertEquals(4, requirements.doneCount())
+        assertTrue(state.canSubmit())
+        assertEquals(listOf("2 cột chưa đo, vẫn nộp được"), state.submissionNotes())
+        assertEquals(
+            "2 cột chưa đo, vẫn nộp được",
+            submitHint(null, requirements, state.submissionNotes(), null),
+        )
+    }
+
+    @Test
+    fun `one missing item shows y minus one and the bar names that item`() {
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail = detail("inspection", faults = listOf(fault("F-1"), fault("F-2"))),
+                reportNote = note,
+                faultOutcomes = mapOf("F-1" to "fault_present"),
+            )
+        val requirements = state.submissionRequirements().orEmpty()
+        assertEquals(2, requirements.size)
+        assertEquals(1, requirements.doneCount())
+        assertFalse(state.canSubmit())
+        assertEquals(
+            "Còn 1 sự cố chưa có kết quả",
+            submitHint(null, requirements, state.submissionNotes(), "Đã quá lịch 13/12/2026, vẫn làm tiếp được"),
+        )
+    }
+
+    @Test
+    fun `an unknown kind has no requirements and can never be submitted`() {
+        val state = WorkOrderDetailUiState.Success(detail = detail("street_cleaning"), reportNote = note)
+        assertNull(state.submissionRequirements())
+        assertFalse(state.canSubmit())
+    }
+}

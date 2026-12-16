@@ -20,12 +20,9 @@ import com.luxmap.core.theme.WorkOrderStatus
 import com.luxmap.core.theme.WorkOrderTaskKind
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.icon
-import com.luxmap.core.theme.label
 import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
-import com.luxmap.core.ui.components.Requirement
 import com.luxmap.feature.workorder.data.WorkOrderDetail
-import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import java.time.LocalDate
 
 internal data class WorkOrderCtaState(
@@ -74,6 +71,13 @@ internal fun workOrderCtaState(
     val scheduleWindow = workOrderScheduleWindow(detail.scheduledDate, today)
     val submitLock = scheduleSubmitLock(scheduleWindow)
     val canSubmitNow = state.canSubmit() && !state.isSubmitting && submitLock == null
+    val hint =
+        submitHint(
+            submitLock = submitLock?.first,
+            requirements = state.submissionRequirements().orEmpty(),
+            notes = state.submissionNotes(),
+            pastScheduleHint = pastScheduleHint(detail.scheduledDate, scheduleWindow),
+        )
     return when {
         kind == WorkOrderTaskKind.UNKNOWN -> null
         "start" in detail.allowedActions && scheduleWindow.canActOnSchedule &&
@@ -118,26 +122,18 @@ internal fun workOrderCtaState(
                 icon = if (canSubmitNow) Icons.Rounded.Check else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
-                hint =
-                    submitLock?.first ?: missingRequirementsHint(repairRequirements(state))
-                        ?: pastScheduleHint(detail.scheduledDate, scheduleWindow),
+                hint = hint,
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
                 requiresConfirmation = true,
             )
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.INSPECTION -> {
             val recordedCount = detail.faults.count { state.faultOutcomes.containsKey(it.faultId) }
-            val missingCount = detail.faults.size - recordedCount
             WorkOrderCtaState(
                 text = "Nộp báo cáo kiểm tra",
                 icon = if (canSubmitNow) Icons.Rounded.Send else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
-                hint =
-                    submitLock?.first ?: when {
-                        state.reportNote.trim().length < 10 -> "Cần ghi chú kiểm tra tối thiểu 10 ký tự"
-                        missingCount > 0 -> "Còn $missingCount sự cố chưa có kết quả"
-                        else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
-                    },
+                hint = hint,
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
                 progressText = "$recordedCount/${detail.faults.size} sự cố đã có kết quả",
                 progressSegments = detail.faults.map { state.faultOutcomes.containsKey(it.faultId) },
@@ -150,39 +146,18 @@ internal fun workOrderCtaState(
                 icon = if (canSubmitNow) Icons.Rounded.Check else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
-                hint =
-                    submitLock?.first ?: when {
-                        state.reportNote.trim().length < 10 -> "Cần ghi chú kết quả tối thiểu 10 ký tự"
-                        state.reportNote.trim().length > MAX_REPORT_NOTE_LENGTH ->
-                            "Ghi chú kết quả tối đa $MAX_REPORT_NOTE_LENGTH ký tự"
-                        state.unsentPhotosWithoutAsset() > 0 ->
-                            "Xoá ảnh chưa gắn tài sản rồi chụp lại ở từng tài sản"
-                        else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
-                    },
+                hint = hint,
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
                 requiresConfirmation = true,
             )
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.POLE_GPS_UPDATE -> {
             val summary = state.poleGpsReportSummary()
-            val measuredOnDevice =
-                state.poleMeasurements.any { it.poleId in detail.poleIds && it.source == MeasurementSource.DEVICE }
             WorkOrderCtaState(
                 text = "Nộp báo cáo",
                 icon = if (canSubmitNow) Icons.Rounded.Send else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
-                hint =
-                    submitLock?.first ?: when {
-                        summary.missingPhotoPoleIds.isNotEmpty() ->
-                            "Còn ${summary.missingPhotoPoleIds.size} cột thiếu ảnh"
-                        summary.unverifiedPhotoPoleIds.isNotEmpty() ->
-                            "Chưa xác minh ảnh của ${summary.unverifiedPhotoPoleIds.size} cột, cần có mạng"
-                        !measuredOnDevice -> "Cần đo ít nhất 1 cột"
-                        state.reportNote.trim().length < 10 -> "Cần ghi chú báo cáo tối thiểu 10 ký tự"
-                        summary.notIncludedPoleIds.isNotEmpty() ->
-                            "${summary.notIncludedPoleIds.size} cột chưa đo, vẫn nộp được"
-                        else -> pastScheduleHint(detail.scheduledDate, scheduleWindow)
-                    },
+                hint = hint,
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
                 progressText = "${summary.includedCount}/${summary.assignedPoleIds.size} cột trong báo cáo",
                 progressSegments = summary.assignedPoleIds.map(summary::isReady),
@@ -221,19 +196,3 @@ private fun scheduleSubmitLock(window: WorkOrderScheduleWindow): Pair<String, Co
                 MaterialTheme.colorScheme.onSurfaceVariant
         else -> null
     }
-
-// Same 2 requirements RequirementList shows in the "Nghiệm thu" card, reused here to build the
-// "Cần ..." lock hint instead of duplicating the wording in 2 places.
-internal fun repairRequirements(state: WorkOrderDetailUiState.Success): List<Requirement> =
-    listOfNotNull(
-        Requirement("Có ít nhất 1 ảnh sau sửa chữa", met = state.hasAfterEvidence()),
-        Requirement("Đã ghi chú kết quả (≥ 10 ký tự)", met = state.reportNote.trim().length >= 10),
-        Requirement("Khai báo bộ đèn đủ mọi cột", met = state.fixtureDeclarationsReady())
-            .takeIf { state.fixturePoleIds().isNotEmpty() },
-    )
-
-internal fun missingRequirementsHint(requirements: List<Requirement>): String? {
-    val missing = requirements.filterNot { it.met }
-    if (missing.isEmpty()) return null
-    return "Cần " + missing.joinToString(" và ") { it.label.lowercase() }
-}

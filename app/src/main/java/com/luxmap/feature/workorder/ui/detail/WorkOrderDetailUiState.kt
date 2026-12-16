@@ -8,7 +8,6 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.REOPEN_ONLY_ERRORS
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
-import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PolePhotoStatus
@@ -66,21 +65,8 @@ sealed interface WorkOrderDetailUiState {
 internal const val MAX_REPORT_NOTE_LENGTH = 2000
 
 fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
-    val noteValid = reportNote.trim().length >= 10
-    return when (detail.taskKind) {
-        "repair" -> noteValid && hasAfterEvidence() && fixtureDeclarationsReady()
-        "inspection" ->
-            noteValid && detail.faults.all { faultOutcomes.containsKey(it.faultId) }
-        "maintenance" ->
-            noteValid && reportNote.trim().length <= MAX_REPORT_NOTE_LENGTH && unsentPhotosWithoutAsset() == 0
-        "pole_gps_update" ->
-            noteValid &&
-                poleMeasurements.any {
-                    it.poleId in detail.poleIds && it.source == MeasurementSource.DEVICE
-                } &&
-                polesMissingPhoto().isEmpty() && polesWithUnverifiedPhoto().isEmpty()
-        else -> false
-    }
+    val requirements = submissionRequirements() ?: return false
+    return requirements.all { it.met }
 }
 
 fun WorkOrderDetailUiState.Success.unsentPhotosWithoutAsset(): Int =
