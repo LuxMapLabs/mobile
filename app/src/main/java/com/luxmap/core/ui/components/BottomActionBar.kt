@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
@@ -27,6 +31,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.Spacing
 
 // §3 BottomActionBar: a bottom-pinned hint + one primary CTA, used by screens where the main
@@ -37,6 +42,8 @@ import com.luxmap.core.theme.Spacing
 // progressText is a separate, neutral-colored line (e.g. "3/5 đã có kết quả") for a screen that
 // wants to show ongoing progress, not a blocking reason - unlike hint, it is never styled as an
 // error. ctaIcon is optional (defaults to null, no icon) so existing callers are unaffected.
+enum class BottomActionSecondary { Destructive, Neutral }
+
 @Composable
 fun BottomActionBar(
     ctaText: String,
@@ -52,8 +59,15 @@ fun BottomActionBar(
     pinned: Boolean = true,
     secondaryText: String? = null,
     onSecondaryClick: (() -> Unit)? = null,
+    secondaryStyle: BottomActionSecondary = BottomActionSecondary.Destructive,
+    ctaModifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().let { if (pinned) it.navigationBarsPadding() else it }) {
+    Column(
+        modifier =
+            modifier.fillMaxWidth().let {
+                if (pinned) it.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)) else it
+            },
+    ) {
         if (pinned) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -121,12 +135,13 @@ fun BottomActionBar(
                     )
                 }
             }
-            if (secondaryText != null && onSecondaryClick != null) {
+            val secondary = secondaryText?.let { text -> onSecondaryClick?.let { text to it } }
+            if (secondary != null && secondaryStyle == BottomActionSecondary.Destructive) {
                 LuxActionPair(
                     secondary = { actionModifier ->
                         LuxDestructiveButton(
-                            text = secondaryText,
-                            onClick = onSecondaryClick,
+                            text = secondary.first,
+                            onClick = secondary.second,
                             filled = false,
                             modifier = actionModifier,
                         )
@@ -138,7 +153,7 @@ fun BottomActionBar(
                             enabled = ctaEnabled,
                             trailingIcon = ctaIcon,
                             branded = true,
-                            modifier = actionModifier,
+                            modifier = actionModifier.then(ctaModifier),
                         )
                     },
                 )
@@ -149,9 +164,43 @@ fun BottomActionBar(
                     enabled = ctaEnabled,
                     trailingIcon = ctaIcon,
                     branded = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(ctaModifier),
                 )
+                if (secondary != null) {
+                    LuxTextButton(
+                        text = secondary.first,
+                        onClick = secondary.second,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
+        }
+    }
+}
+
+@LuxPreviews
+@Composable
+private fun BottomActionBarPreview() {
+    LuxMapTheme {
+        Column {
+            BottomActionBar(
+                ctaText = "Bắt đầu",
+                onCtaClick = {},
+                ctaEnabled = false,
+                hint = "Đang chờ duyệt yêu cầu hủy",
+                showHintIcon = true,
+                secondaryText = "Yêu cầu hủy",
+                onSecondaryClick = {},
+            )
+            BottomActionBar(
+                ctaText = "Chụp cột tiếp theo · LB-002",
+                onCtaClick = {},
+                ctaEnabled = true,
+                progressText = "Còn 7 cột chưa khảo sát",
+                secondaryText = "Đổi cách khảo sát",
+                onSecondaryClick = {},
+                secondaryStyle = BottomActionSecondary.Neutral,
+            )
         }
     }
 }

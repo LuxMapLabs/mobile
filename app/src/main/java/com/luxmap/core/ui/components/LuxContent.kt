@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,13 +27,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.LuxSpacing
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.WorkOrderStatus
@@ -44,22 +49,31 @@ private val OneLineItemHeight = 56.dp
 private val TwoLineItemHeight = 72.dp
 private val ThreeLineItemHeight = 88.dp
 
+enum class LuxCardTier { Summary, Content }
+
 @Composable
 fun LuxCard(
     modifier: Modifier = Modifier,
+    tier: LuxCardTier = LuxCardTier.Content,
     onClick: (() -> Unit)? = null,
     selected: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(Spacing.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = CardDefaults.cardColors(containerColor = LuxTheme.colors.cardContainer)
+    val summary = tier == LuxCardTier.Summary
+    val colors =
+        CardDefaults.cardColors(
+            containerColor = if (summary) LuxTheme.colors.summaryContainer else LuxTheme.colors.cardContainer,
+        )
     val border =
-        if (selected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        when {
+            selected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            summary && LuxTheme.colors.summaryBorder == Color.Transparent -> null
+            summary -> BorderStroke(1.dp, LuxTheme.colors.summaryBorder)
+            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         }
-    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+    val shadow = if (summary) LuxTheme.elevation.summary else 0.dp
+    val elevation = CardDefaults.cardElevation(defaultElevation = shadow, pressedElevation = shadow)
     if (onClick != null) {
         Card(
             onClick = onClick,
@@ -88,20 +102,44 @@ fun LuxCard(
 fun LuxSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    count: Int? = null,
+    padded: Boolean = false,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 40.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(if (padded) Modifier.padding(top = LuxSpacing.sectionGap, bottom = Spacing.sm) else Modifier)
+                .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
+        Row(
+            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (count != null) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier =
+                        Modifier
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
+                )
+            }
+        }
         if (actionLabel != null && onAction != null) {
             LuxTextButton(text = actionLabel, onClick = onAction)
         }
@@ -115,6 +153,7 @@ fun LuxListItem(
     overline: String? = null,
     supporting: String? = null,
     leadingIcon: ImageVector? = null,
+    leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = onClick != null,
     trailing: (@Composable () -> Unit)? = null,
@@ -157,6 +196,8 @@ fun LuxListItem(
                     modifier = Modifier.size(ListLeadingIconSize),
                 )
             }
+        } else {
+            leading?.invoke()
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             if (overline != null) {
@@ -191,12 +232,26 @@ fun LuxListItem(
     }
 }
 
+@Composable
+fun <T> LuxRowGroup(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    row: @Composable (T) -> Unit,
+) {
+    LuxCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
+        items.forEachIndexed { index, item ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            row(item)
+        }
+    }
+}
+
 @LuxPreviews
 @Composable
 private fun LuxContentPreview() {
     LuxMapTheme {
         Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            LuxSectionHeader(title = "Sự cố cần sửa", actionLabel = "Xem tất cả", onAction = {})
+            LuxSectionHeader(title = "Sự cố cần sửa", count = 3, actionLabel = "Xem tất cả", onAction = {})
             LuxCard(contentPadding = PaddingValues(0.dp)) {
                 LuxListItem(
                     overline = "Sửa chữa WO-1042",
@@ -212,6 +267,31 @@ private fun LuxContentPreview() {
                     },
                 )
             }
+            LuxRowGroup(items = listOf("LB-001", "LB-002")) { code ->
+                LuxListItem(
+                    headline = code,
+                    supporting = "Chưa chụp",
+                    leading = {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(ListLeadingBoxSize)
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        MaterialTheme.shapes.small,
+                                    ),
+                        )
+                    },
+                    onClick = {},
+                    trailing = {
+                        StatusBadge(
+                            text = AssetCondition.NORMAL.label(),
+                            colors = AssetCondition.NORMAL.badgeColors(),
+                        )
+                    },
+                )
+            }
+            LuxCard(tier = LuxCardTier.Summary) { Text("Thẻ tóm tắt") }
             LuxCard(selected = true) { Text("Thẻ đang chọn") }
         }
     }

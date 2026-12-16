@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,5 +73,13 @@ class LuxContentTest {
         composeRule.onNodeWithText("Sự cố cần sửa").assert(isHeading)
         composeRule.onNodeWithText("Xem tất cả").performClick()
         assertTrue(acted)
+    }
+
+    @Test
+    fun a_section_header_count_is_read_with_its_heading() {
+        composeRule.setContent {
+            LuxMapTheme { LuxSectionHeader(title = "Sự cố", count = 3) }
+        }
+        composeRule.onNodeWithText("Sự cố").assert(isHeading).assertTextEquals("Sự cố", "3")
     }
 }

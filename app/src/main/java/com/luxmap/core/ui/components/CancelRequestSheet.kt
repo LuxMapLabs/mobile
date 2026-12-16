@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +26,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Dimens
-import com.luxmap.core.theme.Radius
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.clearFocusOnTapOutside
@@ -117,9 +115,9 @@ private fun CancelReasonRow(
                 .heightIn(min = Dimens.minTouchTarget)
                 .background(
                     if (selected) outColors.background else MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(Radius.chip),
+                    MaterialTheme.shapes.small,
                 )
-                .border(if (selected) 2.dp else 0.dp, outColors.text, RoundedCornerShape(Radius.chip))
+                .border(if (selected) 2.dp else 0.dp, outColors.text, MaterialTheme.shapes.small)
                 .selectable(selected = selected, onClick = onClick)
                 .padding(horizontal = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAPhoto
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -32,7 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.luxmap.core.theme.Radius
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.Success600
 import java.io.File
@@ -71,7 +69,7 @@ private fun FilledTile(
             Modifier
                 .size(TileSize)
                 .clickable(enabled = enabled, onClick = onClick)
-                .clip(RoundedCornerShape(Radius.control)),
+                .clip(MaterialTheme.shapes.medium),
     ) {
         AsyncImage(
             model = File(filePath),
@@ -111,6 +109,7 @@ private fun AddTile(
     enabled: Boolean,
 ) {
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    val corner = MaterialTheme.shapes.medium.topStart
     val contentAlpha = if (enabled) 1f else 0.4f
     Column(
         modifier =
@@ -121,7 +120,7 @@ private fun AddTile(
                 .drawBehind {
                     drawRoundRect(
                         color = outlineColor.copy(alpha = contentAlpha),
-                        cornerRadius = CornerRadius(Radius.control.toPx()),
+                        cornerRadius = CornerRadius(corner.toPx(size, this)),
                         style =
                             Stroke(
                                 width = 2.dp.toPx(),

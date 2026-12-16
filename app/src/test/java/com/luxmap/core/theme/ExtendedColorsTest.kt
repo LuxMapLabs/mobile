@@ -55,6 +55,27 @@ class ExtendedColorsTest {
     }
 
     @Test
+    fun `summary card text reaches AAA and night summary sits above the content card`() {
+        assertContrast("light summary", LuxMapLightColorScheme.onSurface, LightExtendedColors.summaryContainer, 7.0)
+        assertContrast("night summary", LuxMapDarkColorScheme.onSurface, NightFieldExtendedColors.summaryContainer, 7.0)
+        assertContrast(
+            "light summary secondary",
+            LuxMapLightColorScheme.onSurfaceVariant,
+            LightExtendedColors.summaryContainer,
+            4.5,
+        )
+        assertContrast(
+            "night summary secondary",
+            LuxMapDarkColorScheme.onSurfaceVariant,
+            NightFieldExtendedColors.summaryContainer,
+            4.5,
+        )
+        assertEquals(LuxMapDarkColorScheme.surfaceContainerHigh, NightFieldExtendedColors.summaryContainer)
+        assertEquals(LuxMapDarkColorScheme.outlineVariant, NightFieldExtendedColors.summaryBorder)
+        assertEquals(Color.Transparent, LightExtendedColors.summaryBorder)
+    }
+
+    @Test
     fun `card text reaches AAA on the card container in both themes`() {
         assertContrast("light card", LuxMapLightColorScheme.onSurface, LightExtendedColors.cardContainer, 7.0)
         assertContrast("night card", LuxMapDarkColorScheme.onSurface, NightFieldExtendedColors.cardContainer, 7.0)

@@ -15,10 +15,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,19 +26,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
-import com.luxmap.core.ui.components.LightStatusBarIcons
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxLoadingRegion
+import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
-import com.luxmap.core.ui.components.NotificationAction
+import com.luxmap.core.ui.components.LuxTopBarTextAction
 import com.luxmap.feature.home.ui.schedule.Schedule
 import com.luxmap.feature.home.ui.schedule.ScheduleAgenda
 import com.luxmap.feature.home.ui.schedule.ScheduleCalendar
@@ -91,12 +84,15 @@ fun ScheduleScreen(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            ScheduleTopBar(
-                showToday = uiState !is HomeUiState.Error,
+            LuxRootTopBar(
+                title = "Lịch làm việc",
                 unreadNotificationCount = unreadNotificationCount,
-                onToday = { select(today, true) },
                 onOpenNotifications = onOpenNotifications,
-            )
+            ) {
+                if (uiState !is HomeUiState.Error) {
+                    LuxTopBarTextAction(text = "Hôm nay", onClick = { select(today, true) })
+                }
+            }
         },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -196,43 +192,6 @@ private fun ScheduleBody(
             )
         else -> ScheduleLoading(modifier)
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ScheduleTopBar(
-    showToday: Boolean,
-    unreadNotificationCount: Int,
-    onToday: () -> Unit,
-    onOpenNotifications: () -> Unit,
-) {
-    LightStatusBarIcons()
-    val brand = LuxTheme.brand
-    TopAppBar(
-        title = {
-            Text(
-                text = "Lịch làm việc",
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                modifier = Modifier.semantics { heading() },
-            )
-        },
-        actions = {
-            if (showToday) {
-                TextButton(onClick = onToday) {
-                    Text(text = "Hôm nay", style = MaterialTheme.typography.labelLarge, color = brand.onHero)
-                }
-            }
-            NotificationAction(unreadCount = unreadNotificationCount, onClick = onOpenNotifications)
-        },
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = brand.hero,
-                scrolledContainerColor = brand.hero,
-                titleContentColor = brand.onHero,
-                actionIconContentColor = brand.onHero,
-            ),
-    )
 }
 
 @Composable

@@ -102,6 +102,7 @@ fun LuxMapTheme(
         LocalLuxExtendedColors provides if (useDarkTheme) NightFieldExtendedColors else LightExtendedColors,
         LocalLuxStatusColors provides if (useDarkTheme) NightFieldStatusColors else LightStatusColors,
         LocalLuxBrandColors provides if (useDarkTheme) NightFieldBrandColors else LightBrandColors,
+        LocalLuxElevation provides if (useDarkTheme) NightFieldElevation else LightElevation,
     ) {
         MaterialTheme(
             colorScheme = if (useDarkTheme) LuxMapDarkColorScheme else LuxMapLightColorScheme,
