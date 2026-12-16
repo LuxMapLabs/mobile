@@ -45,9 +45,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.theme.BadgeColors
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LightStatusBarIcons
+import com.luxmap.core.ui.components.StatusBadge
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -227,21 +229,16 @@ private fun CaptureReviewTopBar(
 
 @Composable
 private fun StageChip(chip: CaptureMediaChip) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.small,
+    StatusBadge(
+        text = chip.text,
+        colors =
+            BadgeColors(
+                background = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                text = MaterialTheme.colorScheme.onSurface,
+            ),
+        icon = chip.icon,
         modifier = Modifier.testTag("capture_media_chip"),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            Icon(imageVector = chip.icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(text = chip.text, style = MaterialTheme.typography.labelMedium)
-        }
-    }
+    )
 }
 
 fun captureOverline(

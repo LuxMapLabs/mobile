@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.BadgeColors
@@ -60,7 +61,13 @@ fun StatusBadge(
             )
             Spacer(Modifier.width(Spacing.xs))
         }
-        Text(text = text, color = colors.text, style = MaterialTheme.typography.labelMedium)
+        Text(
+            text = text,
+            color = colors.text,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
