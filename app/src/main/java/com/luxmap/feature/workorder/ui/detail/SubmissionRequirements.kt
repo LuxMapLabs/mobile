@@ -97,14 +97,16 @@ private fun repairRequirement(
     met: Boolean,
 ) = SubmitRequirement(label = label, met = met, hint = "Cần " + label.lowercase())
 
-internal fun WorkOrderDetailUiState.Success.submissionNotes(): List<String> =
-    when (detail.taskKind) {
+internal fun WorkOrderDetailUiState.Success.submissionNotes(): List<String> {
+    if (submissionRequirements()?.all { it.met } != true) return emptyList()
+    return when (detail.taskKind) {
         "pole_gps_update" -> {
             val notMeasured = poleGpsReportSummary().notIncludedPoleIds.size
             listOfNotNull("$notMeasured cột chưa đo, vẫn nộp được".takeIf { notMeasured > 0 })
         }
         else -> emptyList()
     }
+}
 
 internal fun submitHint(
     submitLock: String?,

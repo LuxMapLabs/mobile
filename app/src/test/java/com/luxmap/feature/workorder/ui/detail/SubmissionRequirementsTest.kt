@@ -116,4 +116,19 @@ class SubmissionRequirementsTest {
         assertNull(state.submissionRequirements())
         assertFalse(state.canSubmit())
     }
+
+    @Test
+    fun `a gps report with nothing measured yet does not say it can be sent`() {
+        val state =
+            WorkOrderDetailUiState.Success(
+                detail = detail("pole_gps_update", poleIds = listOf("P-1", "P-2")),
+                reportNote = note,
+            )
+        assertFalse(state.canSubmit())
+        assertEquals(emptyList<String>(), state.submissionNotes())
+        assertEquals(
+            "Cần đo ít nhất 1 cột",
+            submitHint(null, state.submissionRequirements().orEmpty(), state.submissionNotes(), null),
+        )
+    }
 }
