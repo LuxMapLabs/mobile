@@ -69,8 +69,13 @@ class NotificationListViewModel
         private fun flipRead(matches: (NotificationListRowState) -> Boolean) {
             val current = _uiState.value
             if (current is NotificationListUiState.Success) {
+                val flipped = current.items.count { !it.isRead && matches(it) }
+                val markAll = current.items.all(matches)
                 _uiState.value =
-                    current.copy(items = current.items.map { if (matches(it)) it.copy(isRead = true) else it })
+                    current.copy(
+                        items = current.items.map { if (matches(it)) it.copy(isRead = true) else it },
+                        unreadCount = if (markAll) 0 else (current.unreadCount - flipped).coerceAtLeast(0),
+                    )
             }
         }
 
@@ -82,7 +87,11 @@ class NotificationListViewModel
                             if (page.items.isEmpty()) {
                                 NotificationListUiState.Empty
                             } else {
-                                NotificationListUiState.Success(page.items.map { it.toRowState() }, total = page.total)
+                                NotificationListUiState.Success(
+                                    page.items.map { it.toRowState() },
+                                    total = page.total,
+                                    unreadCount = page.unreadCount,
+                                )
                             }
                     },
                     onFailure = { e ->

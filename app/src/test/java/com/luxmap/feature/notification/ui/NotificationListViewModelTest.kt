@@ -109,6 +109,26 @@ class NotificationListViewModelTest {
         }
 
     @Test
+    fun `the tab counts follow the server totals and drop as rows are read`() =
+        runTest {
+            val repository = mockk<NotificationRepository>(relaxed = true)
+            coEvery { repository.list() } returns
+                Result.success(NotificationPage(listOf(item("NTF-1"), item("NTF-2")), total = 63, unreadCount = 54))
+            val vm = NotificationListViewModel(repository)
+
+            vm.uiState.test {
+                awaitItem()
+                val success = awaitItem() as NotificationListUiState.Success
+                assertEquals(63, success.total)
+                assertEquals(54, success.unreadCount)
+                vm.onMarkRead("NTF-1")
+                assertEquals(53, (awaitItem() as NotificationListUiState.Success).unreadCount)
+                vm.onMarkAllRead()
+                assertEquals(0, (awaitItem() as NotificationListUiState.Success).unreadCount)
+            }
+        }
+
+    @Test
     fun `onMarkRead optimistically flips the row and calls the repository`() =
         runTest {
             val repository = mockk<NotificationRepository>(relaxed = true)

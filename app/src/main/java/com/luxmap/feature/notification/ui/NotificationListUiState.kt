@@ -28,6 +28,7 @@ sealed interface NotificationListUiState {
         val items: List<NotificationListRowState>,
         val total: Int = items.size,
         val filter: NotificationFilter = NotificationFilter.ALL,
+        val unreadCount: Int = items.count { !it.isRead },
     ) : NotificationListUiState
 
     data object Empty : NotificationListUiState
