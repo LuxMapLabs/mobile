@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,6 +71,8 @@ import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
+import com.luxmap.core.ui.components.BottomActionBar
+import com.luxmap.core.ui.components.BottomActionSecondary
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxChildTopBar
@@ -84,9 +85,7 @@ import com.luxmap.core.ui.components.LuxRowGroup
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
-import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PoleIdentificationDetails
-import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.delay
@@ -510,61 +509,41 @@ private fun PoleListBottomBar(
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            when (status) {
-                SurveySubmissionStatus.FAILED, SurveySubmissionStatus.CONFLICT ->
-                    PrimaryButton(
-                        text = if (status == SurveySubmissionStatus.CONFLICT) "Kiểm tra" else "Mở lại",
-                        onClick = onReopen,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth().testTag("reopen_survey"),
+        when (status) {
+            SurveySubmissionStatus.FAILED, SurveySubmissionStatus.CONFLICT ->
+                BottomActionBar(
+                    ctaText = if (status == SurveySubmissionStatus.CONFLICT) "Kiểm tra" else "Mở lại",
+                    onCtaClick = onReopen,
+                    ctaEnabled = true,
+                    ctaModifier = Modifier.testTag("reopen_survey"),
+                )
+            SurveySubmissionStatus.PENDING, SurveySubmissionStatus.SYNCED ->
+                BottomActionBar(
+                    ctaText = if (status == SurveySubmissionStatus.PENDING) "Đang chờ gửi" else "Đã gửi khảo sát",
+                    onCtaClick = {},
+                    ctaEnabled = false,
+                )
+            SurveySubmissionStatus.EDITING ->
+                if (nextPole != null) {
+                    BottomActionBar(
+                        ctaText = "Chụp cột tiếp theo ${nextPole.displayCode}",
+                        onCtaClick = { onCaptureNext(nextPole) },
+                        ctaEnabled = true,
+                        ctaIcon = Icons.Rounded.PhotoCamera,
+                        progressText = "Còn $remaining cột chưa khảo sát",
+                        secondaryText = "Đổi cách khảo sát".takeIf { showChangeMethod },
+                        onSecondaryClick = { onChangeMethod(nextPole) },
+                        secondaryStyle = BottomActionSecondary.Neutral,
+                        ctaModifier = Modifier.testTag("capture_next_pole"),
                     )
-                SurveySubmissionStatus.PENDING, SurveySubmissionStatus.SYNCED ->
-                    PrimaryButton(
-                        text = if (status == SurveySubmissionStatus.PENDING) "Đang chờ gửi" else "Đã gửi khảo sát",
-                        onClick = {},
-                        enabled = false,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth(),
+                } else {
+                    BottomActionBar(
+                        ctaText = "Kiểm tra & gửi",
+                        onCtaClick = onTapComplete,
+                        ctaEnabled = true,
+                        ctaModifier = Modifier.testTag("open_survey_summary"),
                     )
-                SurveySubmissionStatus.EDITING ->
-                    if (nextPole != null) {
-                        Text(
-                            text = "Còn $remaining cột chưa khảo sát",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("remaining_poles_hint"),
-                        )
-                        PrimaryButton(
-                            text = "Chụp cột tiếp theo ${nextPole.displayCode}",
-                            onClick = { onCaptureNext(nextPole) },
-                            trailingIcon = Icons.Rounded.PhotoCamera,
-                            branded = true,
-                            modifier = Modifier.fillMaxWidth().testTag("capture_next_pole"),
-                        )
-                        if (showChangeMethod) {
-                            LuxTextButton(
-                                text = "Đổi cách khảo sát",
-                                onClick = { onChangeMethod(nextPole) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    } else {
-                        PrimaryButton(
-                            text = "Kiểm tra & gửi",
-                            onClick = onTapComplete,
-                            branded = true,
-                            modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
-                        )
-                    }
-            }
+                }
         }
     }
 }

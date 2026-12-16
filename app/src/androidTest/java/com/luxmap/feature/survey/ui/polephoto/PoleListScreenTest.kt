@@ -505,7 +505,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("remaining_poles_hint").assertDoesNotExist()
+        composeRule.onNodeWithText("cột chưa khảo sát", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("open_survey_summary").assertIsEnabled().performClick()
         assertEquals(true, opened)
     }
