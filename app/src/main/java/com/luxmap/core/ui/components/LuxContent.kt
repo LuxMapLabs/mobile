@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -44,22 +45,31 @@ private val OneLineItemHeight = 56.dp
 private val TwoLineItemHeight = 72.dp
 private val ThreeLineItemHeight = 88.dp
 
+enum class LuxCardTier { Summary, Content }
+
 @Composable
 fun LuxCard(
     modifier: Modifier = Modifier,
+    tier: LuxCardTier = LuxCardTier.Content,
     onClick: (() -> Unit)? = null,
     selected: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(Spacing.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = CardDefaults.cardColors(containerColor = LuxTheme.colors.cardContainer)
+    val summary = tier == LuxCardTier.Summary
+    val colors =
+        CardDefaults.cardColors(
+            containerColor = if (summary) LuxTheme.colors.summaryContainer else LuxTheme.colors.cardContainer,
+        )
     val border =
-        if (selected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        when {
+            selected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            summary && LuxTheme.colors.summaryBorder == Color.Transparent -> null
+            summary -> BorderStroke(1.dp, LuxTheme.colors.summaryBorder)
+            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         }
-    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+    val shadow = if (summary) LuxTheme.elevation.summary else 0.dp
+    val elevation = CardDefaults.cardElevation(defaultElevation = shadow, pressedElevation = shadow)
     if (onClick != null) {
         Card(
             onClick = onClick,
@@ -212,6 +222,7 @@ private fun LuxContentPreview() {
                     },
                 )
             }
+            LuxCard(tier = LuxCardTier.Summary) { Text("Thẻ tóm tắt") }
             LuxCard(selected = true) { Text("Thẻ đang chọn") }
         }
     }
