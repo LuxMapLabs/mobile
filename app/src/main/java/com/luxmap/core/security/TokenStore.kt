@@ -146,7 +146,10 @@ class TokenStore
         // Returns true once, then forgets.
         suspend fun consumeCommuneInactive(): Boolean {
             var marked = false
-            context.sessionDataStore.edit { marked = it.remove(COMMUNE_INACTIVE_KEY) == true }
+            context.sessionDataStore.edit {
+                marked = it[COMMUNE_INACTIVE_KEY] == true
+                it.remove(COMMUNE_INACTIVE_KEY)
+            }
             return marked
         }
 

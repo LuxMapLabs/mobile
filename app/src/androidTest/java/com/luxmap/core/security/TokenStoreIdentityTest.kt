@@ -54,6 +54,21 @@ class TokenStoreIdentityTest {
             }
         }
 
+    @Test
+    fun the_commune_inactive_notice_is_false_when_never_marked_and_true_only_once_after_marking() =
+        runTest {
+            val store = TokenStore(ApplicationProvider.getApplicationContext(), TokenCipher())
+            store.clear()
+            try {
+                assertFalse(store.consumeCommuneInactive())
+                store.markCommuneInactive()
+                assertTrue(store.consumeCommuneInactive())
+                assertFalse(store.consumeCommuneInactive())
+            } finally {
+                store.clear()
+            }
+        }
+
     private fun jwt(sub: String): String {
         val encoder = Base64.getUrlEncoder().withoutPadding()
         val header = encoder.encodeToString("""{"alg":"HS256"}""".toByteArray())
