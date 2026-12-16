@@ -93,7 +93,8 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithText("Chi tiết cột").assertExists()
-        composeRule.onNodeWithText("Cột 3 · P-0103").assertExists()
+        composeRule.onNodeWithText("Cột 3").assertExists()
+        composeRule.onNodeWithText("P-0103").assertExists()
     }
 
     @Test
