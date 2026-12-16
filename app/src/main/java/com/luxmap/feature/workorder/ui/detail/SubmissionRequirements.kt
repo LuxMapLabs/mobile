@@ -88,7 +88,11 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
 private fun WorkOrderDetailUiState.Success.repairSubmitRequirements(noteValid: Boolean): List<SubmitRequirement> =
     listOfNotNull(
         repairRequirement("Có ít nhất 1 ảnh sau sửa chữa", hasAfterEvidence()),
-        repairRequirement("Đã ghi chú kết quả (≥ 10 ký tự)", noteValid),
+        repairRequirement(
+            "Đã ghi chú kết quả (≥ 10 ký tự)",
+            noteValid,
+            hint = "Cần ghi chú kết quả tối thiểu 10 ký tự",
+        ),
         repairRequirement("Khai báo bộ đèn đủ mọi cột", fixtureDeclarationsReady())
             .takeIf { fixturePoleIds().isNotEmpty() },
     )
@@ -96,7 +100,8 @@ private fun WorkOrderDetailUiState.Success.repairSubmitRequirements(noteValid: B
 private fun repairRequirement(
     label: String,
     met: Boolean,
-) = SubmitRequirement(label = label, met = met, hint = "Cần " + label.lowercase())
+    hint: String = "Cần " + label.lowercase(),
+) = SubmitRequirement(label = label, met = met, hint = hint)
 
 internal fun WorkOrderDetailUiState.Success.submissionNotes(): List<String> {
     if (submissionRequirements()?.all { it.met } != true) return emptyList()
