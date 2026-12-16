@@ -120,11 +120,8 @@ class RealAuthRepository
                     )
             }
 
-        // ACCT-4: the backend answers EVERY Google failure other than a locked account — bad
-        // id_token, unverified/unmatched email, an invited account with no password yet, or the
-        // feature itself disabled server-side — with the same INVALID_CREDENTIALS code it uses for
-        // a wrong password. There is no field to blame on this screen for a Google sign-in, so that
-        // code maps to GoogleSignInFailed (banner-only) here instead of InvalidCredentials.
+        // The Google sign-in flow has no editable credentials. INVALID_CREDENTIALS uses the
+        // Google banner, while account and commune restrictions share the password flow's banners.
         private fun failureForHttpError(
             error: HttpException,
             isGoogle: Boolean,
@@ -145,6 +142,11 @@ class RealAuthRepository
                     LoginFailedException(
                         LoginFailureReason.AccountLocked,
                         "Tài khoản đang bị khoá. Liên hệ quản trị viên.",
+                    )
+                "COMMUNE_INACTIVE" ->
+                    LoginFailedException(
+                        LoginFailureReason.CommuneInactive,
+                        "Địa bàn được giao đã ngừng hoạt động. Vui lòng liên hệ quản trị viên.",
                     )
                 else ->
                     LoginFailedException(
