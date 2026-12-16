@@ -187,7 +187,9 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Còn 1 cột cần xác nhận").assertExists()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsNotEnabled()
         composeRule.onNodeWithTag("confirm_card_POLE-2").assertDoesNotExist()
-        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần xử lý · đã xác nhận 0/1"))
+        composeRule.onNodeWithTag(
+            "pole_survey_summary",
+        ).performScrollToNode(hasText("Đã xác nhận 0/1", substring = true))
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("confirm_card_POLE-1"))
         composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()
@@ -247,7 +249,7 @@ class PoleSurveySummaryScreenTest {
                 labelled("POLE-2", Observation.OFF, cvState = "off"),
             ),
         )
-        composeRule.onNodeWithText("Khớp AI · 2 cột").assertExists()
+        composeRule.onNodeWithText("Khớp AI: 2 cột").assertExists()
         composeRule.onNodeWithTag("match_card_POLE-2").assertDoesNotExist()
         composeRule.onNodeWithTag("match_group_header").performClick()
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("match_card_POLE-2"))
@@ -321,8 +323,6 @@ class PoleSurveySummaryScreenTest {
 
         composeRule.onNodeWithText("2 tuyến").assertExists()
         composeRule.onNodeWithText("Cột 1 · LB-001 · QL-1A").assertExists()
-        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cả 2 tuyến · 2 cột"))
-        composeRule.onNodeWithText("Cả 2 tuyến · 2 cột").assertExists()
     }
 
     @Test
@@ -334,7 +334,6 @@ class PoleSurveySummaryScreenTest {
             ),
         )
 
-        composeRule.onNodeWithText("Toàn tuyến · 2 cột").assertExists()
         composeRule.onNodeWithText("Xong 2/2 cột").assertExists()
         composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithTag("overview_off", useUnmergedTree = true).assertExists()
@@ -363,7 +362,7 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithTag("summary_notes").assertExists()
         composeRule.onNodeWithText("Lưu ý").assertExists()
         composeRule.onNodeWithText("Máy chủ chưa nhận", substring = true).assertExists()
-        composeRule.onNodeWithText("Chờ AI · 1 cột", substring = true).assertExists()
+        composeRule.onNodeWithText("1 cột đang chờ AI", substring = true).assertExists()
     }
 
     @Test

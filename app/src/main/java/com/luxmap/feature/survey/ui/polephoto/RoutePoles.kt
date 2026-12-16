@@ -61,10 +61,3 @@ internal fun routeProgressOf(
 
 fun PoleListUiState.Success.routeLabelOf(row: PoleListRowState): String? =
     row.identification?.segmentLabel?.takeIf { isMultiSegment }
-
-fun overviewTitle(state: PoleListUiState.Success): String =
-    if (state.isMultiSegment) {
-        "Cả ${state.routeTitle} · ${state.poles.size} cột"
-    } else {
-        "Toàn tuyến · ${state.poles.size} cột"
-    }

@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSummaryCard
 
 @Composable
@@ -36,9 +35,13 @@ internal fun PoleListOverview(
 ) {
     val total = state.poles.size
     val done = total - state.remainingCount
-    LuxCard(modifier = modifier) {
+    LuxSummaryCard(
+        title = "Xong $done/$total cột",
+        overline = state.routeTitle,
+        overlapsTopBar = true,
+        modifier = modifier,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(text = "Xong $done/$total cột", style = MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else done.toFloat() / total },
                 drawStopIndicator = {},

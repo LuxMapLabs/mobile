@@ -103,7 +103,6 @@ class RoutePolesTest {
 
         assertEquals("REF-SEG-003", multi.routeLabelOf(multi.poles[3]))
         assertNull(single.routeLabelOf(single.poles[0]))
-        assertEquals("Cả 2 tuyến · 5 cột", overviewTitle(multi))
-        assertEquals("Toàn tuyến · 2 cột", overviewTitle(single))
+        assertEquals("2 tuyến", multi.routeTitle)
     }
 }
