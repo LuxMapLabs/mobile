@@ -338,9 +338,9 @@ class WorkOrderDetailViewModel
                                     today = serverToday(),
                                 )
                             val submitStatus = completion?.submitStatus
-                            if (submitStatus == "conflict" && lastSubmitStatus != null && lastSubmitStatus != "conflict") {
-                                viewModelScope.launch { reloadDetailAfterConflict() }
-                            }
+                            val turnedIntoConflict =
+                                submitStatus == "conflict" && lastSubmitStatus != null && lastSubmitStatus != "conflict"
+                            if (turnedIntoConflict) viewModelScope.launch { reloadDetailAfterConflict() }
                             lastSubmitStatus = submitStatus
                             val restoredDraft =
                                 completion?.takeIf {
