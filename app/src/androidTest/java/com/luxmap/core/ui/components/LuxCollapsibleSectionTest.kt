@@ -1,6 +1,9 @@
 package com.luxmap.core.ui.components
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -42,5 +45,22 @@ class LuxCollapsibleSectionTest {
         header.assert(state("Đã thu gọn"))
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Nội dung ghi chú").assertDoesNotExist()
+    }
+
+    @Test
+    fun opens_on_its_own_when_something_needs_attention_later() {
+        var failed by mutableStateOf(false)
+        composeRule.setContent {
+            LuxMapTheme {
+                LuxCollapsibleSection(title = "Tệp đính kèm", summary = "1 tệp PDF", expandWhen = failed) {
+                    Text("Tải lỗi. Chạm để thử lại.")
+                }
+            }
+        }
+        composeRule.onNodeWithText("Tải lỗi. Chạm để thử lại.").assertDoesNotExist()
+        failed = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tệp đính kèm").assert(state("Đã mở rộng"))
+        composeRule.onNodeWithText("Tải lỗi. Chạm để thử lại.").assertExists()
     }
 }

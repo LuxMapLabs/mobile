@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,7 +39,7 @@ fun LuxCollapsibleSection(
     title: String,
     summary: String,
     modifier: Modifier = Modifier,
-    initiallyExpanded: Boolean = false,
+    expandWhen: Boolean = false,
     contentPadding: PaddingValues =
         PaddingValues(
             start = LuxSpacing.cardPadding,
@@ -47,7 +48,8 @@ fun LuxCollapsibleSection(
         ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    var expanded by rememberSaveable { mutableStateOf(expandWhen) }
+    LaunchedEffect(expandWhen) { if (expandWhen) expanded = true }
     LuxCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
         Row(
             modifier =
@@ -102,7 +104,7 @@ private fun LuxCollapsibleSectionPreview() {
             LuxCollapsibleSection(
                 title = "Tệp đính kèm",
                 summary = "1 tệp PDF",
-                initiallyExpanded = true,
+                expandWhen = true,
             ) {
                 Text("bien-ban-nghiem-thu.pdf")
             }

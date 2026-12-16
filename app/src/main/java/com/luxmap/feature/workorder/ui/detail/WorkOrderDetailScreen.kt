@@ -1206,7 +1206,7 @@ private fun WorkOrderNotesCard(notes: List<WorkOrderNote>) {
     LuxCollapsibleSection(
         title = "Ghi chú & lịch sử",
         summary = notes.joinToString(", ") { it.label },
-        initiallyExpanded = notes.any { it.important },
+        expandWhen = notes.any { it.important },
         modifier = Modifier.fillMaxWidth().testTag("work_order_notes"),
     ) {
         notes.forEachIndexed { index, note ->
