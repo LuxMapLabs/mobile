@@ -84,6 +84,15 @@ bo góc                                → SHAPE_SURFACE.md §1 (MaterialTheme.s
 
 Mọi nội dung khác trong vNext là **đề xuất**.
 
+### Duyệt bổ sung (2026-12-15, đợt làm đẹp trước bảo vệ)
+
+| # | Quyết định |
+|---|---|
+| D3 | Nới quy tắc vừa phải: **bóng nhẹ cho thẻ tóm tắt** (`LuxElevation.summary` 2dp ở Light, 0dp + viền ở Night Field) và Lumen ở điểm nhấn. Vẫn không gradient, không M3 Expressive, không dynamic color, vẫn WCAG AA. |
+| D9 | Tab gốc dùng **thanh navy gọn** `LuxRootTopBar` như màn Lịch; Lịch sử và Cá nhân bỏ `LuxTabHero` lớn. Đăng nhập vẫn dùng `LuxHero`. |
+
+Chi tiết áp dụng: `SPACING_LAYOUT.md` mục 8, `SHAPE_SURFACE.md` mục 3a, `COMPONENT_SPECIFICATIONS.md` phần "Mẫu bố cục chung".
+
 ## 5. Điểm còn chờ xác nhận
 
 | Mã | Câu hỏi | Đề xuất mặc định | Chặn giai đoạn nào |

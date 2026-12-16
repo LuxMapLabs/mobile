@@ -291,3 +291,38 @@ Nhãn loại lệnh **trung tính** (`kind.container` / `kind.content`) + icon t
 - **Bottom Nav:** viên thuốc chỉ báo tab đang chọn là **Lumen**, icon trong đó `onLumen`, nhãn giữ `onSurface` (không dùng Lumen làm chữ).
 - **`LuxSegmented` / `LuxFilterChip`:** tham số `branded = true` cho mục đang chọn nền Lumen, chữ và dấu tick `onLumen`, viền `outline` giữ nguyên (3:1). Chỉ bật cho bộ lọc điều hướng (tab Sửa chữa/Kiểm tra ở Home, Tất cả/Chưa đọc ở Thông báo).
 - **Không bật** cho lựa chọn mang ý nghĩa nghiệp vụ (kết quả kiểm tra, Bật/Tắt của ảnh cột) vì nền vàng dễ bị đọc nhầm thành cảnh báo, và chưa bật cho chip bản đồ (T-09/T-10 chưa duyệt).
+
+## Mẫu bố cục chung (2026-12-16)
+
+Áp dụng ở PR #301–#315 theo `docs/superpowers/specs/2026-12-15-ui-polish-for-defense-design.md` mục 5. Bố cục màn: `SPACING_LAYOUT.md` mục 8; cấp thẻ: `SHAPE_SURFACE.md` mục 3a.
+
+### G1. `LuxSummaryCard` (mới)
+- Slot: `overline` + `overlineEnd` (loại · mã, 1 dòng), `title` (**không giới hạn dòng**), `badges` (FlowRow), `content` (lưới nhãn–giá trị hoặc tiến độ).
+- `overlapsTopBar = true`: vẽ thêm 28dp navy dưới top bar và đặt thẻ đè lên (dùng ở màn loại ②③).
+- Dùng `LuxCard(tier = Summary)`.
+
+### G2. `LuxRootTopBar` (mới) và `LuxChildTopBar` (bổ sung)
+- `LuxRootTopBar(title, unreadNotificationCount, onOpenNotifications, actions)`: thanh navy gọn cho 3 tab gốc (D9); hành động chữ dùng `LuxTopBarTextAction`.
+- `LuxChildTopBar` thêm `closeInsteadOfBack` (icon ✕, "Đóng") và `navigationEnabled` (khoá khi đang lưu). Mặc định giữ hành vi cũ.
+
+### G3. `LuxKeyValueGrid` (mới)
+- `items: List<LuxKeyValue(label, value, note?, noteColor?, wide)>`. Số cột: 3 → 2 (`fontScale ≥ 1.3`) → 1 (`≥ 1.8` hoặc ô < 96dp). `wide` chiếm cả hàng.
+- Nhãn `bodySmall`/`onSurfaceVariant`, giá trị `labelLarge`; mỗi cặp `mergeDescendants`.
+
+### G4. `LuxCollapsibleSection` (mới)
+- Đóng mặc định, dòng `summary` khi đóng; `role = Button`, `stateDescription` "Đã thu gọn/Đã mở rộng". `expandOn` tự mở khi giá trị đổi (ví dụ có mục cần chú ý mới).
+
+### G5. `RequirementList` → "Cần xong để nộp" (nâng cấp)
+- Tiêu đề + đếm x/y; dòng đã xong có ✓ `success`; `notes` là cảnh báo vẫn cho nộp (không đếm).
+- Nguồn dòng: hàm thuần `submissionRequirements()` chỉ chứa điều kiện hồ sơ; khoá theo ngày ("Nộp được từ …") chỉ ở hint thanh đáy. `canSubmit()` và nút nộp dùng chung kết quả này.
+
+### G6. Bổ sung cho component có sẵn
+- `LuxCard(tier = Summary | Content)` — mặc định `Content`.
+- `LuxSectionHeader(count = …)` — số đếm dạng pill cạnh tiêu đề.
+- `LuxRowGroup(items) { row }` — nhóm dòng trong 1 thẻ cấp 2, ngăn bằng divider. `LuxListItem` thêm slot `leading` (ảnh thu nhỏ) và `trailing`.
+- `StatusBadge` — dùng cho nhãn trạng thái trong bottom sheet và thẻ (ví dụ "Lúc chụp: Sáng" kèm icon và màu `AssetCondition`).
+- `LuxLoadingRegion(appearAfterMillis)` + `rememberVisibleAfter()` — khung xám chỉ hiện khi tải chậm hơn `LOADING_PLACEHOLDER_DELAY_MS` (300ms).
+- `BottomActionBar` — mọi màn có nút chính dùng chung thanh này (danh sách cột, kiểm tra trước khi gửi, kết quả AI, chi tiết tài sản).
+
+### G7. Lựa chọn trạng thái đèn (`ObservationActions`)
+- Một hàng 3 ô bằng nhau: Sáng · Tắt · Không rõ, cao tối thiểu 64dp, icon 24dp trên nhãn `labelLarge`, màu theo `AssetCondition`. Chạm một lần là lưu (không có bước "Dùng ảnh này"). Không có dòng chữ phụ dưới hàng.
