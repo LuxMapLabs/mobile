@@ -102,6 +102,82 @@ class PoleListScreenTest {
         assertTrue(feedback.boundsInRoot.bottom <= action.boundsInRoot.top)
     }
 
+    private fun routed(
+        poleId: String,
+        position: Int,
+        segmentId: String,
+        segmentRef: String,
+    ) = pole(poleId = poleId, position = position).copy(
+        identification =
+            com.luxmap.feature.survey.data.PoleListItem(
+                poleId,
+                position,
+                10.0,
+                106.0,
+                "normal",
+                segmentId = segmentId,
+                segmentExternalRef = segmentRef,
+            ),
+    )
+
+    @Test
+    fun a_survey_over_several_routes_groups_poles_and_counts_inside_each_route() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-21",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    routed("P1", 1, "SEG-001", "QL-1A")
+                                        .copy(
+                                            serverPhotoId = "PH-1",
+                                            syncStatus = SyncStatus.DONE,
+                                            observation = Observation.ON,
+                                        ),
+                                    routed("P2", 2, "SEG-001", "QL-1A")
+                                        .copy(
+                                            serverPhotoId = "PH-2",
+                                            syncStatus = SyncStatus.DONE,
+                                            observation = Observation.OFF,
+                                        ),
+                                    routed("P3", 1, "SEG-003", "ĐT-742"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("2 tuyến · WO-21").assertExists()
+        composeRule.onNodeWithText("QL-1A · 2 cột").assertExists()
+        composeRule.onNodeWithText("ĐT-742 · 1 cột").assertExists()
+        composeRule.onNodeWithText("Danh sách cột").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
+        composeRule.onNodeWithText("Cột 1/1 · ĐT-742").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_survey_on_one_route_keeps_the_plain_list_header_and_names_the_route() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(poles = listOf(routed("P1", 1, "SEG-001", "QL-1A"))),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("QL-1A · WO-1").assertExists()
+        composeRule.onNodeWithText("Danh sách cột").assertExists()
+    }
+
     @Test
     fun the_top_bar_shows_the_title_and_the_work_order() {
         composeRule.setContent {

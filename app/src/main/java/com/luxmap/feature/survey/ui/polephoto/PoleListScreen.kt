@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -196,14 +196,14 @@ fun PoleListScreen(
             savedNotice = null
         }
     }
-    val segmentLabel = (state as? PoleListUiState.Success)?.segmentLabel
+    val routeTitle = (state as? PoleListUiState.Success)?.routeTitle
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         topBar = {
             LuxChildTopBar(
                 title = "Khảo sát cột đèn",
                 onBack = onBack,
-                subtitle = listOfNotNull(segmentLabel, workOrderId).joinToString(" · "),
+                subtitle = listOfNotNull(routeTitle, workOrderId).joinToString(" · "),
             )
         },
         bottomBar = {
@@ -246,7 +246,13 @@ fun PoleListScreen(
                         }
 
                     is PoleListUiState.Success -> {
-                        val nextIndex = state.poles.indexOfFirst { !it.isCovered }
+                        val nextPoleId = state.nextRemainingPole?.poleId
+                        val routes =
+                            if (state.isMultiSegment) {
+                                groupBySegment(state.poles) { it.identification }
+                            } else {
+                                listOf(RouteSegment(null, "Danh sách cột", state.poles))
+                            }
                         Column(Modifier.fillMaxSize()) {
                             RouteProgressStrip(state)
                             LazyColumn(
@@ -279,27 +285,38 @@ fun PoleListScreen(
                                         )
                                     }
                                 }
-                                item { LuxSectionHeader(title = "Danh sách cột") }
-                                itemsIndexed(state.poles, key = { _, pole -> pole.poleId }) { index, pole ->
-                                    val action = poleRowAction(pole, state.isCompleted)
-                                    LuxCard(contentPadding = PaddingValues(0.dp)) {
-                                        PoleRow(
-                                            pole = pole,
-                                            isNext = index == nextIndex,
-                                            action = action,
-                                            onOpenMap = onOpenMap,
-                                            onClick = {
-                                                when {
-                                                    pole.filePath != null -> viewingPoleId = pole.poleId
-                                                    action is PoleRowAction.OpenAiResult ->
-                                                        onViewAiResult(
-                                                            action.serverPhotoId,
-                                                        )
-                                                    action == PoleRowAction.OpenReportSheet ->
-                                                        reportMethodSheetPoleId = pole.poleId
-                                                }
-                                            },
+                                for (route in routes) {
+                                    item(key = "route:${route.segmentId}") {
+                                        LuxSectionHeader(
+                                            title =
+                                                if (state.isMultiSegment) {
+                                                    "${route.label} · ${route.items.size} cột"
+                                                } else {
+                                                    route.label
+                                                },
                                         )
+                                    }
+                                    items(route.items, key = { pole -> pole.poleId }) { pole ->
+                                        val action = poleRowAction(pole, state.isCompleted)
+                                        LuxCard(contentPadding = PaddingValues(0.dp)) {
+                                            PoleRow(
+                                                pole = pole,
+                                                isNext = pole.poleId == nextPoleId,
+                                                action = action,
+                                                onOpenMap = onOpenMap,
+                                                onClick = {
+                                                    when {
+                                                        pole.filePath != null -> viewingPoleId = pole.poleId
+                                                        action is PoleRowAction.OpenAiResult ->
+                                                            onViewAiResult(
+                                                                action.serverPhotoId,
+                                                            )
+                                                        action == PoleRowAction.OpenReportSheet ->
+                                                            reportMethodSheetPoleId = pole.poleId
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -336,11 +353,16 @@ fun PoleListScreen(
     val missingLocationPoleIds =
         (state as? PoleListUiState.Success)?.poles.orEmpty().filter { it.isMissingLocation }.map { it.poleId }
     if (methodSheetPoleId != null) {
-        val poles = (state as? PoleListUiState.Success)?.poles.orEmpty()
+        val success = state as? PoleListUiState.Success
+        val poles = success?.poles.orEmpty()
+        val progress = segmentProgressOf(poles, { it.identification }) { it.poleId == methodSheetPoleId }
+        val routeLabel =
+            poles.firstOrNull { it.poleId == methodSheetPoleId }?.identification?.segmentLabel
+                ?.takeIf { success?.isMultiSegment == true }
         ReportMethodSheet(
             poleLabel = poleLabelOf(methodSheetPoleId),
             positionLabel =
-                poles.firstOrNull { it.poleId == methodSheetPoleId }?.position?.let { "Cột $it/${poles.size}" },
+                progress?.let { listOfNotNull("Cột ${it.index}/${it.total}", routeLabel).joinToString(" · ") },
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {

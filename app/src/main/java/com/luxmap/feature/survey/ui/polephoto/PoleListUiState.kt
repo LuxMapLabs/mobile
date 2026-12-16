@@ -132,8 +132,9 @@ sealed interface PoleListUiState {
         val skippedCount: Int get() = poles.count { it.skipReason != null }
         val pendingUploadCount: Int get() = poles.count { it.skipReason == null && it.syncStatus in PENDING_UPLOAD }
         val failedUploadCount: Int get() = poles.count { it.skipReason == null && it.syncStatus in REJECTED_UPLOAD }
-        val segmentLabel: String?
-            get() = poles.mapNotNull { it.identification?.segmentLabel }.distinct().singleOrNull()
+        val routeTitle: String?
+            get() = routeTitle(poles.map { it.identification })
+        val isMultiSegment: Boolean get() = isMultiSegment(poles.map { it.identification })
 
         fun countOf(observation: Observation) = poles.count { it.skipReason == null && it.settledStatus == observation }
 

@@ -69,17 +69,25 @@ internal fun SurveyConfirmationCard(
     onRequestAuthorizationHeader: suspend () -> String? = { null },
     expanded: Boolean = true,
     onExpand: () -> Unit = {},
+    routeLabel: String? = null,
 ) {
     val seen = row.observation ?: return
     val confirmed = row.confirmedStatus
     val choiceState = rememberSaveableStateHolder()
     LuxCard(modifier = Modifier.testTag("confirm_card_${row.poleId}")) {
         if (confirmed != null) {
-            ConfirmedRow(row, confirmed, canEdit, onChange, onRequestAuthorizationHeader)
+            ConfirmedRow(row, confirmed, canEdit, onChange, onRequestAuthorizationHeader, routeLabel)
             return@LuxCard
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SurveyPoleHeader(row, seen, canPlayVideo = true, onRequestAuthorizationHeader, showThumbnail = !expanded)
+            SurveyPoleHeader(
+                row,
+                seen,
+                canPlayVideo = true,
+                onRequestAuthorizationHeader,
+                showThumbnail = !expanded,
+                routeLabel = routeLabel,
+            )
             if (!expanded) {
                 LuxTextButton(text = "Kiểm tra cột này", onClick = onExpand)
                 return@Column
@@ -102,10 +110,13 @@ internal fun SurveyConfirmationCard(
 }
 
 @Composable
-internal fun SurveyMatchRow(row: PoleListRowState) {
+internal fun SurveyMatchRow(
+    row: PoleListRowState,
+    routeLabel: String? = null,
+) {
     val seen = row.observation ?: return
     Box(modifier = Modifier.padding(Spacing.md).testTag("match_card_${row.poleId}")) {
-        SurveyPoleHeader(row, seen, canPlayVideo = false, thumbSize = 56.dp)
+        SurveyPoleHeader(row, seen, canPlayVideo = false, thumbSize = 56.dp, routeLabel = routeLabel)
     }
 }
 
@@ -118,12 +129,13 @@ private fun SurveyPoleHeader(
     onRequestAuthorizationHeader: suspend () -> String? = { null },
     thumbSize: Dp = 88.dp,
     showThumbnail: Boolean = true,
+    routeLabel: String? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         if (showThumbnail) MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader, thumbSize)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
-                text = row.position?.let { "Cột $it · ${row.displayCode}" } ?: row.displayCode,
+                text = poleReference(row.position, row.displayCode, routeLabel),
                 style = MaterialTheme.typography.titleMedium,
             )
             FlowRow(
@@ -189,12 +201,13 @@ private fun ConfirmedRow(
     canEdit: Boolean,
     onChange: () -> Unit,
     onRequestAuthorizationHeader: suspend () -> String?,
+    routeLabel: String?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         MediaThumbnail(row, canPlayVideo = true, onRequestAuthorizationHeader, size = 48.dp)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(
-                text = row.position?.let { "Cột $it · ${row.displayCode}" } ?: row.displayCode,
+                text = poleReference(row.position, row.displayCode, routeLabel),
                 style = MaterialTheme.typography.titleSmall,
             )
             StatusBadge(
