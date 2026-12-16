@@ -110,12 +110,13 @@ sealed interface Routes {
     }
 
     data object PoleGpsMeasure : Routes {
-        override val route = "work-order/{workOrderId}/pole-gps/{poleId}"
+        override val route = "work-order/{workOrderId}/pole-gps/{poleId}?source={source}"
 
         fun createRoute(
             workOrderId: String,
             poleId: String,
-        ) = "work-order/$workOrderId/pole-gps/$poleId"
+            source: String? = null,
+        ) = "work-order/$workOrderId/pole-gps/$poleId" + (source?.let { "?source=$it" } ?: "")
     }
 
     data object PoleGpsPdfViewer : Routes {

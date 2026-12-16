@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -38,6 +39,7 @@ import coil.compose.AsyncImage
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
+import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxConfirmDialog
@@ -67,6 +69,7 @@ private val SAMPLE_TIME_FORMAT: DateTimeFormatter =
 fun PoleGpsMeasureRoute(
     onBack: () -> Unit,
     viewModel: PoleGpsMeasureViewModel = hiltViewModel(),
+    initialSource: String? = null,
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -201,6 +204,24 @@ fun PoleGpsMeasureRoute(
                 permissionsLauncher.launch(
                     arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION),
                 )
+            }
+        }
+    }
+
+    var sourceStarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(initialSource) {
+        if (sourceStarted || draft != null || photoSource != null) return@LaunchedEffect
+        when (initialSource) {
+            POLE_GPS_SOURCE_CAMERA -> {
+                sourceStarted = true
+                photoSource = PhotoSource.CAMERA
+                requestPermissionsAndStart()
+            }
+            POLE_GPS_SOURCE_GALLERY -> {
+                sourceStarted = true
+                photoSource = PhotoSource.GALLERY
+                viewModel.onPermissionGranted()
+                launchGallery()
             }
         }
     }
@@ -389,7 +410,7 @@ fun PoleGpsMeasureRoute(
                 dismissLabel = "Bỏ ảnh",
             )
         }
-    } else if (photoSource == null && draft == null) {
+    } else if (photoSource == null && draft == null && initialSource == null) {
         PhotoSourceChooser(
             onBack = onBack,
             onCamera = {
@@ -407,7 +428,12 @@ fun PoleGpsMeasureRoute(
             state = state,
             onBack = onBack,
             onRetryPermission = if (fromGallery) ::launchGallery else ::retryPermissions,
-            openingLabel = if (fromGallery) "Đang mở thư viện ảnh..." else "Đang mở camera...",
+            openingLabel =
+                if (fromGallery || initialSource == POLE_GPS_SOURCE_GALLERY) {
+                    "Đang mở thư viện ảnh..."
+                } else {
+                    "Đang mở camera..."
+                },
         )
         galleryError?.let { message ->
             LuxConfirmDialog(
@@ -423,6 +449,39 @@ fun PoleGpsMeasureRoute(
 }
 
 private enum class PhotoSource { CAMERA, GALLERY }
+
+const val POLE_GPS_SOURCE_CAMERA = "camera"
+const val POLE_GPS_SOURCE_GALLERY = "gallery"
+
+private const val GALLERY_ORIGINAL_NOTE =
+    "Ảnh thư viện phải là ảnh gốc có vị trí GPS. Ảnh gửi qua ứng dụng chat thường đã mất vị trí."
+
+@Composable
+fun PoleGpsSourceSheet(
+    poleLabel: String,
+    onDismiss: () -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+) {
+    LuxBottomSheet(
+        title = "Đo GPS cột $poleLabel",
+        onDismiss = onDismiss,
+        contentModifier = Modifier.testTag("pole_gps_source_sheet"),
+    ) {
+        Text(
+            text = "Lấy vị trí cột từ ảnh chụp mới hoặc từ ảnh gốc có sẵn trong máy.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PrimaryButton(text = "Chụp ảnh", onClick = onCamera, branded = true, modifier = Modifier.fillMaxWidth())
+        LuxSecondaryButton(text = "Chọn từ thư viện", onClick = onGallery, modifier = Modifier.fillMaxWidth())
+        Text(
+            text = GALLERY_ORIGINAL_NOTE,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 @Composable
 private fun PhotoSourceChooser(
@@ -453,7 +512,7 @@ private fun PhotoSourceChooser(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Ảnh thư viện phải là ảnh gốc có vị trí GPS. Ảnh gửi qua ứng dụng chat thường đã mất vị trí.",
+                text = GALLERY_ORIGINAL_NOTE,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
