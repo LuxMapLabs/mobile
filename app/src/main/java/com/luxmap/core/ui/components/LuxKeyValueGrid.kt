@@ -26,6 +26,7 @@ data class LuxKeyValue(
     val value: String,
     val note: String? = null,
     val noteColor: Color? = null,
+    val wide: Boolean = false,
 )
 
 private val MinCellWidth = 96.dp
@@ -45,21 +46,50 @@ internal fun keyValueColumns(
     return columns
 }
 
+internal fun keyValueRows(
+    items: List<LuxKeyValue>,
+    columns: Int,
+): List<List<LuxKeyValue>> {
+    val rows = mutableListOf<List<LuxKeyValue>>()
+    var current = mutableListOf<LuxKeyValue>()
+    for (item in items) {
+        if (item.wide) {
+            if (current.isNotEmpty()) rows += current
+            rows += listOf(item)
+            current = mutableListOf()
+        } else {
+            current += item
+            if (current.size == columns) {
+                rows += current
+                current = mutableListOf()
+            }
+        }
+    }
+    if (current.isNotEmpty()) rows += current
+    return rows
+}
+
 @Composable
 fun LuxKeyValueGrid(
     items: List<LuxKeyValue>,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val columns = keyValueColumns(LocalDensity.current.fontScale, maxWidth)
+        val columns =
+            keyValueColumns(LocalDensity.current.fontScale, maxWidth)
+                .coerceAtMost(items.count { !it.wide }.coerceAtLeast(1))
         val singleColumn = columns == 1
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            items.chunked(columns).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(CellGap)) {
-                    row.forEach { item ->
-                        KeyValueCell(item = item, wrap = singleColumn, modifier = Modifier.weight(1f))
+            keyValueRows(items, columns).forEach { row ->
+                if (row.size == 1 && row.single().wide) {
+                    KeyValueCell(item = row.single(), wrap = true, modifier = Modifier.fillMaxWidth())
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CellGap)) {
+                        row.forEach { item ->
+                            KeyValueCell(item = item, wrap = singleColumn, modifier = Modifier.weight(1f))
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -114,7 +144,7 @@ private fun LuxKeyValueGridPreview() {
             LuxKeyValueGrid(
                 items =
                     listOf(
-                        LuxKeyValue("Tuyến", "LB-SEG, Phước Long"),
+                        LuxKeyValue("Tuyến", "LB-SEG, Phước Long", wide = true),
                         LuxKeyValue("Hạn xử lý", "16/12/2026", "Hạn hôm nay", LuxTheme.colors.dueToday),
                         LuxKeyValue("Lịch kiểm tra", "13/12/2026", "Đã qua lịch", LuxTheme.colors.dueOverdue),
                         LuxKeyValue("Mã lệnh", "WO-0023"),

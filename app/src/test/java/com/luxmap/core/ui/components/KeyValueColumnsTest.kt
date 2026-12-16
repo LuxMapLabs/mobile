@@ -19,4 +19,20 @@ class KeyValueColumnsTest {
         assertEquals(1, keyValueColumns(1.0f, 190.dp))
         assertEquals(3, keyValueColumns(1.0f, 312.dp))
     }
+
+    @Test
+    fun `a wide item takes a row of its own and the others keep their columns`() {
+        val route = LuxKeyValue("Tuyến", "LB-SEG, Phước Long", wide = true)
+        val due = LuxKeyValue("Hạn xử lý", "16/12/2026")
+        val schedule = LuxKeyValue("Lịch kiểm tra", "13/12/2026")
+        val stage = LuxKeyValue("Giai đoạn", "Kiểm tra")
+        assertEquals(
+            listOf(listOf(route), listOf(due, schedule), listOf(stage)),
+            keyValueRows(listOf(route, due, schedule, stage), 2),
+        )
+        assertEquals(
+            listOf(listOf(due), listOf(route), listOf(schedule, stage)),
+            keyValueRows(listOf(due, route, schedule, stage), 2),
+        )
+    }
 }
