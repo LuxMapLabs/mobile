@@ -192,6 +192,58 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `returning to Home with a schedule shown refreshes it without showing Loading again`() =
+        runTest {
+            val first = summaryItem("R1", "repair").copy(woStatus = "in_progress")
+            val second = summaryItem("R2", "repair").copy(woStatus = "in_progress")
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany listOf(flowOf(homeData(first)), flowOf(homeData(second)))
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                awaitItem() as HomeUiState.Success
+                viewModel.onResume()
+                viewModel.onResume()
+                val refreshed = awaitItem() as HomeUiState.Success
+                assertEquals(listOf("R2"), refreshed.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+            }
+        }
+
+    @Test
+    fun `a failed refresh on return keeps the schedule already shown`() =
+        runTest {
+            val repair = summaryItem("R1", "repair").copy(woStatus = "in_progress")
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany
+                listOf(flowOf(homeData(repair)), flow { throw IOException("offline") })
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                awaitItem() as HomeUiState.Success
+                viewModel.onResume()
+                viewModel.onResume()
+                expectNoEvents()
+                assertTrue(viewModel.uiState.value is HomeUiState.Success)
+            }
+        }
+
+    @Test
     fun `emits Success when the API only returns survey and pole gps work orders`() =
         runTest {
             val repository = mockk<HomeRepository>()
@@ -309,7 +361,6 @@ class HomeViewModelTest {
                 assertEquals(HomeUiState.Loading, awaitItem())
                 awaitItem()
                 viewModel.retry()
-                assertEquals(HomeUiState.Loading, awaitItem())
                 assertEquals(
                     mapOf("WO-1" to CompletionSyncState.FAILED),
                     (awaitItem() as HomeUiState.Success).completionSyncStates,
@@ -616,7 +667,6 @@ class HomeViewModelTest {
                 assertEquals(historySavedAt, bothSaved.lastSyncedAt)
 
                 viewModel.retry()
-                assertEquals(HomeUiState.Loading, awaitItem())
                 val historySaved = awaitItem() as HomeUiState.Success
                 assertTrue(historySaved.isStale)
                 assertEquals(historySavedAt, historySaved.lastSyncedAt)
@@ -763,7 +813,6 @@ class HomeViewModelTest {
                 assertEquals(1, first.schedule.countOn(LocalDate.of(2026, 12, 10)))
 
                 viewModel.retry()
-                assertEquals(HomeUiState.Loading, awaitItem())
                 val reloaded = awaitItem() as HomeUiState.Success
                 assertEquals(0, reloaded.schedule.countOn(LocalDate.of(2026, 12, 10)))
                 assertEquals(listOf("R1"), reloaded.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })

@@ -40,11 +40,12 @@ class HistoryViewModel
 
         private fun load() {
             loadJob?.cancel()
-            _uiState.value = HistoryUiState.Loading
+            if (_uiState.value !is HistoryUiState.Success) _uiState.value = HistoryUiState.Loading
             loadJob =
                 viewModelScope.launch {
                     repository.observeHistory()
                         .catch { e ->
+                            if (_uiState.value is HistoryUiState.Success) return@catch
                             _uiState.value =
                                 HistoryUiState.Error(
                                     message = e.message ?: "Không tải được lịch sử",

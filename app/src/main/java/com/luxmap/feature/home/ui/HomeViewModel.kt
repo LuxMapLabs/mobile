@@ -112,7 +112,7 @@ class HomeViewModel
 
         private fun load() {
             loadJob?.cancel()
-            _uiState.value = HomeUiState.Loading
+            if (_uiState.value !is HomeUiState.Success) _uiState.value = HomeUiState.Loading
             loadJob =
                 viewModelScope.launch {
                     combine(
@@ -120,6 +120,7 @@ class HomeViewModel
                         completionRepository.observeCompletionSyncStates(),
                     ) { (data, closed), syncStates -> Triple(data, closed, syncStates) }
                         .catch { e ->
+                            if (_uiState.value is HomeUiState.Success) return@catch
                             _uiState.value =
                                 HomeUiState.Error(
                                     message = e.message ?: "Không tải được dữ liệu",
