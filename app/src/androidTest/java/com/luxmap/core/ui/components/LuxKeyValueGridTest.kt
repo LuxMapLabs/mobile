@@ -39,7 +39,11 @@ class LuxKeyValueGridTest {
         }
     }
 
-    private fun top(text: String) = composeRule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+    private fun top(text: String) =
+        composeRule
+            .onNodeWithText(text, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+            .top
 
     private fun layoutOf(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
