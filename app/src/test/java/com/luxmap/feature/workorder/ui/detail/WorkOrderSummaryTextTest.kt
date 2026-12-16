@@ -16,13 +16,13 @@ class WorkOrderSummaryTextTest {
         assertEquals("Lệnh sửa chữa", workOrderHeaderTitle(WorkOrderTaskKind.REPAIR))
         assertEquals("Lệnh kiểm tra", workOrderHeaderTitle(WorkOrderTaskKind.INSPECTION))
         assertEquals("Lệnh khảo sát", workOrderHeaderTitle(WorkOrderTaskKind.SURVEY))
-        assertEquals("Lệnh đo GPS cột", workOrderHeaderTitle(WorkOrderTaskKind.POLE_GPS_UPDATE))
+        assertEquals("Lệnh vị trí & đèn", workOrderHeaderTitle(WorkOrderTaskKind.POLE_GPS_UPDATE))
     }
 
     @Test
     fun `schedule label per kind`() {
         assertEquals("Lịch sửa chữa", workOrderScheduleLabel(WorkOrderTaskKind.REPAIR))
-        assertEquals("Lịch đo GPS", workOrderScheduleLabel(WorkOrderTaskKind.POLE_GPS_UPDATE))
+        assertEquals("Lịch vị trí & đèn", workOrderScheduleLabel(WorkOrderTaskKind.POLE_GPS_UPDATE))
     }
 
     @Test

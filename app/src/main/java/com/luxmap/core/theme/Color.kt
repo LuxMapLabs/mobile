@@ -196,7 +196,7 @@ fun WorkOrderTaskKind.label(): String =
         WorkOrderTaskKind.INSPECTION -> "Kiểm tra"
         WorkOrderTaskKind.REPAIR -> "Sửa chữa"
         WorkOrderTaskKind.SURVEY -> "Khảo sát"
-        WorkOrderTaskKind.POLE_GPS_UPDATE -> "Cập nhật GPS cột"
+        WorkOrderTaskKind.POLE_GPS_UPDATE -> "Cập nhật vị trí và trạng thái đèn"
         WorkOrderTaskKind.MAINTENANCE -> "Bảo dưỡng"
         WorkOrderTaskKind.UNKNOWN -> "Lệnh khác"
     }

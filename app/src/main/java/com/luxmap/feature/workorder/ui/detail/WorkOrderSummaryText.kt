@@ -11,7 +11,7 @@ fun workOrderHeaderTitle(kind: WorkOrderTaskKind): String =
         WorkOrderTaskKind.REPAIR -> "Lệnh sửa chữa"
         WorkOrderTaskKind.INSPECTION -> "Lệnh kiểm tra"
         WorkOrderTaskKind.SURVEY -> "Lệnh khảo sát"
-        WorkOrderTaskKind.POLE_GPS_UPDATE -> "Lệnh đo GPS cột"
+        WorkOrderTaskKind.POLE_GPS_UPDATE -> "Lệnh vị trí & đèn"
         WorkOrderTaskKind.MAINTENANCE -> "Lệnh bảo dưỡng"
         WorkOrderTaskKind.UNKNOWN -> "Chi tiết lệnh"
     }
@@ -19,7 +19,7 @@ fun workOrderHeaderTitle(kind: WorkOrderTaskKind): String =
 fun workOrderScheduleLabel(kind: WorkOrderTaskKind): String =
     when (kind) {
         WorkOrderTaskKind.REPAIR -> "Lịch sửa chữa"
-        WorkOrderTaskKind.POLE_GPS_UPDATE -> "Lịch đo GPS"
+        WorkOrderTaskKind.POLE_GPS_UPDATE -> "Lịch vị trí & đèn"
         WorkOrderTaskKind.SURVEY -> "Lịch khảo sát"
         WorkOrderTaskKind.INSPECTION -> "Lịch kiểm tra"
         WorkOrderTaskKind.MAINTENANCE -> "Lịch bảo dưỡng"
