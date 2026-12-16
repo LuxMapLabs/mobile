@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -93,7 +94,8 @@ class PolePhotoResultScreenTest {
             }
         }
         composeRule.onNodeWithText("Chi tiết cột").assertExists()
-        composeRule.onNodeWithText("Cột 3 · P-0103").assertExists()
+        composeRule.onNodeWithText("Cột 3").assertExists()
+        composeRule.onNodeWithText("P-0103").assertExists()
     }
 
     @Test
@@ -646,7 +648,9 @@ class PolePhotoResultScreenTest {
         showLabelled(onWithdraw = { withdrawn = true })
 
         composeRule.onNodeWithTag("detail_withdraw").performClick()
-        composeRule.onNodeWithText("Hủy kết quả").performClick()
+        composeRule.onNode(
+            hasText("Hủy kết quả") and hasClickAction() and !hasTestTag("detail_withdraw"),
+        ).performClick()
         composeRule.runOnIdle { assertEquals(true, withdrawn) }
     }
 

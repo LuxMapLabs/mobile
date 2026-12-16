@@ -14,8 +14,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.SyncStatus
 import org.junit.Assert.assertEquals
@@ -151,14 +154,47 @@ class PoleListScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("2 tuyến · WO-21").assertExists()
-        composeRule.onNodeWithText("QL-1A · 2 cột").assertExists()
-        composeRule.onNodeWithText("ĐT-742 · 1 cột").assertExists()
+        composeRule.onNodeWithText("2 tuyến").assertExists()
+        composeRule.onNodeWithText("WO-21").assertExists()
+        composeRule.onNodeWithText("QL-1A 2/2").assertExists()
+        composeRule.onNodeWithText("ĐT-742 0/1").assertIsSelected()
+        composeRule.onNodeWithText("P1").assertDoesNotExist()
+        composeRule.onNodeWithText("P3").assertExists()
         composeRule.onNodeWithText("Danh sách cột").assertDoesNotExist()
 
         composeRule.onNodeWithTag("capture_next_pole").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
-        composeRule.onNodeWithText("Cột 1/1 · ĐT-742").assertIsDisplayed()
+        composeRule.onNodeWithText("Cột 1/1, tuyến ĐT-742").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_route_chip_shows_only_the_poles_of_that_route() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-21",
+                    state =
+                        PoleListUiState.Success(
+                            poles =
+                                listOf(
+                                    routed("P1", 1, "SEG-001", "QL-1A"),
+                                    routed("P2", 2, "SEG-001", "QL-1A"),
+                                    routed("P3", 1, "SEG-003", "ĐT-742"),
+                                ),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("QL-1A 0/2").assertIsSelected()
+        composeRule.onNodeWithText("P3").assertDoesNotExist()
+        composeRule.onNodeWithText("ĐT-742 0/1").performClick()
+        composeRule.onNodeWithText("P3").assertExists()
+        composeRule.onNodeWithText("P1").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("capture_next_pole").performClick()
+        composeRule.onNodeWithText("QL-1A 0/2").assertIsSelected()
     }
 
     @Test
@@ -174,7 +210,8 @@ class PoleListScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("QL-1A · WO-1").assertExists()
+        composeRule.onNodeWithText("QL-1A").assertExists()
+        composeRule.onNodeWithText("WO-1").assertExists()
         composeRule.onNodeWithText("Danh sách cột").assertExists()
     }
 
@@ -438,7 +475,7 @@ class PoleListScreenTest {
         }
         composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
         composeRule.onNodeWithText("Còn 1 cột chưa khảo sát").assertExists()
-        composeRule.onNodeWithTag("capture_next_pole").assertTextEquals("Chụp cột tiếp theo · POLE-2")
+        composeRule.onNodeWithTag("capture_next_pole").assertTextEquals("Chụp cột tiếp theo POLE-2")
         composeRule.onNodeWithTag("open_survey_summary").assertDoesNotExist()
         assertEquals(false, opened)
 
@@ -470,7 +507,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithTag("remaining_poles_hint").assertDoesNotExist()
+        composeRule.onNodeWithText("cột chưa khảo sát", substring = true).assertDoesNotExist()
         composeRule.onNodeWithTag("open_survey_summary").assertIsEnabled().performClick()
         assertEquals(true, opened)
     }
@@ -933,9 +970,49 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNode(hasText("POLE-1") and hasClickAction()).performClick()
-        composeRule.onNodeWithText("Bằng chứng · POLE-1").assertExists()
-        composeRule.onNodeWithText("Lúc chụp · Sáng").assertExists()
+        composeRule.onNodeWithText("Bằng chứng cột POLE-1").assertExists()
+        composeRule.onNodeWithText("Lúc chụp: Sáng").assertExists()
         composeRule.onNodeWithText("Chụp lại ảnh").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertExists()
+    }
+
+    @Test
+    fun a_long_route_only_builds_the_rows_on_screen() {
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(poles = (1..120).map { pole(poleId = "POLE-$it", position = it) }),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("POLE-120").assertDoesNotExist()
+        composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("POLE-120")
+        composeRule.onNodeWithText("POLE-120").assertExists()
+    }
+
+    @Test
+    fun the_chip_of_a_route_picked_by_the_app_is_scrolled_into_view() {
+        val done = { id: String, segment: Int ->
+            routed(id, 1, "SEG-$segment", "Tuyến số $segment")
+                .copy(serverPhotoId = "PH-$id", syncStatus = SyncStatus.DONE, observation = Observation.ON)
+        }
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-9",
+                    state =
+                        PoleListUiState.Success(
+                            poles = (1..8).map { done("P$it", it) } + routed("P9", 1, "SEG-9", "Tuyến số 9"),
+                        ),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Tuyến số 9 0/1").assertIsSelected().assertIsDisplayed()
     }
 }

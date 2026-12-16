@@ -2,13 +2,13 @@ package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.components.BottomActionBar
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
@@ -50,7 +51,6 @@ import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.LuxTextButton
-import com.luxmap.core.ui.components.PrimaryButton
 
 @Composable
 fun PoleSurveySummaryRoute(
@@ -137,11 +137,11 @@ fun PoleSurveySummaryScreen(
                     "Quay lại danh sách để chụp lại hoặc bỏ qua cột."
             },
             state.awaitingAiCount.takeIf { it > 0 }?.let {
-                "Chờ AI · $it cột. Bạn vẫn gửi khảo sát được trong khi chờ."
+                "$it cột đang chờ AI. Bạn vẫn gửi khảo sát được trong khi chờ."
             },
         )
     val listState = rememberLazyListState()
-    val firstDisputedIndex = (if (canReopen) 1 else 0) + (if (notes.isNotEmpty()) 1 else 0) + failedLux.size + 1
+    val firstDisputedIndex = 1 + (if (canReopen) 1 else 0) + (if (notes.isNotEmpty()) 1 else 0) + failedLux.size + 1
     var lastUnconfirmed by remember { mutableIntStateOf(state.unconfirmedCount) }
     LaunchedEffect(state.unconfirmedCount) {
         if (state.unconfirmedCount < lastUnconfirmed) {
@@ -154,7 +154,7 @@ fun PoleSurveySummaryScreen(
         lastUnconfirmed = state.unconfirmedCount
     }
     Scaffold(
-        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, subtitle = state.routeTitle) },
+        topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, titleMaxLines = 1) },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         bottomBar = {
             SummaryBottomBar(
@@ -177,95 +177,115 @@ fun PoleSurveySummaryScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(padding).testTag("pole_survey_summary"),
-            contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+            contentPadding = PaddingValues(bottom = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            item { PoleListOverview(state) }
             if (canReopen) {
                 item {
-                    LuxBanner(
-                        message =
-                            if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
-                                "Khảo sát xung đột với trạng thái trên máy chủ. Về danh sách cột để kiểm tra."
-                            } else {
-                                "Chưa gửi được khảo sát. Về danh sách cột để mở lại tuyến."
-                            },
-                        tone = LuxBannerTone.WARNING,
-                    )
+                    Gutter {
+                        LuxBanner(
+                            message =
+                                if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
+                                    "Khảo sát xung đột với trạng thái trên máy chủ. Về danh sách cột để kiểm tra."
+                                } else {
+                                    "Chưa gửi được khảo sát. Về danh sách cột để mở lại tuyến."
+                                },
+                            tone = LuxBannerTone.WARNING,
+                        )
+                    }
                 }
             }
             if (notes.isNotEmpty()) {
                 item {
-                    LuxBanner(
-                        title = "Lưu ý",
-                        message = notes.joinToString("\n") { if (notes.size > 1) "• $it" else it },
-                        tone = if (rejected.isNotEmpty()) LuxBannerTone.WARNING else LuxBannerTone.INFO,
-                        modifier = Modifier.testTag("summary_notes"),
-                    )
+                    Gutter {
+                        LuxBanner(
+                            title = "Lưu ý",
+                            message = notes.joinToString("\n") { if (notes.size > 1) "• $it" else it },
+                            tone = if (rejected.isNotEmpty()) LuxBannerTone.WARNING else LuxBannerTone.INFO,
+                            modifier = Modifier.testTag("summary_notes"),
+                        )
+                    }
                 }
             }
             items(failedLux, key = { "lux_${it.poleId}" }) { row ->
-                LuxCard {
-                    Text("${row.displayCode} · Số lux chưa gửi được", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Bạn có thể thử đồng bộ lại hoặc ghi lý do gửi báo cáo thiếu số đo này.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    LuxTextButton(
-                        text = "Gửi thiếu số đo",
-                        enabled = row.localMediaId != null,
-                        onClick = {
-                            waiverReason = ""
-                            waivingMediaId = row.localMediaId
-                        },
-                    )
+                Gutter {
+                    LuxCard {
+                        Text(
+                            "Số lux của ${row.displayCode} chưa gửi được",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            "Bạn có thể thử đồng bộ lại hoặc ghi lý do gửi báo cáo thiếu số đo này.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        LuxTextButton(
+                            text = "Gửi thiếu số đo",
+                            enabled = row.localMediaId != null,
+                            onClick = {
+                                waiverReason = ""
+                                waivingMediaId = row.localMediaId
+                            },
+                        )
+                    }
                 }
             }
             if (disputed.isNotEmpty()) {
                 item {
                     val settled = disputed.size - state.unconfirmedCount
-                    LuxSectionHeader(title = "Cần xử lý · đã xác nhận $settled/${disputed.size}")
-                    Text(
-                        text = "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Xác nhận.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(Modifier.padding(horizontal = Spacing.lg)) {
+                        LuxSectionHeader(title = "Cần xử lý", count = disputed.size)
+                        Text(
+                            text =
+                                "Đã xác nhận $settled/${disputed.size}. " +
+                                    "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Xác nhận.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 items(disputed, key = { it.poleId }) { row ->
-                    SurveyConfirmationCard(
-                        row = row,
-                        canEdit = !state.isCompleted,
-                        onConfirm = { status, note -> row.localMediaId?.let { onConfirmStatus(it, status, note) } },
-                        onChange = {
-                            expandedPoleId = row.poleId
-                            row.localMediaId?.let(onChangeStatus)
-                        },
-                        onRetake = { onRetake(row.poleId, row.mediaType) },
-                        onRequestAuthorizationHeader = onRequestAuthorizationHeader,
-                        expanded = row.poleId == activePoleId,
-                        onExpand = { expandedPoleId = row.poleId },
-                        routeLabel = state.routeLabelOf(row),
-                    )
+                    Gutter {
+                        SurveyConfirmationCard(
+                            row = row,
+                            canEdit = !state.isCompleted,
+                            onConfirm = { status, note -> row.localMediaId?.let { onConfirmStatus(it, status, note) } },
+                            onChange = {
+                                expandedPoleId = row.poleId
+                                row.localMediaId?.let(onChangeStatus)
+                            },
+                            onRetake = { onRetake(row.poleId, row.mediaType) },
+                            onRequestAuthorizationHeader = onRequestAuthorizationHeader,
+                            expanded = row.poleId == activePoleId,
+                            onExpand = { expandedPoleId = row.poleId },
+                            routeLabel = state.routeLabelOf(row),
+                        )
+                    }
                 }
-            }
-            item {
-                LuxSectionHeader(title = overviewTitle(state))
-                PoleListOverview(state)
             }
             if (matching.isNotEmpty()) {
                 item {
-                    MatchGroupHeader(
-                        count = matching.size,
-                        expanded = showMatching,
-                        onToggle = { showMatching = !showMatching },
-                    )
+                    Gutter {
+                        MatchGroupHeader(
+                            count = matching.size,
+                            expanded = showMatching,
+                            onToggle = { showMatching = !showMatching },
+                        )
+                    }
                 }
                 if (showMatching) {
                     item {
-                        LuxCard(contentPadding = PaddingValues(0.dp)) {
-                            Column {
-                                matching.forEachIndexed { index, row ->
-                                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    SurveyMatchRow(row, routeLabel = state.routeLabelOf(row))
+                        Gutter {
+                            LuxCard(contentPadding = PaddingValues(0.dp)) {
+                                Column {
+                                    matching.forEachIndexed { index, row ->
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant,
+                                            )
+                                        }
+                                        SurveyMatchRow(row, routeLabel = state.routeLabelOf(row))
+                                    }
                                 }
                             }
                         }
@@ -325,25 +345,13 @@ private fun SummaryBottomBar(
     onClick: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (hint != null) {
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
-                )
-            }
-            PrimaryButton(
-                text = text,
-                onClick = onClick,
-                enabled = enabled,
-                branded = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
-            )
-        }
+        BottomActionBar(ctaText = text, onCtaClick = onClick, ctaEnabled = enabled, progressText = hint)
     }
+}
+
+@Composable
+private fun Gutter(content: @Composable () -> Unit) {
+    Box(Modifier.padding(horizontal = Spacing.lg)) { content() }
 }
 
 @Composable
@@ -365,7 +373,7 @@ private fun MatchGroupHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Khớp AI · $count cột",
+            text = "Khớp AI: $count cột",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f),
         )

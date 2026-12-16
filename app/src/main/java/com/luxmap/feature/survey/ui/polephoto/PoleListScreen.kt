@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -71,21 +73,22 @@ import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
+import com.luxmap.core.ui.components.BottomActionBar
+import com.luxmap.core.ui.components.BottomActionSecondary
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
-import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
+import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
-import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PoleIdentificationDetails
-import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.components.luxRowGroupItem
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.delay
 
@@ -161,10 +164,12 @@ fun PoleListScreen(
     var savedPoleToAnnounce by rememberSaveable { mutableStateOf<String?>(null) }
     var viewingPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastCaptureMethod by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
+    var selectedRouteKey by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
 
     fun canReuseCaptureMethod(pole: PoleListRowState) = !pole.isMissingLocation && lastCaptureMethod != null
 
     fun captureNext(pole: PoleListRowState) {
+        selectedRouteKey = pole.identification?.segmentId ?: OFF_ROUTE_LABEL
         when {
             !canReuseCaptureMethod(pole) -> reportMethodSheetPoleId = pole.poleId
             lastCaptureMethod == "video" -> onCaptureVideo(pole.poleId, PoleVideoCaptureSource.CAMERA)
@@ -196,15 +201,10 @@ fun PoleListScreen(
             savedNotice = null
         }
     }
-    val routeTitle = (state as? PoleListUiState.Success)?.routeTitle
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         topBar = {
-            LuxChildTopBar(
-                title = "Khảo sát cột đèn",
-                onBack = onBack,
-                subtitle = listOfNotNull(routeTitle, workOrderId).joinToString(" · "),
-            )
+            LuxChildTopBar(title = "Khảo sát cột đèn", onBack = onBack, titleMaxLines = 1)
         },
         bottomBar = {
             if (state is PoleListUiState.Success) {
@@ -253,16 +253,37 @@ fun PoleListScreen(
                             } else {
                                 listOf(RouteSegment(null, "Danh sách cột", state.poles))
                             }
+                        val nextRouteKey =
+                            routes.firstOrNull {
+                                    route ->
+                                route.items.any { it.poleId == nextPoleId }
+                            }?.key
+                        LaunchedEffect(nextRouteKey) {
+                            if (nextRouteKey != null) selectedRouteKey = nextRouteKey
+                        }
+                        val shownRoutes =
+                            if (state.isMultiSegment) {
+                                listOf(routes.firstOrNull { it.key == selectedRouteKey } ?: routes.first())
+                            } else {
+                                routes
+                            }
                         Column(Modifier.fillMaxSize()) {
-                            RouteProgressStrip(state)
+                            RouteProgressStrip(state, workOrderId)
+                            if (state.isMultiSegment) {
+                                RouteChips(
+                                    routes = routes,
+                                    selectedKey = shownRoutes.first().key,
+                                    onSelect = { selectedRouteKey = it },
+                                )
+                            }
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
-                                verticalArrangement = Arrangement.spacedBy(Spacing.md),
                             ) {
                                 if (state.isStale) {
                                     item {
                                         LuxBanner(
+                                            modifier = Modifier.padding(bottom = Spacing.md),
                                             message =
                                                 "Đang xem danh sách cột đã lưu trên máy, " +
                                                     "có thể chưa phải bản mới nhất",
@@ -273,6 +294,7 @@ fun PoleListScreen(
                                 if (state.submissionStatus.canRequestReopen) {
                                     item {
                                         LuxBanner(
+                                            modifier = Modifier.padding(bottom = Spacing.md),
                                             message =
                                                 if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
                                                     "Khảo sát xung đột với trạng thái trên máy chủ. " +
@@ -285,20 +307,18 @@ fun PoleListScreen(
                                         )
                                     }
                                 }
-                                for (route in routes) {
-                                    item(key = "route:${route.segmentId}") {
-                                        LuxSectionHeader(
-                                            title =
-                                                if (state.isMultiSegment) {
-                                                    "${route.label} · ${route.items.size} cột"
-                                                } else {
-                                                    route.label
-                                                },
-                                        )
+                                for (route in shownRoutes) {
+                                    if (!state.isMultiSegment) {
+                                        item(key = "route:${route.segmentId}") {
+                                            LuxSectionHeader(
+                                                title = route.label,
+                                                modifier = Modifier.padding(bottom = Spacing.sm),
+                                            )
+                                        }
                                     }
-                                    items(route.items, key = { pole -> pole.poleId }) { pole ->
-                                        val action = poleRowAction(pole, state.isCompleted)
-                                        LuxCard(contentPadding = PaddingValues(0.dp)) {
+                                    itemsIndexed(route.items, key = { _, pole -> pole.poleId }) { index, pole ->
+                                        Box(Modifier.luxRowGroupItem(index, route.items.size)) {
+                                            val action = poleRowAction(pole, state.isCompleted)
                                             PoleRow(
                                                 pole = pole,
                                                 isNext = pole.poleId == nextPoleId,
@@ -362,7 +382,7 @@ fun PoleListScreen(
         ReportMethodSheet(
             poleLabel = poleLabelOf(methodSheetPoleId),
             positionLabel =
-                progress?.let { listOfNotNull("Cột ${it.index}/${it.total}", routeLabel).joinToString(" · ") },
+                progress?.let { captureOverline(it, routeLabel) },
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
@@ -495,61 +515,41 @@ private fun PoleListBottomBar(
     onTapComplete: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            when (status) {
-                SurveySubmissionStatus.FAILED, SurveySubmissionStatus.CONFLICT ->
-                    PrimaryButton(
-                        text = if (status == SurveySubmissionStatus.CONFLICT) "Kiểm tra" else "Mở lại",
-                        onClick = onReopen,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth().testTag("reopen_survey"),
+        when (status) {
+            SurveySubmissionStatus.FAILED, SurveySubmissionStatus.CONFLICT ->
+                BottomActionBar(
+                    ctaText = if (status == SurveySubmissionStatus.CONFLICT) "Kiểm tra" else "Mở lại",
+                    onCtaClick = onReopen,
+                    ctaEnabled = true,
+                    ctaModifier = Modifier.testTag("reopen_survey"),
+                )
+            SurveySubmissionStatus.PENDING, SurveySubmissionStatus.SYNCED ->
+                BottomActionBar(
+                    ctaText = if (status == SurveySubmissionStatus.PENDING) "Đang chờ gửi" else "Đã gửi khảo sát",
+                    onCtaClick = {},
+                    ctaEnabled = false,
+                )
+            SurveySubmissionStatus.EDITING ->
+                if (nextPole != null) {
+                    BottomActionBar(
+                        ctaText = "Chụp cột tiếp theo ${nextPole.displayCode}",
+                        onCtaClick = { onCaptureNext(nextPole) },
+                        ctaEnabled = true,
+                        ctaIcon = Icons.Rounded.PhotoCamera,
+                        progressText = "Còn $remaining cột chưa khảo sát",
+                        secondaryText = "Đổi cách khảo sát".takeIf { showChangeMethod },
+                        onSecondaryClick = { onChangeMethod(nextPole) },
+                        secondaryStyle = BottomActionSecondary.Neutral,
+                        ctaModifier = Modifier.testTag("capture_next_pole"),
                     )
-                SurveySubmissionStatus.PENDING, SurveySubmissionStatus.SYNCED ->
-                    PrimaryButton(
-                        text = if (status == SurveySubmissionStatus.PENDING) "Đang chờ gửi" else "Đã gửi khảo sát",
-                        onClick = {},
-                        enabled = false,
-                        branded = true,
-                        modifier = Modifier.fillMaxWidth(),
+                } else {
+                    BottomActionBar(
+                        ctaText = "Kiểm tra & gửi",
+                        onCtaClick = onTapComplete,
+                        ctaEnabled = true,
+                        ctaModifier = Modifier.testTag("open_survey_summary"),
                     )
-                SurveySubmissionStatus.EDITING ->
-                    if (nextPole != null) {
-                        Text(
-                            text = "Còn $remaining cột chưa khảo sát",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("remaining_poles_hint"),
-                        )
-                        PrimaryButton(
-                            text = "Chụp cột tiếp theo · ${nextPole.displayCode}",
-                            onClick = { onCaptureNext(nextPole) },
-                            trailingIcon = Icons.Rounded.PhotoCamera,
-                            branded = true,
-                            modifier = Modifier.fillMaxWidth().testTag("capture_next_pole"),
-                        )
-                        if (showChangeMethod) {
-                            LuxTextButton(
-                                text = "Đổi cách khảo sát",
-                                onClick = { onChangeMethod(nextPole) },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    } else {
-                        PrimaryButton(
-                            text = "Kiểm tra & gửi",
-                            onClick = onTapComplete,
-                            branded = true,
-                            modifier = Modifier.fillMaxWidth().testTag("open_survey_summary"),
-                        )
-                    }
-            }
+                }
         }
     }
 }
@@ -713,7 +713,7 @@ private fun PoleRowMeta(pole: PoleListRowState) {
                 icon = Icons.Rounded.WbSunny,
                 text =
                     when {
-                        lux.waiverReason != null -> "Không gửi số đo · ${lux.waiverReason}"
+                        lux.waiverReason != null -> "Không gửi số đo: ${lux.waiverReason}"
                         lux.isSyncFailed -> "$value, chưa gửi được"
                         else -> value
                     },
@@ -792,5 +792,36 @@ private fun PoleNumberAvatar(
         contentAlignment = Alignment.Center,
     ) {
         Text(text = position?.toString() ?: "–", style = MaterialTheme.typography.labelLarge, color = textColor)
+    }
+}
+
+private val RouteSegment<PoleListRowState>.key: String get() = segmentId ?: OFF_ROUTE_LABEL
+
+@Composable
+private fun RouteChips(
+    routes: List<RouteSegment<PoleListRowState>>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    val chipState = rememberLazyListState()
+    val selectedIndex = routes.indexOfFirst { it.key == selectedKey }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) chipState.animateScrollToItem(selectedIndex)
+    }
+    LazyRow(
+        state = chipState,
+        modifier = Modifier.fillMaxWidth().testTag("route_chips"),
+        contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        items(routes, key = { it.key }) { route ->
+            val done = route.items.count { it.isCovered }
+            LuxFilterChip(
+                label = "${route.label} $done/${route.items.size}",
+                selected = route.key == selectedKey,
+                onClick = { onSelect(route.key) },
+                branded = true,
+            )
+        }
     }
 }

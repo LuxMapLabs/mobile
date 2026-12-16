@@ -133,7 +133,7 @@ fun ObservationActions(
             )
         }
         Text(
-            text = "Chạm để lưu ngay · tự gửi khi có mạng",
+            text = "Chạm để lưu ngay, tự gửi khi có mạng",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

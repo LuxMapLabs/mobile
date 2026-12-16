@@ -13,11 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,7 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.components.LuxSummaryCard
 
 @Composable
 internal fun PoleListOverview(
@@ -37,9 +35,13 @@ internal fun PoleListOverview(
 ) {
     val total = state.poles.size
     val done = total - state.remainingCount
-    LuxCard(modifier = modifier) {
+    LuxSummaryCard(
+        title = "Xong $done/$total cột",
+        overline = state.routeTitle,
+        overlapsTopBar = true,
+        modifier = modifier,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(text = "Xong $done/$total cột", style = MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(
                 progress = { if (total == 0) 0f else done.toFloat() / total },
                 drawStopIndicator = {},
@@ -71,44 +73,42 @@ internal fun PoleListOverview(
 @Composable
 internal fun RouteProgressStrip(
     state: PoleListUiState.Success,
+    workOrderId: String,
     modifier: Modifier = Modifier,
 ) {
     val total = state.poles.size
     val done = total - state.remainingCount
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
-        Column {
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    LuxSummaryCard(
+        title = "Xong $done/$total cột",
+        overline = state.routeTitle,
+        overlineEnd = workOrderId,
+        overlapsTopBar = true,
+        modifier = modifier,
+    ) {
+        LinearProgressIndicator(
+            progress = { if (total == 0) 0f else done.toFloat() / total },
+            drawStopIndicator = {},
+            modifier = Modifier.fillMaxWidth().testTag("route_progress"),
+        )
+        if (state.skippedCount + state.pendingUploadCount + state.failedUploadCount > 0) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Text(text = "Xong $done/$total cột", style = MaterialTheme.typography.titleMedium)
-                LinearProgressIndicator(
-                    progress = { if (total == 0) 0f else done.toFloat() / total },
-                    drawStopIndicator = {},
-                    modifier = Modifier.fillMaxWidth().testTag("route_progress"),
-                )
-                if (state.skippedCount + state.pendingUploadCount + state.failedUploadCount > 0) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        if (state.failedUploadCount > 0) {
-                            OverviewNote(
-                                text = "${state.failedUploadCount} gửi lỗi",
-                                icon = Icons.Rounded.Error,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        if (state.pendingUploadCount > 0) {
-                            OverviewNote(text = "${state.pendingUploadCount} chờ gửi", icon = Icons.Rounded.CloudUpload)
-                        }
-                        if (state.skippedCount > 0) {
-                            OverviewNote(text = "${state.skippedCount} bỏ qua", icon = Icons.Rounded.SkipNext)
-                        }
-                    }
+                if (state.failedUploadCount > 0) {
+                    OverviewNote(
+                        text = "${state.failedUploadCount} gửi lỗi",
+                        icon = Icons.Rounded.Error,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (state.pendingUploadCount > 0) {
+                    OverviewNote(text = "${state.pendingUploadCount} chờ gửi", icon = Icons.Rounded.CloudUpload)
+                }
+                if (state.skippedCount > 0) {
+                    OverviewNote(text = "${state.skippedCount} bỏ qua", icon = Icons.Rounded.SkipNext)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

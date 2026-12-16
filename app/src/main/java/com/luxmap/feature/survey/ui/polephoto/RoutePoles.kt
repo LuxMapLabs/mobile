@@ -44,11 +44,16 @@ fun <T> segmentProgressOf(
     return RouteProgress(segment.indexOf(target) + 1, segment.size)
 }
 
-fun poleReference(
+fun poleLocationLine(
     position: Int?,
-    displayCode: String,
     segmentLabel: String?,
-): String = listOfNotNull(position?.let { "Cột $it" }, displayCode, segmentLabel).joinToString(" · ")
+): String? =
+    when {
+        position != null && segmentLabel != null -> "Cột $position, tuyến $segmentLabel"
+        position != null -> "Cột $position"
+        segmentLabel != null -> "Tuyến $segmentLabel"
+        else -> null
+    }
 
 internal fun routeProgressOf(
     poles: List<PoleListItem>,
@@ -61,10 +66,3 @@ internal fun routeProgressOf(
 
 fun PoleListUiState.Success.routeLabelOf(row: PoleListRowState): String? =
     row.identification?.segmentLabel?.takeIf { isMultiSegment }
-
-fun overviewTitle(state: PoleListUiState.Success): String =
-    if (state.isMultiSegment) {
-        "Cả ${state.routeTitle} · ${state.poles.size} cột"
-    } else {
-        "Toàn tuyến · ${state.poles.size} cột"
-    }

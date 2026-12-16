@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -121,7 +123,7 @@ class VideoFrameThumbnailTest {
         composeRule.onNodeWithContentDescription("Xem video cột POLE-1").assertHasClickAction().performClick()
 
         composeRule.onNodeWithTag("video_player_dialog").assertExists()
-        composeRule.onNodeWithText("POLE-1").assertExists()
+        composeRule.onNode(hasText("POLE-1") and hasAnyAncestor(hasTestTag("video_player_dialog"))).assertExists()
         composeRule.onNodeWithContentDescription("Đóng").performClick()
         composeRule.onNodeWithTag("video_player_dialog").assertDoesNotExist()
     }
