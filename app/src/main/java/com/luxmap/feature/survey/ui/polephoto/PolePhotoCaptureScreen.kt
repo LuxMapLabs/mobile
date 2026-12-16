@@ -356,7 +356,7 @@ private fun PolePhotoPreview(
             if (fromGallery) {
                 CaptureMediaChip(Icons.Rounded.PhotoLibrary, "Ảnh từ thư viện")
             } else {
-                CaptureMediaChip(Icons.Rounded.PhotoCamera, "Ảnh · ${formatClockTime(file.lastModified())}")
+                CaptureMediaChip(Icons.Rounded.PhotoCamera, "Ảnh lúc ${formatClockTime(file.lastModified())}")
             },
         isSaving = isSaving,
         retakeLabel = retakeLabel,

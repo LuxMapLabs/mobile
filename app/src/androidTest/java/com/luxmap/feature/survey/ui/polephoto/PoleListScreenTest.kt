@@ -162,7 +162,7 @@ class PoleListScreenTest {
 
         composeRule.onNodeWithTag("capture_next_pole").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertIsDisplayed()
-        composeRule.onNodeWithText("Cột 1/1 · ĐT-742").assertIsDisplayed()
+        composeRule.onNodeWithText("Cột 1/1, tuyến ĐT-742").assertIsDisplayed()
     }
 
     @Test

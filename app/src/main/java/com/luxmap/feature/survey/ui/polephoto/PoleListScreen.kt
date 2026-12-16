@@ -376,7 +376,7 @@ fun PoleListScreen(
         ReportMethodSheet(
             poleLabel = poleLabelOf(methodSheetPoleId),
             positionLabel =
-                progress?.let { listOfNotNull("Cột ${it.index}/${it.total}", routeLabel).joinToString(" · ") },
+                progress?.let { captureOverline(it, routeLabel) },
             isMissingLocation = methodSheetPoleId in missingLocationPoleIds,
             onDismiss = { reportMethodSheetPoleId = null },
             onChoosePhoto = {
@@ -707,7 +707,7 @@ private fun PoleRowMeta(pole: PoleListRowState) {
                 icon = Icons.Rounded.WbSunny,
                 text =
                     when {
-                        lux.waiverReason != null -> "Không gửi số đo · ${lux.waiverReason}"
+                        lux.waiverReason != null -> "Không gửi số đo: ${lux.waiverReason}"
                         lux.isSyncFailed -> "$value, chưa gửi được"
                         else -> value
                     },

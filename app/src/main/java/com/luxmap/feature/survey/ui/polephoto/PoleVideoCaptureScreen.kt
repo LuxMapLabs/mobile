@@ -405,7 +405,7 @@ private fun PoleVideoPreview(
         onDispose { player.release() }
     }
 
-    val clipLength = durationMs?.let { " · ${formatClipDuration(it)}" }.orEmpty()
+    val clipLength = durationMs?.let { ", ${formatClipDuration(it)}" }.orEmpty()
     CaptureReviewScaffold(
         poleLabel = poleId,
         overline = overline,

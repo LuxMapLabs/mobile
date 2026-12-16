@@ -244,13 +244,15 @@ private fun StageChip(chip: CaptureMediaChip) {
 fun captureOverline(
     progress: RouteProgress?,
     segmentLabel: String?,
-): String? =
-    listOfNotNull(
-        progress?.let {
-            "Cột ${it.index}/${it.total}"
-        },
-        segmentLabel,
-    ).joinToString(" · ").ifEmpty { null }
+): String? {
+    val position = progress?.let { "Cột ${it.index}/${it.total}" }
+    return when {
+        position != null && segmentLabel != null -> "$position, tuyến $segmentLabel"
+        position != null -> position
+        segmentLabel != null -> "Tuyến $segmentLabel"
+        else -> null
+    }
+}
 
 fun RouteProgress?.fraction(): Float? = this?.let { if (it.total == 0) null else it.index.toFloat() / it.total }
 

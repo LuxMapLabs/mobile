@@ -39,9 +39,9 @@ class CaptureReviewScaffoldTest {
             LuxMapTheme(forceDark = true) {
                 CaptureReviewScaffold(
                     poleLabel = "LB-008",
-                    overline = captureOverline(RouteProgress(index = 5, total = 11), "Tuyến ĐX-03"),
+                    overline = captureOverline(RouteProgress(index = 5, total = 11), "ĐX-03"),
                     progress = RouteProgress(index = 5, total = 11).fraction(),
-                    chip = CaptureMediaChip(Icons.Rounded.PhotoCamera, "Ảnh · 21:47"),
+                    chip = CaptureMediaChip(Icons.Rounded.PhotoCamera, "Ảnh lúc 21:47"),
                     isSaving = isSaving,
                     retakeLabel = "Chụp lại ảnh",
                     onRetake = onRetake,
@@ -59,10 +59,10 @@ class CaptureReviewScaffoldTest {
     fun the_header_says_where_the_pole_sits_on_the_route() {
         show()
 
-        composeRule.onNodeWithText("Cột 5/11 · Tuyến ĐX-03").assertExists()
+        composeRule.onNodeWithText("Cột 5/11, tuyến ĐX-03").assertExists()
         composeRule.onNodeWithText("LB-008").assertExists()
         composeRule.onNodeWithTag("capture_route_progress").assertExists()
-        composeRule.onNodeWithText("Ảnh · 21:47").assertExists()
+        composeRule.onNodeWithText("Ảnh lúc 21:47").assertExists()
     }
 
     @Test
