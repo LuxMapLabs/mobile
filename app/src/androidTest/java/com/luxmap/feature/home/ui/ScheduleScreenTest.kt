@@ -72,7 +72,7 @@ class ScheduleScreenTest {
                     Box(modifier = if (fontScale != null) Modifier.width(360.dp) else Modifier) {
                         ScheduleScreen(
                             uiState = state,
-                            onOpenWorkOrder = { opened += it },
+                            onOpenWorkOrder = { id, _ -> opened += id },
                             onRetry = { retries++ },
                             unreadNotificationCount = 2,
                             onOpenNotifications = {},
@@ -207,7 +207,7 @@ class ScheduleScreenTest {
             LuxMapTheme {
                 ScheduleScreen(
                     uiState = success(order("WO-NEXT", "2026-12-21")),
-                    onOpenWorkOrder = {},
+                    onOpenWorkOrder = { _, _ -> },
                     onRetry = {},
                     unreadNotificationCount = 0,
                     onOpenNotifications = {},

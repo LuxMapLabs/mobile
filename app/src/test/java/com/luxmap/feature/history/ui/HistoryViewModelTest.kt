@@ -6,12 +6,14 @@ import com.luxmap.feature.history.data.HistoryRepository
 import com.luxmap.feature.history.data.HistoryResult
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -65,6 +67,48 @@ class HistoryViewModelTest {
         }
 
     @Test
+    fun `returning to History with items shown refreshes them without showing Loading again`() =
+        runTest {
+            val repository = mockk<HistoryRepository>()
+            every { repository.observeHistory() } returnsMany
+                listOf(
+                    flowOf(HistoryResult(listOf(item("WO-1")), isStale = false)),
+                    flowOf(HistoryResult(listOf(item("WO-2")), isStale = false)),
+                )
+            val viewModel = HistoryViewModel(repository)
+
+            viewModel.uiState.test {
+                assertEquals(HistoryUiState.Loading, awaitItem())
+                awaitItem() as HistoryUiState.Success
+                viewModel.onResume()
+                viewModel.onResume()
+                val refreshed = awaitItem() as HistoryUiState.Success
+                assertEquals(listOf("WO-2"), refreshed.items.map { it.workOrderId })
+            }
+        }
+
+    @Test
+    fun `a failed refresh on return keeps the history already shown`() =
+        runTest {
+            val repository = mockk<HistoryRepository>()
+            every { repository.observeHistory() } returnsMany
+                listOf(
+                    flowOf(HistoryResult(listOf(item("WO-1")), isStale = false)),
+                    flow { throw IOException("offline") },
+                )
+            val viewModel = HistoryViewModel(repository)
+
+            viewModel.uiState.test {
+                assertEquals(HistoryUiState.Loading, awaitItem())
+                val shown = awaitItem() as HistoryUiState.Success
+                viewModel.onResume()
+                viewModel.onResume()
+                expectNoEvents()
+                assertEquals(shown, viewModel.uiState.value)
+            }
+        }
+
+    @Test
     fun `emits Empty when there is no closed work order`() =
         runTest {
             val repository = mockk<HistoryRepository>()
@@ -113,9 +157,11 @@ class HistoryViewModelTest {
                 awaitItem() as HistoryUiState.Success
                 viewModel.onResume()
                 expectNoEvents()
+                verify(exactly = 1) { repository.observeHistory() }
                 viewModel.onResume()
-                assertEquals(HistoryUiState.Loading, awaitItem())
-                awaitItem() as HistoryUiState.Success
+                runCurrent()
+                expectNoEvents()
+                verify(exactly = 2) { repository.observeHistory() }
             }
         }
 

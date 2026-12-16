@@ -26,12 +26,14 @@ import androidx.compose.ui.unit.dp
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.components.LOADING_PLACEHOLDER_DELAY_MS
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxListItem
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
+import com.luxmap.core.ui.components.rememberVisibleAfter
 import com.luxmap.feature.workorder.data.WorkOrderAssetTarget
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAsset
@@ -66,8 +68,10 @@ fun MaintenanceAssetsSection(
         )
         when (state) {
             MaintenanceAssetsUiState.Loading ->
-                LuxCard(modifier = Modifier.fillMaxWidth()) {
-                    repeat(2) { LuxSkeleton(modifier = Modifier.fillMaxWidth().height(56.dp)) }
+                if (rememberVisibleAfter(LOADING_PLACEHOLDER_DELAY_MS)) {
+                    LuxCard(modifier = Modifier.fillMaxWidth()) {
+                        repeat(2) { LuxSkeleton(modifier = Modifier.fillMaxWidth().height(56.dp)) }
+                    }
                 }
             is MaintenanceAssetsUiState.Success -> {
                 if (state.isStale) {

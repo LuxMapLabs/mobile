@@ -101,9 +101,12 @@ sealed interface Routes {
     }
 
     data object WorkOrderDetail : Routes {
-        override val route = "work-order/{workOrderId}"
+        override val route = "work-order/{workOrderId}?taskKind={taskKind}"
 
-        fun createRoute(workOrderId: String) = "work-order/$workOrderId"
+        fun createRoute(
+            workOrderId: String,
+            taskKind: String? = null,
+        ) = if (taskKind == null) "work-order/$workOrderId" else "work-order/$workOrderId?taskKind=$taskKind"
     }
 
     data object PoleGpsMeasure : Routes {

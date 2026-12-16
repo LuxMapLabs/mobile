@@ -10,11 +10,12 @@ import com.luxmap.feature.workorder.polegps.data.PoleGpsDetailSync
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,6 +60,9 @@ class RealWorkOrderDetailRepositoryTest {
 
             override suspend fun clear() = saved.clear()
         }
+
+    private fun noCachedSync() = mockk<PoleGpsDetailSync>(relaxed = true) { coEvery { cached(any()) } returns null }
+
     private var startStatus: String? = null
     private val queue =
         mockk<SyncQueueManager> {
@@ -71,7 +75,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `emits the mapped detail when the backend returns 200`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { workOrdersApi.detail(WORK_ORDER_ID) } returns detailDto()
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
 
@@ -86,7 +90,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `emits null on a 404, not an Error`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { workOrdersApi.detail(WORK_ORDER_ID) } throws httpException(404)
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
 
@@ -100,7 +104,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `a non-404 HTTP error propagates instead of being treated as not-found`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { workOrdersApi.detail(WORK_ORDER_ID) } throws httpException(500)
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
 
@@ -114,7 +118,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `start returns the backend's updated detail when it accepts the request`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { workOrdersApi.start(WORK_ORDER_ID) } returns detailDto().copy(woStatus = "in_progress")
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
 
@@ -128,7 +132,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `start returns failure when the backend rejects it`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { workOrdersApi.start(WORK_ORDER_ID) } throws httpException(409)
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
 
@@ -139,7 +143,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `network failure falls back to the cached pole GPS order`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             val cached =
                 WorkOrderDetailDto(
                     workOrderId = WORK_ORDER_ID,
@@ -158,10 +162,30 @@ class RealWorkOrderDetailRepositoryTest {
         }
 
     @Test
+    fun `an order opened before shows its saved copy first and then the server copy`() =
+        runTest {
+            val workOrdersApi = mockk<WorkOrdersApi>()
+            coEvery { workOrdersApi.detail(WORK_ORDER_ID) } returns detailDto().copy(title = "saved")
+            val repository = RealWorkOrderDetailRepository(workOrdersApi, noCachedSync(), snapshots, queue)
+            repository.observeWorkOrderDetail(WORK_ORDER_ID).last()
+            coEvery { workOrdersApi.detail(WORK_ORDER_ID) } returns detailDto().copy(title = "fresh")
+
+            repository.observeWorkOrderDetail(WORK_ORDER_ID).test {
+                val saved = awaitItem()!!
+                assertEquals("saved", saved.title)
+                assertTrue(saved.isStale)
+                val fresh = awaitItem()!!
+                assertEquals("fresh", fresh.title)
+                assertFalse(fresh.isStale)
+                awaitComplete()
+            }
+        }
+
+    @Test
     fun `network failure without a cache still surfaces the error`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { workOrdersApi.detail(WORK_ORDER_ID) } throws IOException("offline")
             coEvery { sync.cached(WORK_ORDER_ID) } returns null
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
@@ -176,7 +200,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `without signal a survey opened before is started on the device and its start is queued`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { sync.cached(WORK_ORDER_ID) } returns null
             coEvery { workOrdersApi.detail(WORK_ORDER_ID) } returns detailDto()
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
@@ -204,7 +228,7 @@ class RealWorkOrderDetailRepositoryTest {
     fun `without signal an order never opened on this device still cannot be started`() =
         runTest {
             val workOrdersApi = mockk<WorkOrdersApi>()
-            val sync = mockk<PoleGpsDetailSync>(relaxed = true)
+            val sync = noCachedSync()
             coEvery { sync.cached(WORK_ORDER_ID) } returns null
             coEvery { workOrdersApi.start(WORK_ORDER_ID) } throws IOException("offline")
 
@@ -220,9 +244,9 @@ class RealWorkOrderDetailRepositoryTest {
             startStatus = "failed"
             val api = mockk<WorkOrdersApi>()
             coEvery { api.detail(WORK_ORDER_ID) } returns detailDto()
-            val repository = RealWorkOrderDetailRepository(api, mockk(relaxed = true), snapshots, queue)
+            val repository = RealWorkOrderDetailRepository(api, noCachedSync(), snapshots, queue)
 
-            val detail = repository.observeWorkOrderDetail(WORK_ORDER_ID).first()!!
+            val detail = repository.observeWorkOrderDetail(WORK_ORDER_ID).last()!!
 
             assertEquals("assigned", detail.woStatus)
             assertTrue(detail.startFailed && "start" in detail.allowedActions)
@@ -235,10 +259,10 @@ class RealWorkOrderDetailRepositoryTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.start(WORK_ORDER_ID) } returns detailDto().copy(woStatus = "in_progress")
             coEvery { api.detail(WORK_ORDER_ID) } returns detailDto().copy(woStatus = "in_progress")
-            val repository = RealWorkOrderDetailRepository(api, mockk(relaxed = true), snapshots, queue)
+            val repository = RealWorkOrderDetailRepository(api, noCachedSync(), snapshots, queue)
 
             repository.start(WORK_ORDER_ID).getOrThrow()
-            repository.observeWorkOrderDetail(WORK_ORDER_ID).first()
+            repository.observeWorkOrderDetail(WORK_ORDER_ID).last()
 
             coVerify(exactly = 2) { queue.confirmStart(WORK_ORDER_ID) }
         }
@@ -259,9 +283,9 @@ class RealWorkOrderDetailRepositoryTest {
                 assigned.copy(woStatus = "in_progress", allowedActions = listOf("complete"))
             val repository = RealWorkOrderDetailRepository(workOrdersApi, sync, snapshots, queue)
 
-            repository.observeWorkOrderDetail(WORK_ORDER_ID).first()
+            repository.observeWorkOrderDetail(WORK_ORDER_ID).last()
             repository.start(WORK_ORDER_ID)
-            val reopened = repository.observeWorkOrderDetail(WORK_ORDER_ID).first()
+            val reopened = repository.observeWorkOrderDetail(WORK_ORDER_ID).last()
 
             assertEquals("in_progress", reopened?.woStatus)
             assertEquals(false, "start" in reopened!!.allowedActions)

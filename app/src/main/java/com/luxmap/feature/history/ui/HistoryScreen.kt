@@ -48,7 +48,7 @@ import java.time.Instant
 
 @Composable
 fun HistoryRoute(
-    onOpenWorkOrder: (workOrderId: String) -> Unit,
+    onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     unreadNotificationCount: Int,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
@@ -77,7 +77,7 @@ fun HistoryRoute(
 @Composable
 fun HistoryScreen(
     uiState: HistoryUiState,
-    onOpenWorkOrder: (workOrderId: String) -> Unit,
+    onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     onRetry: () -> Unit,
     unreadNotificationCount: Int,
     onOpenNotifications: () -> Unit,
@@ -121,7 +121,7 @@ private fun HistoryContent(
     items: List<HistoryItem>,
     isStale: Boolean,
     lastSyncedAt: Instant?,
-    onOpenWorkOrder: (workOrderId: String) -> Unit,
+    onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     val filters = remember(items) { items.availableFilters() }
@@ -161,7 +161,7 @@ private fun HistoryContent(
                 }
             }
             items(visible, key = { it.workOrderId }) { item ->
-                HistoryCard(item = item, onClick = { onOpenWorkOrder(item.workOrderId) })
+                HistoryCard(item = item, onClick = { onOpenWorkOrder(item.workOrderId, item.taskKind) })
             }
         }
     }

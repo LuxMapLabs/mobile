@@ -61,7 +61,7 @@ fun ScheduleAgenda(
     scrollRequest: Int,
     syncStates: Map<String, CompletionSyncState>,
     savedAt: Instant?,
-    onOpenOrder: (String) -> Unit,
+    onOpenOrder: (workOrderId: String, taskKind: String) -> Unit,
     onJumpTo: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -132,7 +132,7 @@ private fun DayRow(
     entries: List<ScheduleEntry>,
     syncStates: Map<String, CompletionSyncState>,
     showDivider: Boolean,
-    onOpenOrder: (String) -> Unit,
+    onOpenOrder: (workOrderId: String, taskKind: String) -> Unit,
 ) {
     Column {
         if (showDivider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -190,7 +190,7 @@ private fun DayRow(
                         ScheduleOrderCard(
                             entry = entry,
                             syncState = syncStates[entry.item.workOrderId],
-                            onClick = { onOpenOrder(entry.item.workOrderId) },
+                            onClick = { onOpenOrder(entry.item.workOrderId, entry.item.taskKind) },
                         )
                     }
                 }
@@ -248,7 +248,7 @@ private fun ScheduleAgendaPreview() {
             scrollRequest = 0,
             syncStates = emptyMap(),
             savedAt = null,
-            onOpenOrder = {},
+            onOpenOrder = { _, _ -> },
             onJumpTo = {},
         )
     }
