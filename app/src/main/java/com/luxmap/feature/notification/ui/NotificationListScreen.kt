@@ -183,12 +183,11 @@ private fun NotificationSuccessContent(
     onItemClick: (NotificationListRowState) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        val unreadCount = state.items.count { !it.isRead }
         LuxSegmented(
             segments =
                 listOf(
-                    LuxSegment(NotificationFilter.ALL, "Tất cả (${state.items.size})"),
-                    LuxSegment(NotificationFilter.UNREAD, "Chưa đọc ($unreadCount)"),
+                    LuxSegment(NotificationFilter.ALL, "Tất cả (${state.total})"),
+                    LuxSegment(NotificationFilter.UNREAD, "Chưa đọc (${state.unreadCount})"),
                 ),
             selected = state.filter,
             onSelect = onFilterSelected,
