@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.LuxSpacing
 import com.luxmap.core.theme.LuxTheme
@@ -151,6 +153,7 @@ fun LuxListItem(
     overline: String? = null,
     supporting: String? = null,
     leadingIcon: ImageVector? = null,
+    leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     showChevron: Boolean = onClick != null,
     trailing: (@Composable () -> Unit)? = null,
@@ -193,6 +196,8 @@ fun LuxListItem(
                     modifier = Modifier.size(ListLeadingIconSize),
                 )
             }
+        } else {
+            leading?.invoke()
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             if (overline != null) {
@@ -227,6 +232,20 @@ fun LuxListItem(
     }
 }
 
+@Composable
+fun <T> LuxRowGroup(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    row: @Composable (T) -> Unit,
+) {
+    LuxCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
+        items.forEachIndexed { index, item ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            row(item)
+        }
+    }
+}
+
 @LuxPreviews
 @Composable
 private fun LuxContentPreview() {
@@ -244,6 +263,30 @@ private fun LuxContentPreview() {
                         StatusBadge(
                             text = WorkOrderStatus.IN_PROGRESS.label(),
                             colors = WorkOrderStatus.IN_PROGRESS.badgeColors(),
+                        )
+                    },
+                )
+            }
+            LuxRowGroup(items = listOf("LB-001", "LB-002")) { code ->
+                LuxListItem(
+                    headline = code,
+                    supporting = "Chưa chụp",
+                    leading = {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(ListLeadingBoxSize)
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        MaterialTheme.shapes.small,
+                                    ),
+                        )
+                    },
+                    onClick = {},
+                    trailing = {
+                        StatusBadge(
+                            text = AssetCondition.NORMAL.label(),
+                            colors = AssetCondition.NORMAL.badgeColors(),
                         )
                     },
                 )
