@@ -1,18 +1,27 @@
 package com.luxmap.core.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +37,34 @@ class LuxBadgeBannerTest {
             }
         }
         composeRule.onNodeWithText("Đã đồng bộ").assertHeightIsAtLeast(28.dp)
+    }
+
+    @Test
+    fun a_long_badge_label_wraps_instead_of_being_cut_at_200_percent() {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2.0f)) {
+                LuxMapTheme {
+                    Box(Modifier.width(200.dp)) {
+                        StatusBadge(
+                            text = "Đã nộp, chờ đồng bộ",
+                            colors = SyncStatus.QUEUED_ONLINE.badgeColors(),
+                            icon = Icons.Rounded.CloudDone,
+                        )
+                    }
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule
+            .onNodeWithText("Đã nộp, chờ đồng bộ", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layouts)
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 1)
+        assertFalse(layout.hasVisualOverflow)
     }
 
     @Test
