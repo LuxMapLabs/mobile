@@ -39,6 +39,12 @@ fun LuxCollapsibleSection(
     summary: String,
     modifier: Modifier = Modifier,
     initiallyExpanded: Boolean = false,
+    contentPadding: PaddingValues =
+        PaddingValues(
+            start = LuxSpacing.cardPadding,
+            end = LuxSpacing.cardPadding,
+            bottom = LuxSpacing.cardPadding,
+        ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
@@ -77,12 +83,7 @@ fun LuxCollapsibleSection(
         }
         AnimatedVisibility(visible = expanded) {
             Column(
-                modifier =
-                    Modifier.padding(
-                        start = LuxSpacing.cardPadding,
-                        end = LuxSpacing.cardPadding,
-                        bottom = LuxSpacing.cardPadding,
-                    ),
+                modifier = Modifier.padding(contentPadding),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 content = content,
             )

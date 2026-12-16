@@ -10,10 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
-import com.luxmap.feature.workorder.ui.detail.sections.CountedSectionHeader
-import com.luxmap.feature.workorder.ui.detail.sections.MIN_REPORT_NOTE_LENGTH
 import com.luxmap.feature.workorder.ui.detail.sections.ReportNoteField
 
 @Composable
@@ -24,10 +23,8 @@ internal fun MaintenanceCompletionSection(
     onReportNoteChanged: (String) -> Unit,
     onRemoveEvidence: (String) -> Unit,
 ) {
-    val noteValid = reportNote.trim().length >= MIN_REPORT_NOTE_LENGTH
-
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        CountedSectionHeader(title = "Kết quả bảo dưỡng", count = "${if (noteValid) 1 else 0}/1 bắt buộc")
+        LuxSectionHeader(title = "Kết quả bảo dưỡng")
         LuxCard(modifier = Modifier.fillMaxWidth()) {
             ReportNoteField(
                 title = "Ghi chú kết quả",

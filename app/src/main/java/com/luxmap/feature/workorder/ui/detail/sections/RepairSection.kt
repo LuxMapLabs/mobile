@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 
 @Composable
@@ -25,12 +26,10 @@ internal fun RepairCompletionSection(
     onCaptureBeforeEvidence: () -> Unit,
     onRemoveEvidence: (String) -> Unit,
 ) {
-    val noteValid = reportNote.trim().length >= MIN_REPORT_NOTE_LENGTH
-    val required = if (photosPerPole) listOf(noteValid) else listOf(photos.isNotEmpty(), noteValid)
     val unassigned = beforePhotos + photos
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        CountedSectionHeader(title = "Nghiệm thu", count = "${required.count { it }}/${required.size} bắt buộc")
+        LuxSectionHeader(title = "Nghiệm thu")
         LuxCard(modifier = Modifier.fillMaxWidth()) {
             if (!photosPerPole) {
                 CompletionEvidenceSection(

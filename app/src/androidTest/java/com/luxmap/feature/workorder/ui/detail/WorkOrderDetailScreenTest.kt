@@ -574,7 +574,7 @@ class WorkOrderDetailScreenTest {
             LocalWorkOrderEvidenceEntity("A-9", "WO-1042", "after", "/f", java.time.Instant.EPOCH, 0.0, 0.0, "draft")
         val detail = repairDetail(allowedActions = listOf("complete"))
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localEvidence = listOf(unassigned)))
-        composeRule.onNodeWithText("0/1 bắt buộc").assertExists()
+        composeRule.onNodeWithText("bắt buộc", substring = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Ảnh chưa gắn cột").performScrollTo().assertExists()
         composeRule.onNodeWithText("Thêm ảnh").assertDoesNotExist()
@@ -622,7 +622,7 @@ class WorkOrderDetailScreenTest {
     fun a_repair_in_progress_lists_only_the_real_completion_fields_without_fake_steps() {
         val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
-        composeRule.onNodeWithText("0/2 bắt buộc").assertExists()
+        composeRule.onNodeWithText("0/2 bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Vật tư đã thay").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt buộc").assertDoesNotExist()
@@ -968,6 +968,7 @@ class WorkOrderDetailScreenTest {
                 ),
             onOpenPdf = { openedId = it },
         )
+        composeRule.onNodeWithText("Tệp đính kèm").performScrollTo().performClick()
         composeRule.onNodeWithText("qr.pdf").performClick()
         assertEquals("A-1", openedId)
     }
