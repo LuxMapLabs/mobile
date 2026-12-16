@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Assignment
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,7 +55,6 @@ import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
-import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
@@ -66,6 +65,7 @@ import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxTextButton
+import com.luxmap.core.ui.components.luxRowGroupItem
 import com.luxmap.feature.notification.data.NotificationType
 import com.luxmap.feature.notification.data.notificationTypeFromWire
 import java.time.Instant
@@ -114,6 +114,7 @@ fun NotificationListScreen(
             LuxChildTopBar(
                 title = "Thông báo",
                 onBack = onBack,
+                titleMaxLines = 1,
                 actions = {
                     if (unreadCount > 0) {
                         LuxTextButton(text = "Đọc tất cả", onClick = onMarkAllRead)
@@ -206,26 +207,23 @@ private fun NotificationSuccessContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
-                groupByDay(filteredItems).forEach { (dayLabel, rows) ->
+                groupByDay(filteredItems).forEachIndexed { groupIndex, (dayLabel, rows) ->
                     item(key = "group_$dayLabel") {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            LuxSectionHeader(title = dayLabel)
-                            LuxCard(contentPadding = PaddingValues(0.dp)) {
-                                Column {
-                                    rows.forEachIndexed { index, row ->
-                                        if (index > 0) {
-                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        }
-                                        NotificationRow(
-                                            row = row,
-                                            dayLabel = dayLabel,
-                                            onClick = { onItemClick(row) },
-                                        )
-                                    }
-                                }
-                            }
+                        LuxSectionHeader(
+                            title = dayLabel,
+                            count = rows.size,
+                            modifier =
+                                Modifier.padding(top = if (groupIndex == 0) 0.dp else Spacing.lg, bottom = Spacing.sm),
+                        )
+                    }
+                    itemsIndexed(rows, key = { _, row -> row.notificationId }) { index, row ->
+                        Box(Modifier.luxRowGroupItem(index, rows.size)) {
+                            NotificationRow(
+                                row = row,
+                                dayLabel = dayLabel,
+                                onClick = { onItemClick(row) },
+                            )
                         }
                     }
                 }
