@@ -968,8 +968,8 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNode(hasText("POLE-1") and hasClickAction()).performClick()
-        composeRule.onNodeWithText("Bằng chứng · POLE-1").assertExists()
-        composeRule.onNodeWithText("Lúc chụp · Sáng").assertExists()
+        composeRule.onNodeWithText("Bằng chứng cột POLE-1").assertExists()
+        composeRule.onNodeWithText("Lúc chụp: Sáng").assertExists()
         composeRule.onNodeWithText("Chụp lại ảnh").performClick()
         composeRule.onNodeWithTag("report_method_sheet").assertExists()
     }

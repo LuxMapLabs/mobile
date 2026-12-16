@@ -80,10 +80,11 @@ class RoutePolesTest {
     }
 
     @Test
-    fun a_pole_reference_adds_the_route_only_when_given() {
-        assertEquals("Cột 5 · LB-003", poleReference(5, "LB-003", null))
-        assertEquals("Cột 5 · LB-003 · ĐT-741", poleReference(5, "LB-003", "ĐT-741"))
-        assertEquals("LB-003", poleReference(null, "LB-003", null))
+    fun `a pole location line adds the route only when given`() {
+        assertEquals("Cột 5", poleLocationLine(5, null))
+        assertEquals("Cột 5, tuyến ĐT-741", poleLocationLine(5, "ĐT-741"))
+        assertEquals("Tuyến ĐT-741", poleLocationLine(null, "ĐT-741"))
+        assertNull(poleLocationLine(null, null))
     }
 
     private fun row(item: PoleListItem) =

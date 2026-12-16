@@ -134,10 +134,14 @@ private fun SurveyPoleHeader(
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         if (showThumbnail) MediaThumbnail(row, canPlayVideo, onRequestAuthorizationHeader, thumbSize)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(
-                text = poleReference(row.position, row.displayCode, routeLabel),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Text(text = row.displayCode, style = MaterialTheme.typography.titleMedium)
+            poleLocationLine(row.position, routeLabel)?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -206,10 +210,14 @@ private fun ConfirmedRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         MediaThumbnail(row, canPlayVideo = true, onRequestAuthorizationHeader, size = 48.dp)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                text = poleReference(row.position, row.displayCode, routeLabel),
-                style = MaterialTheme.typography.titleSmall,
-            )
+            Text(text = row.displayCode, style = MaterialTheme.typography.titleSmall)
+            poleLocationLine(row.position, routeLabel)?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             StatusBadge(
                 text = "Đã xác nhận: ${status.label}",
                 colors = status.condition.badgeColors(),
@@ -369,10 +377,10 @@ internal fun SurveyEvidenceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bằng chứng · ${row.displayCode}") },
+        title = { Text("Bằng chứng cột ${row.displayCode}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                row.observation?.let { Text("Lúc chụp · ${it.label}") }
+                row.observation?.let { Text("Lúc chụp: ${it.label}") }
                 SurveyEvidencePreview(row, onRequestAuthorizationHeader)
                 row.lux?.let { Text("${com.luxmap.feature.survey.ui.polephoto.lux.formatLux(it.luxValue)} lux") }
             }

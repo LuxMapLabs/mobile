@@ -322,7 +322,8 @@ class PoleSurveySummaryScreenTest {
         )
 
         composeRule.onNodeWithText("2 tuyến").assertExists()
-        composeRule.onNodeWithText("Cột 1 · LB-001 · QL-1A").assertExists()
+        composeRule.onNodeWithText("LB-001").assertExists()
+        composeRule.onNodeWithText("Cột 1, tuyến QL-1A").assertExists()
     }
 
     @Test
