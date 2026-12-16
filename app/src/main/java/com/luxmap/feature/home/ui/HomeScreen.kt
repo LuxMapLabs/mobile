@@ -19,7 +19,7 @@ import java.time.LocalDate
 // lái bằng dữ liệu cố định.
 @Composable
 fun HomeRoute(
-    onOpenWorkOrder: (workOrderId: String) -> Unit,
+    onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     unreadNotificationCount: Int,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,

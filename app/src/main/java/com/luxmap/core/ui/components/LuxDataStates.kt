@@ -23,6 +23,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -37,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.Spacing
+import kotlinx.coroutines.delay
 
 private val StateIllustrationSize = 112.dp
 private val StateBadgeSize = 40.dp
@@ -170,13 +176,30 @@ fun LuxSkeleton(
 fun LuxLoadingRegion(
     description: String,
     modifier: Modifier = Modifier,
+    appearAfterMillis: Long = 0,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val visible = rememberVisibleAfter(appearAfterMillis)
     Column(
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
-        content = content,
-    )
+    ) {
+        if (visible) content()
+    }
+}
+
+const val LOADING_PLACEHOLDER_DELAY_MS = 300L
+
+@Composable
+fun rememberVisibleAfter(delayMillis: Long): Boolean {
+    var visible by remember { mutableStateOf(delayMillis <= 0) }
+    if (!visible) {
+        LaunchedEffect(Unit) {
+            delay(delayMillis)
+            visible = true
+        }
+    }
+    return visible
 }
 
 @LuxPreviews

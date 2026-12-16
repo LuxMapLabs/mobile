@@ -155,6 +155,7 @@ class WorkOrderDetailScreenTest {
         onPullRefresh: () -> Unit = {},
         surveyProgress: SurveyProgress? = null,
         compact: Boolean = false,
+        initialTaskKind: String? = null,
     ) {
         composeRule.setContent {
             val density = LocalDensity.current
@@ -165,6 +166,7 @@ class WorkOrderDetailScreenTest {
                     LuxMapTheme {
                         WorkOrderDetailScreen(
                             uiState = uiState,
+                            initialTaskKind = initialTaskKind,
                             onBack = onBack,
                             onRetry = onRetry,
                             onOpenSurvey = onOpenSurvey,
@@ -231,6 +233,13 @@ class WorkOrderDetailScreenTest {
     fun loading_state_shows_progress_indicator() {
         setContent(uiState = WorkOrderDetailUiState.Loading)
         composeRule.onNodeWithTag("work_order_detail_loading").assertExists()
+    }
+
+    @Test
+    fun loading_an_order_opened_from_its_card_already_names_its_kind_in_the_bar() {
+        setContent(uiState = WorkOrderDetailUiState.Loading, initialTaskKind = "maintenance")
+        composeRule.onNodeWithText("Lệnh bảo dưỡng").assertExists()
+        composeRule.onNodeWithText("Chi tiết lệnh").assertDoesNotExist()
     }
 
     @Test

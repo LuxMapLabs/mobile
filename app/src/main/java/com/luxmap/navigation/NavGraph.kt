@@ -190,8 +190,8 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
             }
             composable(Routes.Home.route) {
                 HomeRoute(
-                    onOpenWorkOrder = { workOrderId ->
-                        navController.navigate(Routes.WorkOrderDetail.createRoute(workOrderId))
+                    onOpenWorkOrder = { workOrderId, taskKind ->
+                        navController.navigate(Routes.WorkOrderDetail.createRoute(workOrderId, taskKind))
                     },
                     unreadNotificationCount = unreadNotificationCount,
                     onOpenNotifications = { navController.navigate(Routes.Notification.route) },
@@ -199,8 +199,8 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
             }
             composable(Routes.History.route) {
                 HistoryRoute(
-                    onOpenWorkOrder = { workOrderId ->
-                        navController.navigate(Routes.WorkOrderDetail.createRoute(workOrderId))
+                    onOpenWorkOrder = { workOrderId, taskKind ->
+                        navController.navigate(Routes.WorkOrderDetail.createRoute(workOrderId, taskKind))
                     },
                     unreadNotificationCount = unreadNotificationCount,
                     onOpenNotifications = { navController.navigate(Routes.Notification.route) },
@@ -452,10 +452,19 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
             }
             composable(
                 route = Routes.WorkOrderDetail.route,
-                arguments = listOf(navArgument("workOrderId") { type = NavType.StringType }),
+                arguments =
+                    listOf(
+                        navArgument("workOrderId") { type = NavType.StringType },
+                        navArgument("taskKind") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                    ),
             ) { backStackEntry ->
                 val workOrderId = backStackEntry.arguments?.getString("workOrderId") ?: return@composable
                 WorkOrderDetailRoute(
+                    initialTaskKind = backStackEntry.arguments?.getString("taskKind"),
                     onBack = { navController.popBackStack() },
                     onOpenMaintenanceAsset = { assetKind, assetId ->
                         navController.navigate(

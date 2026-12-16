@@ -78,6 +78,7 @@ import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.core.ui.components.BottomActionBar
 import com.luxmap.core.ui.components.CancelRequestSheet
+import com.luxmap.core.ui.components.LOADING_PLACEHOLDER_DELAY_MS
 import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -140,6 +141,7 @@ fun WorkOrderDetailRoute(
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     onOpenMaintenanceAsset: (assetKind: String, assetId: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
+    initialTaskKind: String? = null,
     viewModel: WorkOrderDetailViewModel = hiltViewModel(),
     feederRepairViewModel: FeederRepairViewModel = hiltViewModel(),
     surveyProgressViewModel: SurveyProgressViewModel = hiltViewModel(),
@@ -186,6 +188,7 @@ fun WorkOrderDetailRoute(
     }
 
     WorkOrderDetailScreen(
+        initialTaskKind = initialTaskKind,
         uiState = uiState,
         onBack = leave,
         onStart = viewModel::start,
@@ -341,6 +344,7 @@ fun WorkOrderDetailScreen(
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
     onPullRefresh: () -> Unit = {},
+    initialTaskKind: String? = null,
 ) {
     var showSubmitConfirm by rememberSaveable { mutableStateOf(false) }
     var showCancelSheet by rememberSaveable { mutableStateOf(false) }
@@ -372,12 +376,8 @@ fun WorkOrderDetailScreen(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         modifier = modifier,
         topBar = {
-            val title =
-                if (uiState is WorkOrderDetailUiState.Success) {
-                    workOrderHeaderTitle(workOrderTaskKindFromWire(uiState.detail.taskKind))
-                } else {
-                    "Chi tiết lệnh"
-                }
+            val taskKind = (uiState as? WorkOrderDetailUiState.Success)?.detail?.taskKind ?: initialTaskKind
+            val title = taskKind?.let { workOrderHeaderTitle(workOrderTaskKindFromWire(it)) } ?: "Chi tiết lệnh"
             LuxChildTopBar(title = title, onBack = onBack, titleMaxLines = 1)
         },
         bottomBar = {
@@ -1347,6 +1347,7 @@ private fun PreStartRequirementsPreview(kind: WorkOrderTaskKind) {
 private fun WorkOrderDetailLoading() {
     LuxLoadingRegion(
         description = "Đang tải chi tiết lệnh",
+        appearAfterMillis = LOADING_PLACEHOLDER_DELAY_MS,
         modifier = Modifier.fillMaxWidth().padding(Spacing.lg).testTag("work_order_detail_loading"),
     ) {
         LuxSkeleton(modifier = Modifier.fillMaxWidth().height(140.dp), shape = MaterialTheme.shapes.medium)

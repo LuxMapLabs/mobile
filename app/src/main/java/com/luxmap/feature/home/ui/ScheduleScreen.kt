@@ -56,7 +56,7 @@ private fun errorMessage(isNetworkError: Boolean) =
 @Composable
 fun ScheduleScreen(
     uiState: HomeUiState,
-    onOpenWorkOrder: (workOrderId: String) -> Unit,
+    onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     onRetry: () -> Unit,
     unreadNotificationCount: Int,
     onOpenNotifications: () -> Unit,
@@ -156,7 +156,7 @@ private fun ScheduleBody(
     isRefreshing: Boolean,
     onPullRefresh: () -> Unit,
     onRetry: () -> Unit,
-    onOpenWorkOrder: (String) -> Unit,
+    onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     onJumpTo: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
