@@ -73,12 +73,12 @@ import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
-import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxLoadingRegion
+import com.luxmap.core.ui.components.LuxRowGroup
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
@@ -283,17 +283,13 @@ fun PoleListScreen(
                                 for (route in routes) {
                                     item(key = "route:${route.segmentId}") {
                                         LuxSectionHeader(
-                                            title =
-                                                if (state.isMultiSegment) {
-                                                    "${route.label} · ${route.items.size} cột"
-                                                } else {
-                                                    route.label
-                                                },
+                                            title = route.label,
+                                            count = route.items.size.takeIf { state.isMultiSegment },
                                         )
                                     }
-                                    items(route.items, key = { pole -> pole.poleId }) { pole ->
-                                        val action = poleRowAction(pole, state.isCompleted)
-                                        LuxCard(contentPadding = PaddingValues(0.dp)) {
+                                    item(key = "poles:${route.segmentId}") {
+                                        LuxRowGroup(items = route.items) { pole ->
+                                            val action = poleRowAction(pole, state.isCompleted)
                                             PoleRow(
                                                 pole = pole,
                                                 isNext = pole.poleId == nextPoleId,
@@ -523,7 +519,7 @@ private fun PoleListBottomBar(
                             modifier = Modifier.testTag("remaining_poles_hint"),
                         )
                         PrimaryButton(
-                            text = "Chụp cột tiếp theo · ${nextPole.displayCode}",
+                            text = "Chụp cột tiếp theo ${nextPole.displayCode}",
                             onClick = { onCaptureNext(nextPole) },
                             trailingIcon = Icons.Rounded.PhotoCamera,
                             branded = true,

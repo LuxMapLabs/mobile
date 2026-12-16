@@ -153,8 +153,9 @@ class PoleListScreenTest {
 
         composeRule.onNodeWithText("2 tuyến").assertExists()
         composeRule.onNodeWithText("WO-21").assertExists()
-        composeRule.onNodeWithText("QL-1A · 2 cột").assertExists()
-        composeRule.onNodeWithText("ĐT-742 · 1 cột").assertExists()
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        composeRule.onNode(heading and hasText("QL-1A") and hasText("2")).assertExists()
+        composeRule.onNode(heading and hasText("ĐT-742") and hasText("1")).assertExists()
         composeRule.onNodeWithText("Danh sách cột").assertDoesNotExist()
 
         composeRule.onNodeWithTag("capture_next_pole").performClick()
@@ -440,7 +441,7 @@ class PoleListScreenTest {
         }
         composeRule.onNodeWithText("Xong 1/2 cột").assertExists()
         composeRule.onNodeWithText("Còn 1 cột chưa khảo sát").assertExists()
-        composeRule.onNodeWithTag("capture_next_pole").assertTextEquals("Chụp cột tiếp theo · POLE-2")
+        composeRule.onNodeWithTag("capture_next_pole").assertTextEquals("Chụp cột tiếp theo POLE-2")
         composeRule.onNodeWithTag("open_survey_summary").assertDoesNotExist()
         assertEquals(false, opened)
 
