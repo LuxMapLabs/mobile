@@ -31,6 +31,9 @@ interface AuthRepository {
 
     fun observeIsLoggedIn(): Flow<Boolean>
 
+    // True once if the server ended the last session because the assigned commune is inactive.
+    suspend fun consumeCommuneInactiveNotice(): Boolean
+
     // The name used to sign in (null if the session was saved before the app kept it).
     fun observeUsername(): Flow<String?>
 

@@ -59,6 +59,7 @@ class TokenStore
                 prefs[ACCESS_TOKEN_KEY] = cipher.encrypt(accessToken)
                 prefs[REFRESH_TOKEN_KEY] = cipher.encrypt(refreshToken)
                 prefs[EXPIRES_AT_KEY] = expiresAt
+                prefs.remove(COMMUNE_INACTIVE_KEY)
                 if (rememberMe != null || username != null) {
                     val userId = jwtSubject(accessToken)
                     if (userId != null) prefs[CACHED_USER_ID_KEY] = userId else prefs.remove(CACHED_USER_ID_KEY)
@@ -136,6 +137,19 @@ class TokenStore
             context.sessionDataStore.edit { it.remove(CACHED_USER_ID_KEY) }
         }
 
+        // Why the server ended the session, kept across clear() so Login can say it — also when the
+        // session ended in the background and the app process is gone by the time it is opened.
+        suspend fun markCommuneInactive() {
+            context.sessionDataStore.edit { it[COMMUNE_INACTIVE_KEY] = true }
+        }
+
+        // Returns true once, then forgets.
+        suspend fun consumeCommuneInactive(): Boolean {
+            var marked = false
+            context.sessionDataStore.edit { marked = it.remove(COMMUNE_INACTIVE_KEY) == true }
+            return marked
+        }
+
         suspend fun clear() {
             context.sessionDataStore.edit { prefs ->
                 prefs.remove(ACCESS_TOKEN_KEY)
@@ -163,6 +177,7 @@ class TokenStore
             val SESSION_ID_KEY = stringPreferencesKey("identity_session_id")
             val CACHED_USER_ID_KEY = stringPreferencesKey("cached_user_id")
             val USERNAME_KEY = stringPreferencesKey("username")
+            val COMMUNE_INACTIVE_KEY = booleanPreferencesKey("session_ended_commune_inactive")
             const val MILLIS_PER_SECOND = 1000L
         }
     }
