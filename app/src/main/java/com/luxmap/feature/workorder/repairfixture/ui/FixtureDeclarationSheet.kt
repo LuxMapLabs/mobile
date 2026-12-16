@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -23,7 +21,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -39,6 +36,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.components.LuxBanner
+import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.PrimaryButton
@@ -304,7 +303,7 @@ private fun FixtureFields(
         label = "Bảo hành (tháng)",
         value = draft.warrantyMonths,
         onValueChange = { onChange(draft.copy(warrantyMonths = it)) },
-        error = fieldError(FixtureField.WARRANTY, problems) ?: { Text("0 = không bảo hành · để trống = chưa rõ") },
+        error = fieldError(FixtureField.WARRANTY, problems) ?: { Text("0 = không bảo hành, để trống = chưa rõ") },
         isError = FixtureField.WARRANTY in problems,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -336,23 +335,11 @@ private fun NumberField(
 
 @Composable
 private fun WarrantyReminder(expiry: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            val date = runCatching { LocalDate.parse(expiry).format(DATE_FORMAT) }.getOrDefault(expiry)
-            Text(
-                text = "Bộ đèn cũ còn bảo hành tới $date. Mang bộ cũ về để làm thủ tục bảo hành.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
+    val date = runCatching { LocalDate.parse(expiry).format(DATE_FORMAT) }.getOrDefault(expiry)
+    LuxBanner(
+        message = "Bộ đèn cũ còn bảo hành tới $date. Mang bộ cũ về để làm thủ tục bảo hành.",
+        tone = LuxBannerTone.INFO,
+    )
 }
 
 @Composable
