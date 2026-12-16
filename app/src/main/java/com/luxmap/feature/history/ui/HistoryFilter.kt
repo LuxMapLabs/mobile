@@ -7,7 +7,7 @@ enum class HistoryFilter(val wireKind: String?, val label: String) {
     REPAIR("repair", "Sửa chữa"),
     INSPECTION("inspection", "Kiểm tra"),
     SURVEY("survey", "Khảo sát"),
-    POLE_GPS_UPDATE("pole_gps_update", "GPS cột"),
+    POLE_GPS_UPDATE("pole_gps_update", "Vị trí & đèn"),
     MAINTENANCE("maintenance", "Bảo dưỡng"),
 }
 

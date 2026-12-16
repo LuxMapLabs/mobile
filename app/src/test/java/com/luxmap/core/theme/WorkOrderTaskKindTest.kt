@@ -49,6 +49,6 @@ class WorkOrderTaskKindTest {
 
     @Test
     fun `label is the Vietnamese pole GPS name`() {
-        assertEquals("Cập nhật GPS cột", WorkOrderTaskKind.POLE_GPS_UPDATE.label())
+        assertEquals("Cập nhật vị trí và trạng thái đèn", WorkOrderTaskKind.POLE_GPS_UPDATE.label())
     }
 }
