@@ -61,6 +61,8 @@ fun BottomActionBar(
     onSecondaryClick: (() -> Unit)? = null,
     secondaryStyle: BottomActionSecondary = BottomActionSecondary.Destructive,
     ctaModifier: Modifier = Modifier,
+    secondaryEnabled: Boolean = true,
+    secondaryModifier: Modifier = Modifier,
 ) {
     Column(
         modifier =
@@ -143,7 +145,8 @@ fun BottomActionBar(
                             text = secondary.first,
                             onClick = secondary.second,
                             filled = false,
-                            modifier = actionModifier,
+                            enabled = secondaryEnabled,
+                            modifier = actionModifier.then(secondaryModifier),
                         )
                     },
                     primary = { actionModifier ->
@@ -170,7 +173,8 @@ fun BottomActionBar(
                     LuxTextButton(
                         text = secondary.first,
                         onClick = secondary.second,
-                        modifier = Modifier.fillMaxWidth(),
+                        enabled = secondaryEnabled,
+                        modifier = Modifier.fillMaxWidth().then(secondaryModifier),
                     )
                 }
             }

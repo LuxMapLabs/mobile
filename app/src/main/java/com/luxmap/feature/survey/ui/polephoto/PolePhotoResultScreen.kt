@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,8 +35,6 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +42,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -102,7 +98,7 @@ import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
-import com.luxmap.core.ui.components.LuxActionPair
+import com.luxmap.core.ui.components.BottomActionBar
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
@@ -119,7 +115,6 @@ import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSummaryCard
-import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.CancellationException
@@ -682,35 +677,14 @@ private fun ReviewSubmitBar(
     onSubmit: (finalCvState: String, reviewNote: String?) -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val padding = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
-            val confirm: @Composable (Modifier) -> Unit = { modifier ->
-                PrimaryButton(
-                    text = "Xác nhận",
-                    onClick = { draft.selected?.let { onSubmit(it, draft.normalizedNote) } },
-                    enabled = draft.canSubmit && !withdrawing,
-                    branded = true,
-                    modifier = modifier,
-                )
-            }
-            if (onCancel == null) {
-                confirm(padding.fillMaxWidth())
-            } else {
-                LuxActionPair(
-                    modifier = padding,
-                    secondary = { modifier ->
-                        LuxSecondaryButton(
-                            text = if (withdrawing) "Đang hủy…" else "Hủy",
-                            onClick = onCancel,
-                            enabled = !withdrawing,
-                            modifier = modifier,
-                        )
-                    },
-                    primary = confirm,
-                )
-            }
-        }
+        BottomActionBar(
+            ctaText = "Xác nhận",
+            onCtaClick = { draft.selected?.let { onSubmit(it, draft.normalizedNote) } },
+            ctaEnabled = draft.canSubmit && !withdrawing,
+            secondaryText = onCancel?.let { if (withdrawing) "Đang hủy…" else "Hủy" },
+            onSecondaryClick = onCancel,
+            secondaryEnabled = !withdrawing,
+        )
     }
 }
 
@@ -972,35 +946,16 @@ private fun DetailActionBar(
     onWithdraw: (() -> Unit)?,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            ) {
-                PrimaryButton(
-                    text = retakeLabel,
-                    onClick = onRetake,
-                    enabled = !withdrawing,
-                    branded = true,
-                    modifier = Modifier.fillMaxWidth().testTag("detail_retake"),
-                )
-                if (onWithdraw != null) {
-                    TextButton(
-                        onClick = onWithdraw,
-                        enabled = !withdrawing,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier =
-                            Modifier.fillMaxWidth().heightIn(min = Dimens.minTouchTarget).testTag("detail_withdraw"),
-                    ) {
-                        Text(
-                            text = if (withdrawing) "Đang hủy…" else "Hủy kết quả cột này",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-            }
-        }
+        BottomActionBar(
+            ctaText = retakeLabel,
+            onCtaClick = onRetake,
+            ctaEnabled = !withdrawing,
+            ctaModifier = Modifier.testTag("detail_retake"),
+            secondaryText = onWithdraw?.let { if (withdrawing) "Đang hủy…" else "Hủy kết quả" },
+            onSecondaryClick = onWithdraw,
+            secondaryEnabled = !withdrawing,
+            secondaryModifier = Modifier.testTag("detail_withdraw"),
+        )
     }
 }
 
