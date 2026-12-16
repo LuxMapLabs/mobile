@@ -49,6 +49,7 @@ import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
+import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
@@ -56,6 +57,7 @@ import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
+import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.map.data.PoleAssetPhoto
 import com.luxmap.feature.map.data.PoleDetail
@@ -95,11 +97,7 @@ fun PoleDetailScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            LuxChildTopBar(
-                title = "Chi tiết cột đèn",
-                onBack = onBack,
-                subtitle = (uiState as? PoleDetailUiState.Success)?.detail?.displayCode,
-            )
+            LuxChildTopBar(title = "Chi tiết cột đèn", onBack = onBack, titleMaxLines = 1)
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { contentPadding ->
@@ -144,39 +142,36 @@ private fun PoleDetailContent(
     onNavigateToPole: (lat: Double, lng: Double) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xl),
-    ) {
+    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PoleHeaderSection(detail)
-        PriorityAlertCard(detail)
-        AssetPhotosSection(photos = detail.assetPhotos)
-        NavigateToPoleButton(detail = detail, onNavigateToPole = onNavigateToPole)
-        FixtureInfoSection(detail)
-        OpenFaultsSection(faults = detail.openFaults)
+        Column(
+            modifier = Modifier.padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+        ) {
+            PriorityAlertCard(detail)
+            AssetPhotosSection(photos = detail.assetPhotos)
+            NavigateToPoleButton(detail = detail, onNavigateToPole = onNavigateToPole)
+            FixtureInfoSection(detail)
+            OpenFaultsSection(faults = detail.openFaults)
+        }
     }
 }
 
 @Composable
 private fun PoleHeaderSection(detail: PoleDetail) {
-    Column {
-        Text(
-            text = detail.segmentName ?: "Chưa gắn tuyến đường",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.sm))
-        StatusBadge(
-            text = detail.lampState.label(),
-            colors = detail.lampState.badgeColors(),
-            icon = Icons.Rounded.Lightbulb,
-        )
+    LuxSummaryCard(
+        title = detail.displayCode,
+        overline = detail.segmentName ?: "Chưa gắn tuyến đường",
+        overlapsTopBar = true,
+        badges = {
+            StatusBadge(
+                text = detail.lampState.label(),
+                colors = detail.lampState.badgeColors(),
+                icon = Icons.Rounded.Lightbulb,
+            )
+        },
+    ) {
         if (detail.determinedAt != null) {
-            Spacer(Modifier.height(Spacing.sm))
             val updatedAt = DateFormatUtils.formatIsoInstant(detail.determinedAt)
             val sourceLabel = detail.sourceChannel?.toSourceChannelLabel() ?: "-"
             val workOrder =
@@ -308,16 +303,7 @@ private fun fixtureLabel(detail: PoleDetail): String {
 
 @Composable
 private fun SectionCard(content: @Composable () -> Unit) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                .padding(Spacing.lg),
-    ) {
-        content()
-    }
+    LuxCard { content() }
 }
 
 @Composable

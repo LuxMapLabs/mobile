@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.common.openInMaps
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.components.BottomActionBar
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
@@ -36,8 +37,8 @@ import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxLoadingRegion
-import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
+import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAsset
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAssetKind
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceRecord
@@ -74,13 +75,27 @@ fun MaintenanceAssetDetailScreen(
     onRetryInfo: () -> Unit = {},
     onRetryHistory: () -> Unit = {},
 ) {
+    val isIot = assetKind == "iot_node"
+    val asset = (info as? MaintenanceAssetInfoUiState.Success)?.asset
+    val lat = asset?.lat
+    val lng = asset?.lng
     Scaffold(
         topBar = {
             LuxChildTopBar(
-                title = if (assetKind == "iot_node") "Chi tiết IoT node" else "Chi tiết tủ điện",
-                subtitle = assetId,
+                title = if (isIot) "Chi tiết IoT node" else "Chi tiết tủ điện",
                 onBack = onBack,
+                titleMaxLines = 1,
             )
+        },
+        bottomBar = {
+            if (asset != null && lat != null && lng != null && !asset.isRemoved) {
+                BottomActionBar(
+                    ctaText = "Đường đi",
+                    onCtaClick = { onNavigate(lat, lng) },
+                    ctaEnabled = true,
+                    ctaIcon = Icons.Rounded.Directions,
+                )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -89,12 +104,36 @@ fun MaintenanceAssetDetailScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+                    .verticalScroll(rememberScrollState()),
         ) {
-            InfoSection(info, onNavigate, onRetryInfo)
-            HistorySection(history, onRetryHistory)
+            LuxSummaryCard(
+                title = assetId,
+                overline = if (isIot) "IoT node" else "Tủ điện",
+                overlapsTopBar = true,
+            ) {
+                asset?.let {
+                    val status =
+                        if (it.isRemoved) {
+                            "Đã gỡ khỏi hệ thống"
+                        } else {
+                            maintenanceStatusLabel(
+                                it.maintenanceStatus,
+                            )
+                        }
+                    Text(
+                        text = "Tình trạng: $status",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+            ) {
+                InfoSection(info, onRetryInfo)
+                HistorySection(history, onRetryHistory)
+            }
         }
     }
 }
@@ -102,7 +141,6 @@ fun MaintenanceAssetDetailScreen(
 @Composable
 private fun InfoSection(
     state: MaintenanceAssetInfoUiState,
-    onNavigate: (Double, Double) -> Unit,
     onRetry: () -> Unit,
 ) {
     when (state) {
@@ -118,7 +156,7 @@ private fun InfoSection(
                     tone = LuxBannerTone.NEUTRAL,
                 )
             }
-            AssetInfoCard(state.asset, onNavigate)
+            AssetInfoCard(state.asset)
         }
         MaintenanceAssetInfoUiState.Empty ->
             LuxEmptyState(
@@ -136,14 +174,9 @@ private fun InfoSection(
 }
 
 @Composable
-private fun AssetInfoCard(
-    asset: MaintenanceAsset,
-    onNavigate: (Double, Double) -> Unit,
-) {
+private fun AssetInfoCard(asset: MaintenanceAsset) {
     LuxCard(modifier = Modifier.fillMaxWidth()) {
         Text(text = "Thông tin tài sản", style = MaterialTheme.typography.titleMedium)
-        InfoRow("Loại", if (asset.kind == MaintenanceAssetKind.IOT_NODE) "IoT node" else "Tủ điện")
-        InfoRow("Mã", asset.assetId)
         if (asset.kind == MaintenanceAssetKind.CABINET) {
             asset.cabinetName?.let { InfoRow("Tên tủ", it) }
         } else {
@@ -168,18 +201,6 @@ private fun AssetInfoCard(
             asset.lastMaintainedAt?.let { DateFormatUtils.formatIsoDateOnly(it) } ?: "Chưa có",
         )
         InfoRow("Hạn kế tiếp", asset.nextMaintenanceDue?.let { DateFormatUtils.formatPlainDate(it) } ?: "—")
-        InfoRow(
-            "Tình trạng",
-            if (asset.isRemoved) "Đã gỡ khỏi hệ thống" else maintenanceStatusLabel(asset.maintenanceStatus),
-        )
-        if (asset.lat != null && asset.lng != null && !asset.isRemoved) {
-            LuxSecondaryButton(
-                text = "Đường đi",
-                onClick = { onNavigate(asset.lat, asset.lng) },
-                leadingIcon = Icons.Rounded.Directions,
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
-            )
-        }
     }
 }
 
@@ -242,7 +263,7 @@ private fun RecordRow(record: MaintenanceRecord) {
         val meta = listOfNotNull(record.performedByName, record.workOrderId?.let { "Phiếu $it" })
         if (meta.isNotEmpty()) {
             Text(
-                text = meta.joinToString(" · "),
+                text = meta.joinToString(", "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
