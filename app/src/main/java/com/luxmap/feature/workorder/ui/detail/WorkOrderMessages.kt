@@ -33,10 +33,21 @@ fun workOrderMessages(
     syncStatus: SyncStatus?,
     isOnline: Boolean,
     today: LocalDate,
+    unsentReportNote: String? = null,
 ): WorkOrderMessages {
     val status = workOrderStatusFromWire(detail.woStatus)
     val isPastSchedule = workOrderScheduleWindow(detail.scheduledDate, today).isPastSchedule
     val candidates = mutableListOf<WorkOrderMessage>()
+    if (status == WorkOrderStatus.CANCELLED && unsentReportNote != null) {
+        candidates +=
+            WorkOrderMessage(
+                title = "Quản lý đã hủy lệnh này",
+                body =
+                    "Báo cáo lưu trên máy không gửi được nữa. Liên hệ Quản lý nếu cần. " +
+                        "Nội dung đã lưu: \"$unsentReportNote\"",
+                tone = WorkOrderMessageTone.WARNING,
+            )
+    }
     if (detail.startPendingSync) {
         candidates +=
             WorkOrderMessage(
@@ -111,7 +122,8 @@ fun workOrderMessages(
             )
     }
     if (reviewNote != null && status != WorkOrderStatus.IN_PROGRESS) {
-        notes += WorkOrderNote(label = "Ghi chú duyệt", text = reviewNote)
+        val label = if (status == WorkOrderStatus.CANCELLED) "Lý do hủy" else "Ghi chú duyệt"
+        notes += WorkOrderNote(label = label, text = reviewNote)
     }
     detail.note?.takeIf { it.isNotBlank() }?.let {
         notes += WorkOrderNote(label = "Ghi chú giao việc", text = it)

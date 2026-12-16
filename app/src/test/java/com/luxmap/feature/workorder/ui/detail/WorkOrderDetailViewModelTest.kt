@@ -1177,6 +1177,26 @@ class WorkOrderDetailViewModelTest {
         }
 
     @Test
+    fun `a report that turns into a conflict reloads the order so a cancelled order shows as cancelled`() =
+        runTest {
+            val initial = repairDetail(allowedActions = listOf("complete")).copy(woStatus = "in_progress")
+            var calls = 0
+            val details = flow { emit(if (calls++ == 0) initial else initial.copy(woStatus = "cancelled")) }
+            val pending = LocalWorkOrderCompletionEntity(WORK_ORDER_ID, "Đã vệ sinh node", null, null, "OP", "pending")
+            val completions = MutableStateFlow<LocalWorkOrderCompletionEntity?>(pending)
+            val reports = mockk<WorkOrderCompletionRepository>(relaxed = true)
+            val vm = viewModel(details, completionRepository = reports)
+            every { reports.observeCompletion(WORK_ORDER_ID) } returns completions
+            advanceUntilIdle()
+            assertEquals("in_progress", (vm.uiState.value as WorkOrderDetailUiState.Success).detail.woStatus)
+
+            completions.value = pending.copy(submitStatus = "conflict")
+            advanceUntilIdle()
+
+            assertEquals("cancelled", (vm.uiState.value as WorkOrderDetailUiState.Success).detail.woStatus)
+        }
+
+    @Test
     fun `a repeated return requires a fresh revision and a synced local report`() {
         val detail =
             repairDetail(allowedActions = listOf("complete"), reviewNote = "Chụp lại").copy(

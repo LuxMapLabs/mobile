@@ -42,6 +42,29 @@ private fun messages(
 
 class WorkOrderMessagesTest {
     @Test
+    fun `a cancelled order with an unsent report says the manager cancelled it and keeps the note`() {
+        val result =
+            workOrderMessages(
+                detail(woStatus = "cancelled", reviewNote = "Hủy do trùng lịch"),
+                false,
+                null,
+                true,
+                TODAY,
+                unsentReportNote = "Ve sinh node",
+            )
+        assertEquals("Quản lý đã hủy lệnh này", result.prominent?.title)
+        assertEquals(WorkOrderMessageTone.WARNING, result.prominent?.tone)
+        assertTrue(result.prominent?.body.orEmpty().contains("Ve sinh node"))
+        assertEquals(listOf("Lý do hủy"), result.notes.map { it.label })
+    }
+
+    @Test
+    fun `a cancelled order without an unsent report has no cancellation warning`() {
+        val result = messages(detail(woStatus = "cancelled"))
+        assertNull(result.prominent)
+    }
+
+    @Test
     fun `a plain work order has no prominent message and no notes`() {
         val result = messages(detail())
         assertNull(result.prominent)
