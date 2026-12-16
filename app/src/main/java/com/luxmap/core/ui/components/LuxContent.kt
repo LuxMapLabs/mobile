@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Build
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
+import com.luxmap.core.theme.LuxSpacing
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.WorkOrderStatus
@@ -98,20 +100,44 @@ fun LuxCard(
 fun LuxSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    count: Int? = null,
+    padded: Boolean = false,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = 40.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(if (padded) Modifier.padding(top = LuxSpacing.sectionGap, bottom = Spacing.sm) else Modifier)
+                .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
+        Row(
+            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (count != null) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier =
+                        Modifier
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
+                )
+            }
+        }
         if (actionLabel != null && onAction != null) {
             LuxTextButton(text = actionLabel, onClick = onAction)
         }
@@ -206,7 +232,7 @@ fun LuxListItem(
 private fun LuxContentPreview() {
     LuxMapTheme {
         Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            LuxSectionHeader(title = "Sự cố cần sửa", actionLabel = "Xem tất cả", onAction = {})
+            LuxSectionHeader(title = "Sự cố cần sửa", count = 3, actionLabel = "Xem tất cả", onAction = {})
             LuxCard(contentPadding = PaddingValues(0.dp)) {
                 LuxListItem(
                     overline = "Sửa chữa WO-1042",
