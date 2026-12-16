@@ -1,6 +1,7 @@
 package com.luxmap.feature.survey.ui.polephoto
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -51,6 +54,7 @@ import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.LuxTextButton
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun PoleSurveySummaryRoute(
@@ -148,7 +152,13 @@ fun PoleSurveySummaryScreen(
             val next = disputed.indexOfFirst { it.confirmedStatus == null }
             if (next >= 0) {
                 expandedPoleId = disputed[next].poleId
-                listState.animateScrollToItem(firstDisputedIndex + next)
+                val target = firstDisputedIndex + next
+                listState.animateScrollToItem(target)
+                withTimeoutOrNull(EXPANDED_CARD_SETTLE_MS) {
+                    snapshotFlow { listState.hiddenBottomOf(target) }.collect { hidden ->
+                        if (hidden > 0) listState.animateScrollBy(hidden.toFloat())
+                    }
+                }
             }
         }
         lastUnconfirmed = state.unconfirmedCount
@@ -383,4 +393,12 @@ private fun MatchGroupHeader(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private const val EXPANDED_CARD_SETTLE_MS = 1_000L
+
+private fun LazyListState.hiddenBottomOf(index: Int): Int {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return 0
+    val visibleEnd = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+    return (item.offset + item.size - visibleEnd).coerceAtLeast(0)
 }
