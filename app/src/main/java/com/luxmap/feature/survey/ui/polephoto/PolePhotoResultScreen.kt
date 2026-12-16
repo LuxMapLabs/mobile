@@ -132,6 +132,7 @@ fun PolePhotoResultScreen(
     poleId: String,
     position: Int,
     poleLabel: String = poleId,
+    routeLabel: String? = null,
     state: PolePhotoResultUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
@@ -161,7 +162,7 @@ fun PolePhotoResultScreen(
             LuxChildTopBar(
                 title = "Chi tiết cột",
                 onBack = { if (!withdrawing) onBack() },
-                subtitle = if (position > 0) "Cột $position · $poleLabel" else poleLabel,
+                subtitle = poleReference(position.takeIf { it > 0 }, poleLabel, routeLabel),
             )
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -312,6 +313,7 @@ fun PolePhotoResultRoute(
         poleId = pole?.poleId.orEmpty(),
         position = pole?.position ?: 0,
         poleLabel = pole?.displayCode.orEmpty(),
+        routeLabel = pole?.let { (uiState as? PoleListUiState.Success)?.routeLabelOf(it) },
         state = aiResultState ?: PolePhotoResultUiState.Loading,
         onBack = {
             viewModel.onDismissAiResult()

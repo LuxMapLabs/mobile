@@ -187,7 +187,7 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Còn 1 cột cần xác nhận").assertExists()
         composeRule.onNodeWithText("Gửi khảo sát").assertIsNotEnabled()
         composeRule.onNodeWithTag("confirm_card_POLE-2").assertDoesNotExist()
-        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần xử lý · đã chốt 0/1"))
+        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cần xử lý · đã xác nhận 0/1"))
         composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasTestTag("confirm_card_POLE-1"))
         composeRule.onNodeWithText("Lúc chụp: Tắt").assertExists()
         composeRule.onNodeWithText("AI: Đèn sáng (87%)").assertExists()
@@ -290,6 +290,39 @@ class PoleSurveySummaryScreenTest {
         composeRule.onNodeWithText("Cần xử lý", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Khớp AI", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Gửi khảo sát").assertExists()
+    }
+
+    @Test
+    fun a_multi_route_survey_names_the_route_of_each_pole_and_counts_the_routes() {
+        fun onRoute(
+            row: PoleListRowState,
+            code: String,
+            segmentId: String,
+            route: String,
+        ) = row.copy(
+            identification =
+                com.luxmap.feature.survey.data.PoleListItem(
+                    row.poleId,
+                    1,
+                    10.0,
+                    106.0,
+                    "normal",
+                    segmentId = segmentId,
+                    externalRef = code,
+                    segmentExternalRef = route,
+                ),
+        )
+        show(
+            listOf(
+                onRoute(labelled("POLE-1", Observation.ON, cvState = "off"), "LB-001", "SEG-001", "QL-1A"),
+                onRoute(labelled("POLE-2", Observation.ON, cvState = "on"), "LB-101", "SEG-003", "ĐT-742"),
+            ),
+        )
+
+        composeRule.onNodeWithText("2 tuyến").assertExists()
+        composeRule.onNodeWithText("Cột 1 · LB-001 · QL-1A").assertExists()
+        composeRule.onNodeWithTag("pole_survey_summary").performScrollToNode(hasText("Cả 2 tuyến · 2 cột"))
+        composeRule.onNodeWithText("Cả 2 tuyến · 2 cột").assertExists()
     }
 
     @Test

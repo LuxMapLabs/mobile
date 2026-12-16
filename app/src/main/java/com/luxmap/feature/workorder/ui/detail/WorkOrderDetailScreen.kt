@@ -883,6 +883,7 @@ private fun WorkOrderDetailContent(
                     started = status == WorkOrderStatus.IN_PROGRESS,
                     canStart = "start" in detail.allowedActions,
                     progress = surveyProgress,
+                    routeCount = state.poleLabels.segmentLabels.size,
                     onOpenSurvey = { onOpenSurvey(detail.workOrderId) },
                 )
             } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
