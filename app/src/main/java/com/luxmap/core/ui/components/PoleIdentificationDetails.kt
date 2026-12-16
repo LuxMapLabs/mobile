@@ -4,19 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.luxmap.core.common.openInMaps
 import com.luxmap.core.common.poleDistanceLabel
 import com.luxmap.core.common.poleLampLabel
@@ -34,7 +26,6 @@ import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 
 // Shared presentation for both field lists; callbacks keep navigation owned by the screens.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PoleIdentificationDetails(
     poleId: String,
@@ -91,30 +82,30 @@ fun PoleIdentificationDetails(
         }
     }
     if (expanded) {
-        ModalBottomSheet(onDismissRequest = { expanded = false }) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Text(displayCode, style = MaterialTheme.typography.titleMedium)
-                positionLabel?.let { Text(it) }
-                note?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                lampLabel?.let { Text(it) }
-                if (showLocation) {
-                    TextButton(
-                        onClick = {
-                            expanded = false
-                            onOpenMap()
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Xem trên bản đồ") }
-                }
-                if (showLocation && lat != null && lng != null) {
-                    TextButton(
-                        onClick = { openInMaps(context, lat, lng) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("Đường đi") }
-                }
+        LuxBottomSheet(title = displayCode, onDismiss = { expanded = false }) {
+            val facts =
+                listOfNotNull(
+                    positionLabel?.let { LuxKeyValue(label = "Vị trí", value = it, wide = true) },
+                    lampLabel?.let { LuxKeyValue(label = "Bóng đèn", value = it, wide = true) },
+                    note?.takeIf { it.isNotBlank() }?.let { LuxKeyValue(label = "Ghi chú", value = it, wide = true) },
+                )
+            if (facts.isNotEmpty()) LuxKeyValueGrid(items = facts)
+            if (nearSensitivePoi == true) StatusBadge(text = "Gần trường/cầu", colors = LuxTheme.status.kind)
+            val canOpenMap = showLocation
+            val canNavigate = showLocation && lat != null && lng != null
+            val openMap = {
+                expanded = false
+                onOpenMap()
+            }
+            val navigate = { if (lat != null && lng != null) openInMaps(context, lat, lng) }
+            when {
+                canOpenMap && canNavigate ->
+                    LuxActionPair(
+                        secondary = { LuxSecondaryButton(text = "Xem bản đồ", onClick = openMap, modifier = it) },
+                        primary = { LuxSecondaryButton(text = "Đường đi", onClick = navigate, modifier = it) },
+                    )
+                canOpenMap ->
+                    LuxSecondaryButton(text = "Xem bản đồ", onClick = openMap, modifier = Modifier.fillMaxWidth())
             }
         }
     }

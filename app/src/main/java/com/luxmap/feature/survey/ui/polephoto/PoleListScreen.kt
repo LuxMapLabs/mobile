@@ -411,7 +411,7 @@ fun PoleListScreen(
     }
 
     listState?.poles?.firstOrNull { it.poleId == viewingPoleId }?.let { pole ->
-        SurveyEvidenceDialog(
+        SurveyEvidenceSheet(
             row = pole,
             canRetake = !listState.isCompleted,
             onDismiss = { viewingPoleId = null },

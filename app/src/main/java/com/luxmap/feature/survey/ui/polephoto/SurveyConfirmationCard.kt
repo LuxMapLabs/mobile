@@ -22,7 +22,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.WbIncandescent
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +46,7 @@ import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxActionPair
+import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSegment
@@ -269,6 +269,7 @@ private fun MediaThumbnail(
 }
 
 private val PHOTO_MAX_HEIGHT = 260.dp
+private val SHEET_PHOTO_MAX_HEIGHT = 420.dp
 
 private fun retakeLabel(row: PoleListRowState) = if (row.mediaType == "video") "Quay lại video" else "Chụp lại ảnh"
 
@@ -296,6 +297,7 @@ private fun aiLook(cvState: String?): Pair<AssetCondition, ImageVector> =
 internal fun SurveyEvidencePreview(
     row: PoleListRowState,
     onRequestAuthorizationHeader: suspend () -> String?,
+    photoMaxHeight: Dp = PHOTO_MAX_HEIGHT,
 ) {
     var viewing by rememberSaveable(row.localMediaId ?: row.poleId) { mutableStateOf(false) }
     if (row.mediaType == "video") {
@@ -324,8 +326,8 @@ internal fun SurveyEvidencePreview(
         var aspect by remember(row.filePath) { mutableStateOf<Float?>(null) }
         val frame =
             aspect?.let { ratio ->
-                Modifier.heightIn(max = PHOTO_MAX_HEIGHT).aspectRatio(ratio, matchHeightConstraintsFirst = true)
-            } ?: Modifier.fillMaxWidth().height(PHOTO_MAX_HEIGHT)
+                Modifier.heightIn(max = photoMaxHeight).aspectRatio(ratio, matchHeightConstraintsFirst = true)
+            } ?: Modifier.fillMaxWidth().height(photoMaxHeight)
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(
                 modifier =
@@ -368,26 +370,31 @@ internal fun SurveyEvidencePreview(
 }
 
 @Composable
-internal fun SurveyEvidenceDialog(
+internal fun SurveyEvidenceSheet(
     row: PoleListRowState,
     canRetake: Boolean,
     onDismiss: () -> Unit,
     onRetake: () -> Unit,
     onRequestAuthorizationHeader: suspend () -> String?,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Bằng chứng cột ${row.displayCode}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                row.observation?.let { Text("Lúc chụp: ${it.label}") }
-                SurveyEvidencePreview(row, onRequestAuthorizationHeader)
-                row.lux?.let { Text("${com.luxmap.feature.survey.ui.polephoto.lux.formatLux(it.luxValue)} lux") }
-            }
-        },
-        confirmButton = { LuxTextButton(text = "Đóng", onClick = onDismiss) },
-        dismissButton = {
-            if (canRetake) LuxTextButton(text = retakeLabel(row), onClick = onRetake)
-        },
-    )
+    LuxBottomSheet(
+        title = "Bằng chứng cột ${row.displayCode}",
+        onDismiss = onDismiss,
+        contentModifier = Modifier.testTag("survey_evidence_sheet"),
+    ) {
+        row.observation?.let {
+            StatusBadge(text = "Lúc chụp: ${it.label}", colors = it.condition.badgeColors(), icon = it.icon)
+        }
+        SurveyEvidencePreview(row, onRequestAuthorizationHeader, photoMaxHeight = SHEET_PHOTO_MAX_HEIGHT)
+        row.lux?.let {
+            Text(
+                text = "${com.luxmap.feature.survey.ui.polephoto.lux.formatLux(it.luxValue)} lux",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (canRetake) {
+            LuxSecondaryButton(text = retakeLabel(row), onClick = onRetake, modifier = Modifier.fillMaxWidth())
+        }
+    }
 }

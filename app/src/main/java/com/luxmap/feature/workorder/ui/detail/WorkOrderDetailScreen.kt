@@ -111,6 +111,9 @@ import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceCompletionSection
+import com.luxmap.feature.workorder.polegps.ui.measure.POLE_GPS_SOURCE_CAMERA
+import com.luxmap.feature.workorder.polegps.ui.measure.POLE_GPS_SOURCE_GALLERY
+import com.luxmap.feature.workorder.polegps.ui.measure.PoleGpsSourceSheet
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.completion.EvidenceRequest
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
@@ -137,7 +140,7 @@ fun WorkOrderDetailRoute(
     onBack: () -> Unit,
     onStartSurvey: (workOrderId: String) -> Unit,
     onOpenPdf: (attachmentId: String) -> Unit = {},
-    onMeasurePole: (poleId: String) -> Unit = {},
+    onMeasurePole: (poleId: String, source: String) -> Unit = { _, _ -> },
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     onOpenMaintenanceAsset: (assetKind: String, assetId: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
@@ -148,6 +151,7 @@ fun WorkOrderDetailRoute(
     maintenanceAssetsViewModel: MaintenanceAssetsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var measureSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     val maintenanceAssetsState by maintenanceAssetsViewModel.uiState.collectAsState()
     val isMaintenance = (uiState as? WorkOrderDetailUiState.Success)?.detail?.taskKind == "maintenance"
     LaunchedEffect(isMaintenance) {
@@ -164,6 +168,22 @@ fun WorkOrderDetailRoute(
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    measureSheetPoleId?.let { poleId ->
+        val poleLabel = (uiState as? WorkOrderDetailUiState.Success)?.poleLabels?.poleCodes?.get(poleId) ?: poleId
+        val choose: (String) -> Unit = { source ->
+            measureSheetPoleId = null
+            scope.launch {
+                viewModel.flushDraft()
+                onMeasurePole(poleId, source)
+            }
+        }
+        PoleGpsSourceSheet(
+            poleLabel = poleLabel,
+            onDismiss = { measureSheetPoleId = null },
+            onCamera = { choose(POLE_GPS_SOURCE_CAMERA) },
+            onGallery = { choose(POLE_GPS_SOURCE_GALLERY) },
+        )
+    }
     var evidenceRequest by remember { mutableStateOf<EvidenceRequest?>(null) }
     EvidenceCaptureHost(request = evidenceRequest, onRequestHandled = { evidenceRequest = null })
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -232,12 +252,7 @@ fun WorkOrderDetailRoute(
                 onOpenPdf(attachmentId)
             }
         },
-        onMeasurePole = { poleId ->
-            scope.launch {
-                viewModel.flushDraft()
-                onMeasurePole(poleId)
-            }
-        },
+        onMeasurePole = { poleId -> measureSheetPoleId = poleId },
         onRetryAttachment = viewModel::retryAttachment,
         onRetry = viewModel::retry,
         onOpenSurvey = onStartSurvey,

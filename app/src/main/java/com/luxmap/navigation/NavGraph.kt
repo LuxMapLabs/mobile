@@ -477,8 +477,8 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     onOpenPdf = { attachmentId ->
                         navController.navigate(Routes.PoleGpsPdfViewer.createRoute(workOrderId, attachmentId))
                     },
-                    onMeasurePole = { poleId ->
-                        navController.navigate(Routes.PoleGpsMeasure.createRoute(workOrderId, poleId))
+                    onMeasurePole = { poleId, source ->
+                        navController.navigate(Routes.PoleGpsMeasure.createRoute(workOrderId, poleId, source))
                     },
                     onOpenMap = { poleId, lat, lng, isProposed ->
                         navController.navigate(
@@ -498,9 +498,17 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                     listOf(
                         navArgument("workOrderId") { type = NavType.StringType },
                         navArgument("poleId") { type = NavType.StringType },
+                        navArgument("source") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
                     ),
-            ) {
-                PoleGpsMeasureRoute(onBack = { navController.popBackStack() })
+            ) { backStackEntry ->
+                PoleGpsMeasureRoute(
+                    onBack = { navController.popBackStack() },
+                    initialSource = backStackEntry.arguments?.getString("source"),
+                )
             }
             composable(
                 route = Routes.PoleGpsPdfViewer.route,

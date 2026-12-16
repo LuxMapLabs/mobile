@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +61,8 @@ fun LuxChildTopBar(
     subtitle: String? = null,
     titleMaxLines: Int = 2,
     actions: @Composable RowScope.() -> Unit = {},
+    closeInsteadOfBack: Boolean = false,
+    navigationEnabled: Boolean = true,
 ) {
     LightStatusBarIcons()
     TopAppBar(
@@ -73,8 +76,12 @@ fun LuxChildTopBar(
             )
         },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
+            IconButton(onClick = onBack, enabled = navigationEnabled) {
+                if (closeInsteadOfBack) {
+                    Icon(imageVector = Icons.Rounded.Close, contentDescription = "Đóng")
+                } else {
+                    Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
+                }
             }
         },
         actions = actions,
