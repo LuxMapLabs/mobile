@@ -3,15 +3,16 @@ package com.luxmap.feature.workorder.repairfixture.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -20,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +41,8 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
-import com.luxmap.core.ui.components.LuxFilterChip
+import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.EvidenceKind
@@ -92,87 +95,93 @@ fun FixtureDeclarationSheet(
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             CompletionFieldHeader(title = "Cách xử lý", required = true)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
+            LuxCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
                 FixtureChangeAction.entries.forEach { action ->
-                    LuxFilterChip(
+                    ActionOption(
                         label = action.label(),
                         selected = current?.action == action,
-                        onClick = { draft = switchAction(current, action, poleId, pole, today) },
+                        onSelect = { draft = switchAction(current, action, poleId, pole, today) },
                     )
                 }
             }
             if (FixtureField.ACTION in problems) ErrorText(FixtureField.ACTION.message())
             if (current != null && current.action.installsFixture) {
-                FixtureFields(
-                    draft = current,
-                    earliest = contextFor(current).assignedOn,
-                    today = today,
-                    problems = problems,
-                    onChange = { draft = it },
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    CompletionEvidenceSection(
-                        title = "Ảnh tem nhãn",
-                        required = !labelUnavailable,
-                        photos = labelPhotos,
-                        editable = true,
-                        onAdd = { onCapture(EvidenceKind.FIXTURE_LABEL, current) },
-                        onRemove = onRemovePhoto,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = Dimens.minTouchTarget)
-                                .toggleable(value = labelUnavailable, role = Role.Checkbox) { checked ->
-                                    labelUnavailable = checked
-                                    if (!checked) draft = current.copy(labelPhotoMissingReason = "")
-                                },
-                    ) {
-                        Checkbox(checked = labelUnavailable, onCheckedChange = null)
-                        Text("Không chụp được tem nhãn", style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (labelUnavailable) {
-                        OutlinedTextField(
-                            value = current.labelPhotoMissingReason,
-                            onValueChange = { draft = current.copy(labelPhotoMissingReason = it) },
-                            label = { Text("Lý do") },
-                            isError = FixtureField.LABEL in problems,
-                            modifier = Modifier.fillMaxWidth(),
+                CompletionFieldHeader(title = "Bộ đèn mới", required = false)
+                LuxCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        FixtureFields(
+                            draft = current,
+                            earliest = contextFor(current).assignedOn,
+                            today = today,
+                            problems = problems,
+                            onChange = { draft = it },
                         )
+                        if (current.oldFixtureStillUnderWarranty(pole?.warrantyExpiry)) {
+                            WarrantyReminder(pole?.warrantyExpiry.orEmpty())
+                        }
                     }
-                    if (FixtureField.LABEL in problems) ErrorText(FixtureField.LABEL.message())
-                }
-                if (current.oldFixtureStillUnderWarranty(pole?.warrantyExpiry)) {
-                    WarrantyReminder(pole?.warrantyExpiry.orEmpty())
                 }
             }
             if (current != null) {
-                CompletionEvidenceSection(
-                    title = "Ảnh trước sửa chữa",
-                    required = false,
-                    photos = beforePhotos,
-                    editable = true,
-                    onAdd = { onCapture(EvidenceKind.BEFORE, current) },
-                    onRemove = onRemovePhoto,
-                )
-                if (current.action != FixtureChangeAction.NOT_FIXED) {
-                    CompletionEvidenceSection(
-                        title = "Ảnh sau sửa chữa",
-                        required = true,
-                        photos = afterPhotos,
-                        editable = true,
-                        onAdd = { onCapture(EvidenceKind.AFTER, current) },
-                        onRemove = onRemovePhoto,
-                    )
-                    if (FixtureField.AFTER_PHOTO in problems) ErrorText(FixtureField.AFTER_PHOTO.message())
+                CompletionFieldHeader(title = "Ảnh", required = false)
+                LuxCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        if (current.action.installsFixture) {
+                            CompletionEvidenceSection(
+                                title = "Ảnh tem nhãn",
+                                required = !labelUnavailable,
+                                photos = labelPhotos,
+                                editable = true,
+                                onAdd = { onCapture(EvidenceKind.FIXTURE_LABEL, current) },
+                                onRemove = onRemovePhoto,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = Dimens.minTouchTarget)
+                                        .toggleable(value = labelUnavailable, role = Role.Checkbox) { checked ->
+                                            labelUnavailable = checked
+                                            if (!checked) draft = current.copy(labelPhotoMissingReason = "")
+                                        },
+                            ) {
+                                Checkbox(checked = labelUnavailable, onCheckedChange = null)
+                                Text("Không chụp được tem nhãn", style = MaterialTheme.typography.bodyLarge)
+                            }
+                            if (labelUnavailable) {
+                                OutlinedTextField(
+                                    value = current.labelPhotoMissingReason,
+                                    onValueChange = { draft = current.copy(labelPhotoMissingReason = it) },
+                                    label = { Text("Lý do") },
+                                    isError = FixtureField.LABEL in problems,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (FixtureField.LABEL in problems) ErrorText(FixtureField.LABEL.message())
+                        }
+                        CompletionEvidenceSection(
+                            title = "Ảnh trước sửa chữa",
+                            required = false,
+                            photos = beforePhotos,
+                            editable = true,
+                            onAdd = { onCapture(EvidenceKind.BEFORE, current) },
+                            onRemove = onRemovePhoto,
+                        )
+                        if (current.action != FixtureChangeAction.NOT_FIXED) {
+                            CompletionEvidenceSection(
+                                title = "Ảnh sau sửa chữa",
+                                required = true,
+                                photos = afterPhotos,
+                                editable = true,
+                                onAdd = { onCapture(EvidenceKind.AFTER, current) },
+                                onRemove = onRemovePhoto,
+                            )
+                            if (FixtureField.AFTER_PHOTO in problems) ErrorText(FixtureField.AFTER_PHOTO.message())
+                        }
+                    }
                 }
-            }
-            if (current != null) {
                 CompletionFieldHeader(title = "Ghi chú", required = current.action == FixtureChangeAction.NOT_FIXED)
                 OutlinedTextField(
                     value = current.note,
@@ -192,6 +201,7 @@ fun FixtureDeclarationSheet(
             PrimaryButton(
                 text = "Lưu khai báo",
                 enabled = current != null,
+                branded = true,
                 onClick = {
                     val toSave = current ?: return@PrimaryButton
                     showErrors = true
@@ -257,32 +267,41 @@ private fun FixtureFields(
         onValueChange = { onChange(draft.copy(manufacturer = it)) },
         label = { Text("Hãng sản xuất *") },
         singleLine = true,
+        trailingIcon =
+            if (draft.manufacturer.isBlank()) {
+                {
+                    LuxTextButton(
+                        text = UNKNOWN_MANUFACTURER,
+                        onClick = { onChange(draft.copy(manufacturer = UNKNOWN_MANUFACTURER)) },
+                    )
+                }
+            } else {
+                null
+            },
         isError = FixtureField.MANUFACTURER in problems,
         supportingText = fieldError(FixtureField.MANUFACTURER, problems),
         modifier = Modifier.fillMaxWidth(),
     )
-    AssistChip(
-        onClick = { onChange(draft.copy(manufacturer = UNKNOWN_MANUFACTURER)) },
-        label = { Text(UNKNOWN_MANUFACTURER) },
-    )
-    OutlinedTextField(
-        value = draft.lampModel,
-        onValueChange = { onChange(draft.copy(lampModel = it)) },
-        label = { Text("Model") },
-        singleLine = true,
-        isError = FixtureField.LAMP_MODEL in problems,
-        supportingText = fieldError(FixtureField.LAMP_MODEL, problems),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedTextField(
-        value = draft.lampCode,
-        onValueChange = { onChange(draft.copy(lampCode = it)) },
-        label = { Text("Mã đèn") },
-        singleLine = true,
-        isError = FixtureField.LAMP_CODE in problems,
-        supportingText = fieldError(FixtureField.LAMP_CODE, problems),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        OutlinedTextField(
+            value = draft.lampModel,
+            onValueChange = { onChange(draft.copy(lampModel = it)) },
+            label = { Text("Model") },
+            singleLine = true,
+            isError = FixtureField.LAMP_MODEL in problems,
+            supportingText = fieldError(FixtureField.LAMP_MODEL, problems),
+            modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+            value = draft.lampCode,
+            onValueChange = { onChange(draft.copy(lampCode = it)) },
+            label = { Text("Mã đèn") },
+            singleLine = true,
+            isError = FixtureField.LAMP_CODE in problems,
+            supportingText = fieldError(FixtureField.LAMP_CODE, problems),
+            modifier = Modifier.weight(1f),
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         NumberField(
             label = "Công suất (W) *",
@@ -423,3 +442,24 @@ private val FixtureDeclarationSaver =
             }
         },
     )
+
+@Composable
+private fun ActionOption(
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = Dimens.minTouchTarget)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+                .padding(horizontal = Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    }
+}

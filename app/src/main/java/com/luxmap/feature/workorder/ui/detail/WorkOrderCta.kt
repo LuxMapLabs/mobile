@@ -1,25 +1,17 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.HourglassTop
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.WorkOrderStatus
 import com.luxmap.core.theme.WorkOrderTaskKind
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.feature.workorder.data.WorkOrderDetail
@@ -27,7 +19,6 @@ import java.time.LocalDate
 
 internal data class WorkOrderCtaState(
     val text: String,
-    val icon: ImageVector,
     val enabled: Boolean,
     val onClick: () -> Unit,
     val hint: String? = null,
@@ -84,7 +75,6 @@ internal fun workOrderCtaState(
             detail.cancellationRequestStatus == "pending" ->
             WorkOrderCtaState(
                 text = "Bắt đầu",
-                icon = Icons.Rounded.Lock,
                 enabled = false,
                 onClick = {},
                 hint = "Đang chờ duyệt yêu cầu hủy",
@@ -93,7 +83,6 @@ internal fun workOrderCtaState(
         "start" in detail.allowedActions && scheduleWindow.canActOnSchedule ->
             WorkOrderCtaState(
                 text = "Bắt đầu",
-                icon = Icons.Rounded.PlayArrow,
                 enabled = !state.isStarting,
                 onClick = onStart,
                 hint = pastScheduleHint(detail.scheduledDate, scheduleWindow),
@@ -103,7 +92,6 @@ internal fun workOrderCtaState(
         "start" in detail.allowedActions ->
             WorkOrderCtaState(
                 text = "Bắt đầu",
-                icon = Icons.Rounded.Lock,
                 enabled = false,
                 onClick = {},
                 hint = "Mở vào " + DateFormatUtils.formatPlainDate(scheduleWindow.unlocksOn.toString()),
@@ -112,14 +100,12 @@ internal fun workOrderCtaState(
         "complete" in detail.allowedActions && state.hasActiveLocalCompletion() ->
             WorkOrderCtaState(
                 text = submissionStatusText(state.syncStatus()),
-                icon = Icons.Rounded.HourglassTop,
                 enabled = false,
                 onClick = {},
             )
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.REPAIR ->
             WorkOrderCtaState(
                 text = "Hoàn thành lệnh",
-                icon = if (canSubmitNow) Icons.Rounded.Check else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
                 hint = hint,
@@ -130,7 +116,6 @@ internal fun workOrderCtaState(
             val recordedCount = detail.faults.count { state.faultOutcomes.containsKey(it.faultId) }
             WorkOrderCtaState(
                 text = "Nộp báo cáo kiểm tra",
-                icon = if (canSubmitNow) Icons.Rounded.Send else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
                 hint = hint,
@@ -143,7 +128,6 @@ internal fun workOrderCtaState(
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.MAINTENANCE ->
             WorkOrderCtaState(
                 text = "Hoàn thành bảo dưỡng",
-                icon = if (canSubmitNow) Icons.Rounded.Check else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
                 hint = hint,
@@ -154,7 +138,6 @@ internal fun workOrderCtaState(
             val summary = state.poleGpsReportSummary()
             WorkOrderCtaState(
                 text = "Nộp báo cáo",
-                icon = if (canSubmitNow) Icons.Rounded.Send else Icons.Rounded.Lock,
                 enabled = canSubmitNow,
                 onClick = onSubmit,
                 hint = hint,
@@ -167,7 +150,6 @@ internal fun workOrderCtaState(
         workOrderStatusFromWire(detail.woStatus) == WorkOrderStatus.DONE && "start" !in detail.allowedActions ->
             WorkOrderCtaState(
                 text = submissionStatusText(SyncStatus.DONE),
-                icon = Icons.Rounded.HourglassTop,
                 enabled = false,
                 onClick = {},
                 hint = "Chờ Quản lý duyệt",

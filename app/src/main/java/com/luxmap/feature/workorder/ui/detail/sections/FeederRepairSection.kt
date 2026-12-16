@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ElectricalServices
 import androidx.compose.material.icons.rounded.Engineering
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,7 +66,6 @@ internal fun FeederRepairSection(
                         text = if (state.isSending) "Đang gửi…" else "Báo bắt đầu sửa chữa",
                         onClick = { onStart(null) },
                         enabled = enabled,
-                        leadingIcon = Icons.Rounded.ElectricalServices,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else if (state.otherFeeders.isNotEmpty()) {
@@ -76,7 +73,6 @@ internal fun FeederRepairSection(
                         text = "Báo sửa chữa mạch khác",
                         onClick = onStartAnother,
                         enabled = enabled,
-                        leadingIcon = Icons.Rounded.ElectricalServices,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -97,7 +93,6 @@ internal fun FeederRepairSection(
             choice.feederIds.forEach { feederId ->
                 LuxListItem(
                     headline = "Mạch $feederId",
-                    leadingIcon = Icons.Rounded.ElectricalServices,
                     onClick = { onFeederChosen(feederId) },
                 )
             }
@@ -140,7 +135,6 @@ private fun FeederRepairRow(
                 text = "Báo sửa lại",
                 onClick = onRestart,
                 enabled = enabled,
-                leadingIcon = Icons.Rounded.Replay,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PinDrop
 import androidx.compose.material.icons.rounded.ReportProblem
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -100,6 +97,7 @@ import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.LuxSummaryCard
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.RequirementList
 import com.luxmap.core.ui.components.StatusBadge
@@ -396,7 +394,6 @@ fun WorkOrderDetailScreen(
                     val actionError = uiState.startError ?: uiState.submitError
                     BottomActionBar(
                         ctaText = cta.text,
-                        ctaIcon = cta.icon,
                         onCtaClick = onCtaClick,
                         ctaEnabled = cta.enabled,
                         hint = actionError ?: cta.hint,
@@ -751,7 +748,6 @@ private fun SubmitConfirmationSheet(
                 PrimaryButton(
                     text = "Nộp báo cáo",
                     onClick = onConfirm,
-                    trailingIcon = Icons.Rounded.Send,
                     branded = true,
                     modifier = actionModifier,
                 )
@@ -900,6 +896,7 @@ private fun WorkOrderDetailContent(
                             text = "Đo lại và thay ảnh cột $code",
                             enabled = !state.isSubmitting,
                             onClick = { onMeasurePole(measurement.poleId) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -1028,11 +1025,15 @@ private fun EvidenceRecoveryActions(
     val edit = actions.firstOrNull { it != CompletionRecovery.RESEND }
     var confirmEdit by rememberSaveable { mutableStateOf(false) }
     if (CompletionRecovery.RESEND in actions) {
-        LuxSecondaryButton(text = "Gửi lại báo cáo", enabled = !state.isSubmitting, onClick = { onRecover(false) })
+        LuxSecondaryButton(text = "Gửi lại báo cáo", enabled = !state.isSubmitting, onClick = {
+            onRecover(false)
+        }, modifier = Modifier.fillMaxWidth())
     }
     if (edit != null) {
         val (label, message, confirmLabel) = edit.texts()
-        LuxSecondaryButton(text = label, enabled = !state.isSubmitting, onClick = { confirmEdit = true })
+        LuxSecondaryButton(text = label, enabled = !state.isSubmitting, onClick = {
+            confirmEdit = true
+        }, modifier = Modifier.fillMaxWidth())
         if (confirmEdit) {
             LuxConfirmDialog(
                 title = "Mở lại bản nộp?",
@@ -1055,7 +1056,9 @@ private fun EvidenceReconciliationActions(
     onRecover: (Boolean) -> Unit,
 ) {
     var confirmReopen by rememberSaveable { mutableStateOf(false) }
-    LuxSecondaryButton(text = "Tải lại và đối chiếu", enabled = !state.isSubmitting, onClick = { onRecover(false) })
+    LuxSecondaryButton(text = "Tải lại và đối chiếu", enabled = !state.isSubmitting, onClick = {
+        onRecover(false)
+    }, modifier = Modifier.fillMaxWidth())
     val result = state.evidenceReconciliation
     when (result) {
         EvidenceReconciliation.Unavailable -> Text("Cần có kết nối để đối chiếu. Bản báo cáo vẫn được lưu trên máy.")
@@ -1089,7 +1092,9 @@ private fun EvidenceReconciliationActions(
         Text("Mở lại báo cáo và đo lại để thay ảnh cho cột $poles.")
     }
     if (result is EvidenceReconciliation.CanReopen || result is EvidenceReconciliation.NeedsPhotoReplacement) {
-        LuxSecondaryButton(text = "Mở lại báo cáo", enabled = !state.isSubmitting, onClick = { confirmReopen = true })
+        LuxSecondaryButton(text = "Mở lại báo cáo", enabled = !state.isSubmitting, onClick = {
+            confirmReopen = true
+        }, modifier = Modifier.fillMaxWidth())
         if (confirmReopen) {
             LuxConfirmDialog(
                 title = "Mở lại bản nộp?",
@@ -1241,13 +1246,7 @@ private fun WorkOrderNoteRow(note: WorkOrderNote) {
             )
         }
         if (canToggle) {
-            TextButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.heightIn(min = Dimens.minTouchTarget),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Text(if (expanded) "Thu gọn" else "Xem thêm")
-            }
+            LuxTextButton(text = if (expanded) "Thu gọn" else "Xem thêm", onClick = { expanded = !expanded })
         }
     }
 }
