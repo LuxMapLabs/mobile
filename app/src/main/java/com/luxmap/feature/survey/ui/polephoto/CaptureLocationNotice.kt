@@ -1,6 +1,15 @@
 package com.luxmap.feature.survey.ui.polephoto
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
 import com.luxmap.core.location.LocationFix
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
@@ -39,12 +48,38 @@ internal fun LocationIssueDialog(
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val activity = context as? Activity
+            when {
+                results[Manifest.permission.ACCESS_FINE_LOCATION] == true -> onRetry()
+                activity != null &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        activity,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                    ) ->
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", context.packageName, null)),
+                    )
+            }
+        }
     val text = locationIssueText(issue)
+    val needsPermission = issue == LocationFix.NoPermission
     LuxConfirmDialog(
         title = text.title,
         message = text.message,
-        confirmLabel = "Thử lại",
-        onConfirm = onRetry,
+        confirmLabel = if (needsPermission) "Cấp quyền" else "Thử lại",
+        onConfirm = {
+            if (needsPermission) {
+                permissionLauncher.launch(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                )
+            } else {
+                onRetry()
+            }
+        },
         onDismiss = onDiscard,
         dismissLabel = discardLabel,
     )
