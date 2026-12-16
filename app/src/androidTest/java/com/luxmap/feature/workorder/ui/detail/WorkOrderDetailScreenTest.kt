@@ -234,10 +234,10 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun the_summary_shows_the_current_stage_as_a_row_without_a_multi_step_tracker() {
+    fun the_summary_names_the_kind_in_its_overline_without_a_multi_step_tracker() {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail()))
-        composeRule.onNodeWithText("Giai đoạn hiện tại").assertExists()
-        composeRule.onAllNodesWithText("Sửa chữa").onFirst().assertExists()
+        composeRule.onNode(hasText("Sửa chữa") and hasAnyAncestor(hasTestTag("work_order_summary"))).assertExists()
+        composeRule.onNodeWithText("Giai đoạn hiện tại").assertDoesNotExist()
         listOf("Khảo sát", "Duyệt #1", "Kiểm tra", "Duyệt #2").forEach { label ->
             composeRule.onNodeWithText(label).assertDoesNotExist()
         }
@@ -287,6 +287,16 @@ class WorkOrderDetailScreenTest {
         composeRule.onNodeWithText("Ghi chú & lịch sử").assertExists()
         composeRule.onNodeWithText("Quản lý yêu cầu bổ sung").assertExists()
         composeRule.onNodeWithText("Ghi chú giao việc").assertExists()
+        composeRule.onNodeWithText("Ưu tiên trước mưa").assertExists()
+    }
+
+    @Test
+    fun plain_notes_start_collapsed_behind_a_summary_line() {
+        val detail = repairDetail(woStatus = "verified").copy(note = "Ưu tiên trước mưa")
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
+        composeRule.onNodeWithText("Ghi chú & lịch sử").assertExists()
+        composeRule.onNodeWithText("Ưu tiên trước mưa").assertDoesNotExist()
+        composeRule.onNodeWithText("Ghi chú & lịch sử").performScrollTo().performClick()
         composeRule.onNodeWithText("Ưu tiên trước mưa").assertExists()
     }
 
@@ -504,8 +514,8 @@ class WorkOrderDetailScreenTest {
         composeRule.onNodeWithText("Lệnh sửa chữa").assertExists()
         composeRule.onNodeWithText("Sửa chữa WO-1042").assertDoesNotExist()
         composeRule.onNodeWithText("Sửa đèn tuyến A").assertExists()
-        composeRule.onNodeWithText("Mã lệnh").assertExists()
         composeRule.onNodeWithText("WO-1042").assertExists()
+        composeRule.onNodeWithText("Sửa chữa · WO-1042").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Quay lại").assertExists()
     }
 
@@ -527,7 +537,7 @@ class WorkOrderDetailScreenTest {
             )
         setContent(uiState = state)
 
-        composeRule.onNodeWithText("Máy chủ đã có 2 ảnh sau sửa chữa").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Máy chủ đã có", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Hoàn thành lệnh").assertIsEnabled()
     }
 
@@ -553,7 +563,8 @@ class WorkOrderDetailScreenTest {
         val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { captured++ })
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithText("ảnh sau sửa chữa", substring = true, ignoreCase = false).assertExists()
+        composeRule.onNodeWithText("Có ít nhất 1 ảnh sau sửa chữa").assertExists()
+        composeRule.onNodeWithText("Cần có ít nhất 1 ảnh sau sửa chữa").assertExists()
         composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(1, captured)
     }
@@ -564,7 +575,7 @@ class WorkOrderDetailScreenTest {
             LocalWorkOrderEvidenceEntity("A-9", "WO-1042", "after", "/f", java.time.Instant.EPOCH, 0.0, 0.0, "draft")
         val detail = repairDetail(allowedActions = listOf("complete"))
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localEvidence = listOf(unassigned)))
-        composeRule.onNodeWithText("0/1 bắt buộc").assertExists()
+        composeRule.onNodeWithText("bắt buộc", substring = true).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Ảnh chưa gắn cột").performScrollTo().assertExists()
         composeRule.onNodeWithText("Thêm ảnh").assertDoesNotExist()
@@ -612,7 +623,7 @@ class WorkOrderDetailScreenTest {
     fun a_repair_in_progress_lists_only_the_real_completion_fields_without_fake_steps() {
         val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
-        composeRule.onNodeWithText("0/2 bắt buộc").assertExists()
+        composeRule.onNodeWithText("0/2 bắt buộc").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Kết quả sửa chữa, bắt buộc").assertExists()
         composeRule.onNodeWithContentDescription("Vật tư đã thay").assertDoesNotExist()
         composeRule.onNodeWithText("Bắt buộc").assertDoesNotExist()
@@ -958,6 +969,7 @@ class WorkOrderDetailScreenTest {
                 ),
             onOpenPdf = { openedId = it },
         )
+        composeRule.onNodeWithText("Tệp đính kèm").performScrollTo().performClick()
         composeRule.onNodeWithText("qr.pdf").performClick()
         assertEquals("A-1", openedId)
     }
@@ -1312,5 +1324,26 @@ class WorkOrderDetailScreenTest {
 
         composeRule.onNodeWithText("Tuyến").assertDoesNotExist()
         composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
+    }
+
+    @Test
+    fun an_order_being_completed_lists_what_is_left_before_submitting() {
+        val detail = repairDetail(allowedActions = listOf("complete")).copy(taskKind = "inspection")
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = detail,
+                    reportNote = "Ngắn",
+                    faultOutcomes = mapOf("FAULT-1" to "fault_present"),
+                ),
+        )
+        composeRule.onNodeWithContentDescription("Cần xong để nộp, đã xong 1 trên 2").assertExists()
+        composeRule.onNodeWithText("Ghi chú kiểm tra tối thiểu 10 ký tự").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun an_order_that_cannot_be_completed_has_no_submit_checklist() {
+        setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail(woStatus = "assigned")))
+        composeRule.onNodeWithTag("submit_checklist").assertDoesNotExist()
     }
 }

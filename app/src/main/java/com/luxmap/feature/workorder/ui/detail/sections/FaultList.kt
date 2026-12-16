@@ -3,7 +3,6 @@ package com.luxmap.feature.workorder.ui.detail.sections
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.SensorsOff
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +32,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxListItem
+import com.luxmap.core.ui.components.LuxRowGroup
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.hasLocation
@@ -63,11 +62,8 @@ internal fun FaultListCard(
                 )
             }
         } else {
-            LuxCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
-                faults.forEachIndexed { index, fault ->
-                    if (index > 0) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
+            LuxRowGroup(items = faults, modifier = Modifier.fillMaxWidth()) { fault ->
+                Column {
                     FaultItem(
                         fault = fault,
                         onNavigate = { onNavigateFault(fault.lat, fault.lng) },

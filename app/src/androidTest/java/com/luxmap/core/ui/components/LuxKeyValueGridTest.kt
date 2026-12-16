@@ -73,4 +73,18 @@ class LuxKeyValueGridTest {
         assertTrue(route.lineCount > 1)
         assertFalse(route.hasVisualOverflow)
     }
+
+    @Test
+    fun two_items_share_the_width_instead_of_leaving_a_third_column_empty() {
+        composeRule.setContent {
+            LuxMapTheme {
+                LuxKeyValueGrid(
+                    items = listOf(LuxKeyValue("Hạn xử lý", "15/12/2026"), LuxKeyValue("Lịch kiểm tra", "13/12/2026")),
+                    modifier = Modifier.width(360.dp),
+                )
+            }
+        }
+        val left = composeRule.onNodeWithText("Lịch kiểm tra", useUnmergedTree = true).getUnclippedBoundsInRoot().left
+        assertTrue(left >= 180.dp)
+    }
 }

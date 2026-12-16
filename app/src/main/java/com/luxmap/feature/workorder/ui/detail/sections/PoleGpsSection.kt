@@ -50,6 +50,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.WorkOrderStatus
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.components.LuxCollapsibleSection
 import com.luxmap.core.ui.components.LuxListItem
 import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.StatusBadge
@@ -126,9 +127,19 @@ internal fun PoleGpsSection(
     val codes = references.associate { it.poleId to it.displayCode }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            CountedSectionHeader(title = "Tệp đính kèm", count = "${attachments.size} file")
-            ListCard {
+        if (attachments.isNotEmpty()) {
+            LuxCollapsibleSection(
+                title = "Tệp đính kèm",
+                summary = "${attachments.size} tệp PDF",
+                expandOn =
+                    attachments
+                        .filter { it.status == AttachmentStatus.FAILED }
+                        .map { it.attachmentId }
+                        .toSet()
+                        .takeIf { it.isNotEmpty() },
+                contentPadding = PaddingValues(bottom = Spacing.xs),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 attachments.forEachIndexed { index, attachment ->
                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     PdfAttachmentItem(

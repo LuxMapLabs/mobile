@@ -151,14 +151,14 @@ class RepairFixtureSubmitGateTest {
 
     @Test
     fun `the lock hint names the missing fixture declarations`() {
-        val hint = missingRequirementsHint(repairRequirements(state(listOf(p1))))
-        assertEquals("Cần khai báo bộ đèn đủ mọi cột", hint)
+        val requirements = state(listOf(p1)).submissionRequirements().orEmpty()
+        assertEquals("Cần khai báo bộ đèn đủ mọi cột", submitHint(null, requirements, emptyList(), null))
     }
 
     @Test
     fun `a repair without fault poles has no fixture requirement`() {
         val noPoles = state(emptyList()).copy(detail = detail.copy(faults = emptyList()))
-        assertEquals(2, repairRequirements(noPoles).size)
+        assertEquals(2, noPoles.submissionRequirements()?.size)
     }
 
     @Test

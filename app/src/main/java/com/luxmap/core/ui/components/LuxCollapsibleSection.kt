@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,10 +39,17 @@ fun LuxCollapsibleSection(
     title: String,
     summary: String,
     modifier: Modifier = Modifier,
-    initiallyExpanded: Boolean = false,
+    expandOn: Any? = null,
+    contentPadding: PaddingValues =
+        PaddingValues(
+            start = LuxSpacing.cardPadding,
+            end = LuxSpacing.cardPadding,
+            bottom = LuxSpacing.cardPadding,
+        ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    var expanded by rememberSaveable { mutableStateOf(expandOn != null) }
+    LaunchedEffect(expandOn) { if (expandOn != null) expanded = true }
     LuxCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
         Row(
             modifier =
@@ -77,12 +85,7 @@ fun LuxCollapsibleSection(
         }
         AnimatedVisibility(visible = expanded) {
             Column(
-                modifier =
-                    Modifier.padding(
-                        start = LuxSpacing.cardPadding,
-                        end = LuxSpacing.cardPadding,
-                        bottom = LuxSpacing.cardPadding,
-                    ),
+                modifier = Modifier.padding(contentPadding),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 content = content,
             )
@@ -101,7 +104,7 @@ private fun LuxCollapsibleSectionPreview() {
             LuxCollapsibleSection(
                 title = "Tệp đính kèm",
                 summary = "1 tệp PDF",
-                initiallyExpanded = true,
+                expandOn = Unit,
             ) {
                 Text("bien-ban-nghiem-thu.pdf")
             }

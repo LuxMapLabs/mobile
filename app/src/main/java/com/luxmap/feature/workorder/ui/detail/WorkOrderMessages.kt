@@ -18,6 +18,7 @@ data class WorkOrderMessage(
 data class WorkOrderNote(
     val label: String,
     val text: String,
+    val important: Boolean = false,
 )
 
 data class WorkOrderMessages(
@@ -102,7 +103,12 @@ fun workOrderMessages(
     val prominent = candidates.firstOrNull()
     val notes = mutableListOf<WorkOrderNote>()
     candidates.drop(1).forEach { message ->
-        notes += WorkOrderNote(label = message.title, text = message.body.orEmpty())
+        notes +=
+            WorkOrderNote(
+                label = message.title,
+                text = message.body.orEmpty(),
+                important = message.tone == WorkOrderMessageTone.WARNING,
+            )
     }
     if (reviewNote != null && status != WorkOrderStatus.IN_PROGRESS) {
         notes += WorkOrderNote(label = "Ghi chú duyệt", text = reviewNote)
