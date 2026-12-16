@@ -151,7 +151,8 @@ class PoleListScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("2 tuyến · WO-21").assertExists()
+        composeRule.onNodeWithText("2 tuyến").assertExists()
+        composeRule.onNodeWithText("WO-21").assertExists()
         composeRule.onNodeWithText("QL-1A · 2 cột").assertExists()
         composeRule.onNodeWithText("ĐT-742 · 1 cột").assertExists()
         composeRule.onNodeWithText("Danh sách cột").assertDoesNotExist()
@@ -174,7 +175,8 @@ class PoleListScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("QL-1A · WO-1").assertExists()
+        composeRule.onNodeWithText("QL-1A").assertExists()
+        composeRule.onNodeWithText("WO-1").assertExists()
         composeRule.onNodeWithText("Danh sách cột").assertExists()
     }
 

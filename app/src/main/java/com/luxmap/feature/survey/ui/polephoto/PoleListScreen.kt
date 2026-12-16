@@ -196,15 +196,10 @@ fun PoleListScreen(
             savedNotice = null
         }
     }
-    val routeTitle = (state as? PoleListUiState.Success)?.routeTitle
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         topBar = {
-            LuxChildTopBar(
-                title = "Khảo sát cột đèn",
-                onBack = onBack,
-                subtitle = listOfNotNull(routeTitle, workOrderId).joinToString(" · "),
-            )
+            LuxChildTopBar(title = "Khảo sát cột đèn", onBack = onBack, titleMaxLines = 1)
         },
         bottomBar = {
             if (state is PoleListUiState.Success) {
@@ -254,7 +249,7 @@ fun PoleListScreen(
                                 listOf(RouteSegment(null, "Danh sách cột", state.poles))
                             }
                         Column(Modifier.fillMaxSize()) {
-                            RouteProgressStrip(state)
+                            RouteProgressStrip(state, workOrderId)
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
