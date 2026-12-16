@@ -131,7 +131,12 @@ internal fun PoleGpsSection(
             LuxCollapsibleSection(
                 title = "Tệp đính kèm",
                 summary = "${attachments.size} tệp PDF",
-                expandWhen = attachments.any { it.status == AttachmentStatus.FAILED },
+                expandOn =
+                    attachments
+                        .filter { it.status == AttachmentStatus.FAILED }
+                        .map { it.attachmentId }
+                        .toSet()
+                        .takeIf { it.isNotEmpty() },
                 contentPadding = PaddingValues(bottom = Spacing.xs),
                 modifier = Modifier.fillMaxWidth(),
             ) {

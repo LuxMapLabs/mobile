@@ -39,7 +39,7 @@ fun LuxCollapsibleSection(
     title: String,
     summary: String,
     modifier: Modifier = Modifier,
-    expandWhen: Boolean = false,
+    expandOn: Any? = null,
     contentPadding: PaddingValues =
         PaddingValues(
             start = LuxSpacing.cardPadding,
@@ -48,8 +48,8 @@ fun LuxCollapsibleSection(
         ),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(expandWhen) }
-    LaunchedEffect(expandWhen) { if (expandWhen) expanded = true }
+    var expanded by rememberSaveable { mutableStateOf(expandOn != null) }
+    LaunchedEffect(expandOn) { if (expandOn != null) expanded = true }
     LuxCard(modifier = modifier, contentPadding = PaddingValues(0.dp)) {
         Row(
             modifier =
@@ -104,7 +104,7 @@ private fun LuxCollapsibleSectionPreview() {
             LuxCollapsibleSection(
                 title = "Tệp đính kèm",
                 summary = "1 tệp PDF",
-                expandWhen = true,
+                expandOn = Unit,
             ) {
                 Text("bien-ban-nghiem-thu.pdf")
             }

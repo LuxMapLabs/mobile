@@ -48,19 +48,28 @@ class LuxCollapsibleSectionTest {
     }
 
     @Test
-    fun opens_on_its_own_when_something_needs_attention_later() {
-        var failed by mutableStateOf(false)
+    fun opens_again_for_each_new_problem_even_after_the_user_collapsed_it() {
+        var failed by mutableStateOf(emptySet<String>())
         composeRule.setContent {
             LuxMapTheme {
-                LuxCollapsibleSection(title = "Tệp đính kèm", summary = "1 tệp PDF", expandWhen = failed) {
+                LuxCollapsibleSection(
+                    title = "Tệp đính kèm",
+                    summary = "2 tệp PDF",
+                    expandOn = failed.takeIf { it.isNotEmpty() },
+                ) {
                     Text("Tải lỗi. Chạm để thử lại.")
                 }
             }
         }
-        composeRule.onNodeWithText("Tải lỗi. Chạm để thử lại.").assertDoesNotExist()
-        failed = true
+        val header = composeRule.onNodeWithText("Tệp đính kèm")
+        header.assert(state("Đã thu gọn"))
+        failed = setOf("A")
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Tệp đính kèm").assert(state("Đã mở rộng"))
-        composeRule.onNodeWithText("Tải lỗi. Chạm để thử lại.").assertExists()
+        header.assert(state("Đã mở rộng"))
+        header.performClick()
+        header.assert(state("Đã thu gọn"))
+        failed = setOf("A", "B")
+        composeRule.waitForIdle()
+        header.assert(state("Đã mở rộng"))
     }
 }
