@@ -26,6 +26,7 @@ internal fun SurveySection(
     started: Boolean,
     canStart: Boolean,
     progress: SurveyProgress?,
+    routeCount: Int,
     onOpenSurvey: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -36,7 +37,12 @@ internal fun SurveySection(
                     progress != null && (started || progress.hasStarted) -> SurveyProgressSummary(progress)
                     progress != null ->
                         Text(
-                            text = "Tuyến có ${progress.total} cột. Chụp ảnh hoặc quay video từng cột đèn.",
+                            text =
+                                if (routeCount > 1) {
+                                    "$routeCount tuyến, ${progress.total} cột. Chụp ảnh hoặc quay video từng cột đèn."
+                                } else {
+                                    "Tuyến có ${progress.total} cột. Chụp ảnh hoặc quay video từng cột đèn."
+                                },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
