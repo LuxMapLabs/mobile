@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +51,7 @@ import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxCollapsibleSection
 import com.luxmap.core.ui.components.LuxListItem
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
@@ -563,15 +563,11 @@ internal fun PoleGpsOutsideList(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                LuxTextButton(
+                    text = "Xem",
                     onClick = { onShowPole(pole.poleId) },
-                    modifier =
-                        Modifier
-                            .heightIn(min = Dimens.minTouchTarget)
-                            .semantics { contentDescription = "Xem cột $code" },
-                ) {
-                    Text("Xem", style = MaterialTheme.typography.labelLarge)
-                }
+                    modifier = Modifier.semantics { contentDescription = "Xem cột $code" },
+                )
             }
         }
     }

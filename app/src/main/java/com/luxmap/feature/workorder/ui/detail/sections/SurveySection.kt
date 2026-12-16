@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,8 +55,6 @@ internal fun SurveySection(
                     LuxSecondaryButton(
                         text = if (resume) "Tiếp tục khảo sát" else "Mở danh sách cột",
                         onClick = onOpenSurvey,
-                        leadingIcon =
-                            if (resume) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.PhotoCamera,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else if (canStart) {
