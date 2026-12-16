@@ -59,6 +59,16 @@ Hiện trạng dùng `error.copy(alpha = 0.4f)` cho viền quá hạn. Alpha là
 - `tonalElevation = 0.dp` ở mọi nơi, và `surfaceTint = Transparent` (`COLOR_SYSTEM.md` 4.2). Không để M3 tự pha màu primary vào bề mặt, vì như vậy màu sẽ khác nhau giữa các component.
 - Night Field: shadow gần như vô hình trên nền tối, nên **viền `outlineVariant` là bắt buộc** cho Level 2–3.
 
+## 3a. Ba cấp thẻ (2026-12-16)
+
+| Cấp | Component | Light | Night Field | Số lượng |
+|---|---|---|---|---|
+| 1 – Tóm tắt | `LuxCard(tier = LuxCardTier.Summary)`, `LuxSummaryCard` | Nền `summaryContainer` (trắng), không viền, bóng `LuxElevation.summary` = 2dp | Nền `summaryContainer` + viền `summaryBorder`, bóng 0dp | 1 mỗi màn loại ② ③ |
+| 2 – Nội dung | `LuxCard` (mặc định `Content`) | Viền `outlineVariant` 1dp, phẳng | như Light | Tuỳ |
+| 3 – Dòng | Dòng trong `LuxRowGroup` | Ngăn bằng divider, không tự là thẻ | như Light | Tuỳ |
+
+Đây là ngoại lệ có chủ đích của Level 0 ở mục 3 (quyết định D3, 2026-12-15): chỉ thẻ tóm tắt có bóng nhẹ. Night Field không dùng bóng mà dùng viền.
+
 ## 4. Phân tầng bề mặt
 
 ```
@@ -81,3 +91,6 @@ background      #F8FAFC  (màn)          background      #0D0D0D
 
 - Ảnh chụp (bằng chứng, ảnh cột) dùng `large` 16dp, viền `border.decorative`, tỉ lệ 4:3. Placeholder nền `surfaceContainerHighest`.
 - Chip/HUD trên ảnh hoặc camera dùng `overlay.onMedia` (đen 60%) + chữ trắng. Đây là ngoại lệ duy nhất cho nền bán trong suốt, vì không có "surface đặc" phía sau ảnh.
+
+
+- Khung ảnh trong màn xem lại và bottom sheet: bo `large`, có lề 16dp, nền tối cho phần thừa khi ảnh khác tỉ lệ, kèm nút phóng to mở `PhotoViewerDialog`. Không để ảnh tràn viền trong một dải cố định thấp.

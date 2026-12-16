@@ -90,3 +90,35 @@ Dùng `heightIn(min = …)`, nội dung dài được phép giãn cao.
 - **Không** dùng style "Data-Dense Dashboard" (padding 8–12px, chữ 12–14px). Chữ sẽ rơi dưới sàn 16sp của LuxMap.
 - Một card lệnh tối đa **3 dòng nội dung + 1 dòng metadata**. Thông tin thêm nằm ở màn chi tiết.
 - Mỗi màn có **một vùng thông điệp nổi bật duy nhất** ở đầu nội dung. Thứ tự ưu tiên ở `COMPONENT_SPECIFICATIONS.md` (Banner), giải quyết P-07 audit.
+
+## 8. Mẫu bố cục 4 loại màn (2026-12-16)
+
+Nguồn: `docs/superpowers/specs/2026-12-15-ui-polish-for-defense-design.md` mục 4, đã áp dụng ở PR #301–#315. Token khoảng cách dùng `LuxSpacing` (`core/theme/Dimens.kt`): `screen` 16 · `sectionGap` 24 · `cardGap` 12 · `cardPadding` 16 (12 cho thẻ dày).
+
+| Loại | Khung | Màn |
+|---|---|---|
+| ① Tab gốc | `LuxRootTopBar` navy gọn (tiêu đề 1 dòng, hành động chữ, chuông) → khối cố định (chip lọc, lịch tuần) → nội dung cuộn → bottom nav | Lịch, Lịch sử, Cá nhân |
+| ② Chi tiết | `LuxChildTopBar` → `LuxSummaryCard(overlapsTopBar = true)` nổi đè mép navy 28dp → "Cần xong để nộp" (nếu có) → section → section thu gọn → `BottomActionBar` | Chi tiết lệnh (mọi `task_kind`), Chi tiết cột, Chi tiết tài sản bảo dưỡng, Kết quả AI ảnh cột |
+| ③ Danh sách thao tác | `LuxChildTopBar` → `LuxSummaryCard` tiến độ → segmented/chip → `LuxRowGroup` → `BottomActionBar` | Danh sách cột khảo sát, Kiểm tra trước khi gửi, Thông báo (không thẻ tóm tắt) |
+| ④ Form / lựa chọn | `LuxBottomSheet` (tiêu đề + ✕) hoặc `LuxChildTopBar` → nhóm lựa chọn → field → nút | Khai báo bộ đèn, Yêu cầu hủy, Chọn cách khảo sát, Đo GPS cột (chọn nguồn ảnh), Bằng chứng cột, Thông tin cột, Quên mật khẩu |
+
+Ngoài 4 loại (giữ cấu trúc riêng): Đăng nhập (`LuxHero`), màn camera và màn xem lại ảnh/video (nền tối), Bản đồ (chỉ chrome), xem PDF.
+
+**Quy tắc khung**
+- Tối đa 1 nút chính mỗi màn, luôn ở thanh đáy; lý do khoá đặt ngay trên nút.
+- Thông tin phụ dùng `LuxKeyValueGrid`, không dùng câu dài nối bằng "·".
+- Ghi chú & lịch sử, tệp đính kèm: `LuxCollapsibleSection`, thu gọn mặc định, tự mở khi có mục cần chú ý.
+- `LuxBanner` chỉ cho tình huống ngoại lệ (offline, lỗi, bị trả về, chờ duyệt hủy, lệnh đã bị hủy). Điều kiện còn thiếu để nộp nằm trong "Cần xong để nộp".
+- Lựa chọn nhanh (chọn nguồn ảnh, chọn cách khảo sát, xem bằng chứng) dùng `LuxBottomSheet` ngay trên màn hiện tại, không mở màn trung gian.
+- Bottom sheet tự viết bằng `ModalBottomSheet` phải mở hết chiều cao nội dung (`skipPartiallyExpanded = true`) và đệm `navigationBars`, để nút cuối không nằm dưới thanh điều hướng.
+- Vùng cuộn phía trên thanh điều hướng: đệm `navigationBars` đặt **ngoài** vùng cuộn, không đặt trong nội dung cuộn.
+
+**Quy tắc xuống dòng**
+- Badge, chip, mã (`LB-003`, `WO-0012`), overline: luôn 1 dòng.
+- Tiêu đề thẻ nội dung/dòng: tối đa 2 dòng + ellipsis. Tiêu đề thanh trên: 1 dòng + ellipsis.
+- Ngoại lệ: tiêu đề trong `LuxSummaryCard` không giới hạn số dòng (nơi luôn thấy tên đầy đủ).
+- Nhãn nút phải vừa 1 dòng ở nửa chiều rộng; nhãn dài thì rút gọn (ví dụ "Xem bản đồ"), không để xuống dòng trong nút.
+
+**Cỡ chữ lớn**: `LuxKeyValueGrid` 3 cột → 2 cột khi `fontScale ≥ 1.3` → 1 cột khi `fontScale ≥ 1.8` hoặc ô < 96dp; khi 1 cột giá trị xuống dòng tự do.
+
+**Trạng thái đang tải**: khi đã có dữ liệu (bản lưu trên máy hoặc lần tải trước), hiện dữ liệu ngay và tải lại ngầm; không quay về khung xám. Khung xám của chi tiết lệnh chỉ hiện sau 300ms (`LuxLoadingRegion(appearAfterMillis = LOADING_PLACEHOLDER_DELAY_MS)`), để lần tải nhanh không bị nháy.
