@@ -6,9 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +29,6 @@ import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PinDrop
 import androidx.compose.material.icons.rounded.ReportProblem
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.StickyNote2
 import androidx.compose.material.icons.rounded.Warning
@@ -57,9 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -99,11 +92,14 @@ import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
+import com.luxmap.core.ui.components.LuxKeyValue
+import com.luxmap.core.ui.components.LuxKeyValueGrid
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
+import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
@@ -383,7 +379,7 @@ fun WorkOrderDetailScreen(
                 } else {
                     "Chi tiết lệnh"
                 }
-            LuxChildTopBar(title = title, onBack = onBack)
+            LuxChildTopBar(title = title, onBack = onBack, titleMaxLines = 1)
         },
         bottomBar = {
             if (uiState is WorkOrderDetailUiState.Success) {
@@ -793,12 +789,18 @@ private fun WorkOrderDetailContent(
     val hasActiveLocalCompletion = state.hasActiveLocalCompletion()
     val canComplete = "complete" in detail.allowedActions && !hasActiveLocalCompletion
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        WorkOrderSummaryCard(
+            detail = detail,
+            segmentLabels = state.poleLabels.segmentLabels,
+            showSubmittedBadge =
+                hasActiveLocalCompletion && state.syncStatus() == SyncStatus.DONE,
+            syncStatus = state.syncStatus(),
+        )
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(start = Spacing.lg, top = Spacing.md, end = Spacing.lg, bottom = Spacing.xxl),
+                    .padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg, bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
             val messages =
@@ -809,13 +811,6 @@ private fun WorkOrderDetailContent(
                     isOnline = state.isOnline,
                     today = LocalDate.now(),
                 )
-            WorkOrderSummaryCard(
-                detail = detail,
-                segmentLabels = state.poleLabels.segmentLabels,
-                showSubmittedBadge =
-                    hasActiveLocalCompletion && state.syncStatus() == SyncStatus.DONE,
-                syncStatus = state.syncStatus(),
-            )
             if (state.hasDraft && !hasActiveLocalCompletion && !state.justSubmitted) {
                 Text("Đã lưu nháp trên máy", style = MaterialTheme.typography.bodySmall)
             }
@@ -1142,16 +1137,6 @@ private fun WorkOrderMessageTone.toBannerTone(): LuxBannerTone =
     }
 
 @Composable
-private fun Modifier.lumenAccentStart(): Modifier {
-    val color = LuxTheme.brand.lumen
-    val shape = MaterialTheme.shapes.medium
-    return clip(shape).drawWithContent {
-        drawContent()
-        drawRect(color = color, size = Size(width = 4.dp.toPx(), height = size.height))
-    }
-}
-
-@Composable
 private fun WorkOrderSummaryCard(
     detail: WorkOrderDetail,
     segmentLabels: List<String>,
@@ -1174,15 +1159,23 @@ private fun WorkOrderSummaryCard(
             DueTone.WARNING -> LuxTheme.colors.dueToday
             DueTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
         }
-    val scheduleValue = detail.scheduledDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "Chưa có lịch"
-    LuxCard(modifier = Modifier.fillMaxWidth().testTag("work_order_summary").lumenAccentStart()) {
-        Text(
-            text = detail.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+    val items =
+        listOfNotNull(
+            LuxKeyValue("Tuyến", segmentLabelsText(segmentLabels), wide = true).takeIf { segmentLabels.isNotEmpty() },
+            LuxKeyValue("Hạn xử lý", due.dateText, due.statusText, dueColor),
+            LuxKeyValue(
+                label = workOrderScheduleLabel(kind),
+                value = detail.scheduledDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "Chưa có lịch",
+                note = "Đã qua lịch".takeIf { isScheduleOverdue },
+                noteColor = LuxTheme.colors.dueOverdue,
+            ),
         )
-        Spacer(Modifier.height(Spacing.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    LuxSummaryCard(
+        title = detail.title,
+        overline = "${kind.label()} · ${detail.workOrderId}",
+        overlapsTopBar = true,
+        modifier = Modifier.testTag("work_order_summary"),
+        badges = {
             if (showSubmittedBadge) {
                 StatusBadge(
                     text = "Đã gửi",
@@ -1195,76 +1188,10 @@ private fun WorkOrderSummaryCard(
             syncStatus?.let { sync ->
                 StatusBadge(text = sync.label(), colors = sync.badgeColors(), icon = sync.icon())
             }
-        }
-        Spacer(Modifier.height(Spacing.md))
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (segmentLabels.isNotEmpty()) {
-                SummaryRow(label = "Tuyến") { SummaryValue(text = segmentLabelsText(segmentLabels)) }
-            }
-            SummaryRow(label = "Hạn xử lý") {
-                SummaryValue(text = due.dateText)
-                due.statusText?.let { SummaryAlertLine(text = it, color = dueColor) }
-            }
-            SummaryRow(label = workOrderScheduleLabel(kind)) {
-                SummaryValue(text = scheduleValue)
-                if (isScheduleOverdue) {
-                    SummaryAlertLine(text = "Đã qua lịch", color = LuxTheme.colors.dueOverdue)
-                }
-            }
-            if (status != WorkOrderStatus.CANCELLED) {
-                SummaryRow(label = "Giai đoạn hiện tại") { SummaryValue(text = kind.label()) }
-            }
-            SummaryRow(label = "Mã lệnh") {
-                Text(
-                    text = detail.workOrderId,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SummaryRow(
-    label: String,
-    value: @Composable ColumnScope.() -> Unit,
-) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+        },
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = Spacing.md),
-        )
-        Column(horizontalAlignment = Alignment.End, content = value)
+        LuxKeyValueGrid(items = items)
     }
-}
-
-@Composable
-private fun SummaryAlertLine(
-    text: String,
-    color: Color,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Icon(
-            imageVector = Icons.Rounded.Schedule,
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = color)
-    }
-}
-
-@Composable
-private fun SummaryValue(text: String) {
-    Text(text = text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
 }
 
 private const val NOTE_CLAMP_THRESHOLD = 110

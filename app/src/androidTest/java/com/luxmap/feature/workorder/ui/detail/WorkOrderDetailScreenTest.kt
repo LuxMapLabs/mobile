@@ -234,10 +234,10 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun the_summary_shows_the_current_stage_as_a_row_without_a_multi_step_tracker() {
+    fun the_summary_names_the_kind_in_its_overline_without_a_multi_step_tracker() {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail()))
-        composeRule.onNodeWithText("Giai đoạn hiện tại").assertExists()
-        composeRule.onAllNodesWithText("Sửa chữa").onFirst().assertExists()
+        composeRule.onNodeWithText("Sửa chữa · WO-1042").assertExists()
+        composeRule.onNodeWithText("Giai đoạn hiện tại").assertDoesNotExist()
         listOf("Khảo sát", "Duyệt #1", "Kiểm tra", "Duyệt #2").forEach { label ->
             composeRule.onNodeWithText(label).assertDoesNotExist()
         }
@@ -504,8 +504,7 @@ class WorkOrderDetailScreenTest {
         composeRule.onNodeWithText("Lệnh sửa chữa").assertExists()
         composeRule.onNodeWithText("Sửa chữa WO-1042").assertDoesNotExist()
         composeRule.onNodeWithText("Sửa đèn tuyến A").assertExists()
-        composeRule.onNodeWithText("Mã lệnh").assertExists()
-        composeRule.onNodeWithText("WO-1042").assertExists()
+        composeRule.onNodeWithText("Sửa chữa · WO-1042").assertExists()
         composeRule.onNodeWithContentDescription("Quay lại").assertExists()
     }
 
