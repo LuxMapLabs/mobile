@@ -49,9 +49,9 @@ import com.luxmap.core.ui.components.LuxDestructiveButton
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxLoadingRegion
+import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
-import com.luxmap.core.ui.components.LuxTabHero
 import com.luxmap.feature.profile.data.CurrentUserProfile
 import com.luxmap.feature.profile.ui.appearance.AppearanceRoute
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterRoute
@@ -108,10 +108,10 @@ fun ProfileScreen(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            LuxTabHero(
+            LuxRootTopBar(
                 title = "Cá nhân",
                 unreadNotificationCount = unreadNotificationCount,
-                onNotificationsClick = onOpenNotifications,
+                onOpenNotifications = onOpenNotifications,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,

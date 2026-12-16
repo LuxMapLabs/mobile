@@ -42,8 +42,8 @@ import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorKind
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxLoadingRegion
+import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSkeleton
-import com.luxmap.core.ui.components.LuxTabHero
 import com.luxmap.feature.history.data.HistoryItem
 import java.time.Instant
 
@@ -88,11 +88,10 @@ fun HistoryScreen(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            LuxTabHero(
+            LuxRootTopBar(
                 title = "Lịch sử",
-                subtitle = "Các lệnh đã hoàn tất hoặc đã hủy",
                 unreadNotificationCount = unreadNotificationCount,
-                onNotificationsClick = onOpenNotifications,
+                onOpenNotifications = onOpenNotifications,
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
