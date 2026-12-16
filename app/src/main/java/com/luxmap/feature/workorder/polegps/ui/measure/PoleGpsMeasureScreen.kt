@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -431,7 +429,7 @@ private fun PhotoSourceChooser(
     onGallery: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LuxChildTopBar(title = "Đo GPS cột", onBack = onBack)
+        LuxChildTopBar(title = "Đo GPS cột", onBack = onBack, titleMaxLines = 1)
         Column(
             modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -444,13 +442,13 @@ private fun PhotoSourceChooser(
             PrimaryButton(
                 text = "Chụp ảnh",
                 onClick = onCamera,
+                branded = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             LuxSecondaryButton(
                 text = "Chọn từ thư viện",
                 onClick = onGallery,
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = Icons.Rounded.PhotoLibrary,
             )
             Text(
                 text = "Ảnh thư viện phải là ảnh gốc có vị trí GPS. Ảnh gửi qua ứng dụng chat thường đã mất vị trí.",
