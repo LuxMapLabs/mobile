@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorState
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.feature.survey.ui.polephoto.PhotoViewerDialog
 import com.luxmap.feature.survey.ui.polephoto.PoleMediaPreviewFrame
 import com.luxmap.feature.survey.ui.polephoto.galleryTimeNoticeMessage
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
@@ -526,6 +528,8 @@ internal fun PhotoPreview(
     onLampStateSelected: (ObservedLampState?) -> Unit = {},
 ) {
     val keepsPosition = mayKeepPosition && keepPosition
+    var viewing by remember { mutableStateOf(false) }
+    if (viewing) PhotoViewerDialog(filePath = file.path, onDismiss = { viewing = false })
     PoleMediaPreviewFrame(
         poleId = poleLabel,
         isSaving = isSaving,
@@ -535,6 +539,7 @@ internal fun PhotoPreview(
         onClose = onClose,
         onRetake = onRetake,
         onConfirm = onConfirm,
+        onExpand = { viewing = true },
         footer = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (contextError != null) {
