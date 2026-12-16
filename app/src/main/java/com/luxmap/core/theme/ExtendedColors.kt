@@ -249,4 +249,9 @@ object LuxTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalLuxBrandColors.current
+
+    val elevation: LuxElevation
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalLuxElevation.current
 }
