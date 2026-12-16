@@ -807,6 +807,10 @@ private fun WorkOrderDetailContent(
                     syncStatus = state.syncStatus(),
                     isOnline = state.isOnline,
                     today = LocalDate.now(),
+                    unsentReportNote =
+                        state.localCompletion
+                            ?.takeIf { it.submitStatus in setOf("pending", "failed", "conflict") }
+                            ?.reportNote,
                 )
             if (state.hasDraft && !hasActiveLocalCompletion && !state.justSubmitted) {
                 Text("Đã lưu nháp trên máy", style = MaterialTheme.typography.bodySmall)
@@ -829,6 +833,7 @@ private fun WorkOrderDetailContent(
                 )
             }
             if (
+                !detail.isClosed() &&
                 state.localCompletion?.submitStatus in setOf("failed", "conflict") &&
                 (
                     detail.taskKind in setOf("inspection", "repair", "maintenance") ||

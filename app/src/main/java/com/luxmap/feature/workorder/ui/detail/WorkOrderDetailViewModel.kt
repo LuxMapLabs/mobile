@@ -93,6 +93,7 @@ class WorkOrderDetailViewModel
         private var draftLoaded = false
         private var draftOwner: String? = null
         private var fixtureSeedKey: String? = null
+        private var lastSubmitStatus: String? = null
 
         init {
             load()
@@ -136,6 +137,17 @@ class WorkOrderDetailViewModel
                 viewModelScope.launch {
                     collectDetail()
                 }
+        }
+
+        private suspend fun reloadDetailAfterConflict() {
+            try {
+                var latest: WorkOrderDetail? = null
+                detailRepository.observeWorkOrderDetail(workOrderId).collect { latest = it }
+                latest?.let { detailState.value = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
         }
 
         private suspend fun refreshServerEvidence(detail: WorkOrderDetail) {
@@ -331,6 +343,11 @@ class WorkOrderDetailViewModel
                                     submissionError = fixtures.submissionError,
                                     today = serverToday(),
                                 )
+                            val submitStatus = completion?.submitStatus
+                            val turnedIntoConflict =
+                                submitStatus == "conflict" && lastSubmitStatus != null && lastSubmitStatus != "conflict"
+                            if (turnedIntoConflict) viewModelScope.launch { reloadDetailAfterConflict() }
+                            lastSubmitStatus = submitStatus
                             val restoredDraft =
                                 completion?.takeIf {
                                     it.submitStatus == "draft" && current?.localCompletion?.submitStatus != "draft"
