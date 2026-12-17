@@ -10,6 +10,7 @@ import com.luxmap.feature.home.data.HomeData
 import com.luxmap.feature.home.data.HomeRepository
 import com.luxmap.feature.home.ui.schedule.buildSchedule
 import com.luxmap.feature.home.ui.schedule.toScheduleItem
+import com.luxmap.feature.notification.data.NotificationHead
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,6 +73,7 @@ class HomeViewModel
         private var loadJob: Job? = null
         private var lastHistory: HistoryResult? = null
         private var hasResumed = false
+        private var notificationHead: NotificationHead? = null
 
         init {
             load()
@@ -110,7 +112,13 @@ class HomeViewModel
             hasResumed = true
         }
 
-        fun onNotificationsChanged() = load()
+        fun onNotificationHead(latest: NotificationHead) {
+            val previous = notificationHead
+            notificationHead = latest
+            if (previous != null && latest.id != null && latest != previous) {
+                refresh.tryEmit(Unit)
+            }
+        }
 
         private fun load() {
             loadJob?.cancel()

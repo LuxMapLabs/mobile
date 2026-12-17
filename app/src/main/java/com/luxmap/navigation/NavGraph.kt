@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -124,6 +125,7 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
     val notificationBadge by notificationBadgeViewModel.badge.collectAsState()
     val unreadNotificationCount = notificationBadge.unreadCount
     val lifecycleOwner = LocalLifecycleOwner.current
+    val homeIsVisible by rememberUpdatedState(currentRoute == Routes.Home.route)
     // Gated on isLoggedIn, not just the Activity lifecycle: without this, the loop would poll an
     // authenticated endpoint with no token while the user sits on Login (risking a spurious
     // forceLogout from TokenAuthenticator), and the badge would keep showing the PREVIOUS
@@ -136,7 +138,7 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
         }
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
-                notificationBadgeViewModel.refresh()
+                notificationBadgeViewModel.refresh(includeLatest = homeIsVisible)
                 delay(NOTIFICATION_POLL_INTERVAL_MS)
             }
         }
@@ -195,7 +197,7 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(Routes.WorkOrderDetail.createRoute(workOrderId, taskKind))
                     },
                     unreadNotificationCount = unreadNotificationCount,
-                    latestNotificationId = notificationBadge.latestNotificationId,
+                    latestNotification = notificationBadge.latest,
                     onOpenNotifications = { navController.navigate(Routes.Notification.route) },
                 )
             }

@@ -3,9 +3,11 @@ package com.luxmap.feature.notification.data
 import com.luxmap.core.network.NotificationsApi
 import com.luxmap.feature.notification.data.dto.NotificationItemDto
 import com.luxmap.feature.notification.data.dto.NotificationPageDto
+import com.luxmap.feature.notification.data.dto.UnreadCountDto
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -101,8 +103,31 @@ class RealNotificationRepositoryTest {
                 NotificationPageDto(page = 1, pageSize = 1, total = 10, unreadCount = 7, items = listOf(latest))
             val repository = RealNotificationRepository(api)
 
-            assertEquals(NotificationBadge(7, latest.notificationId), repository.badge().getOrNull())
+            assertEquals(
+                NotificationBadge(7, NotificationHead(latest.notificationId)),
+                repository.badge(includeLatest = true).getOrNull(),
+            )
             coVerify { api.list(pageSize = 1) }
+        }
+
+    @Test
+    fun `badge polling without a latest ID calls only unread count`() =
+        runTest {
+            val api = mockk<NotificationsApi>()
+            coEvery { api.unreadCount() } returns UnreadCountDto(7)
+            val repository = RealNotificationRepository(api)
+
+            assertEquals(NotificationBadge(7), repository.badge().getOrNull())
+            coVerify(exactly = 0) { api.list(any(), any(), any()) }
+        }
+
+    @Test(expected = CancellationException::class)
+    fun `badge rethrows a cancelled request`() =
+        runTest {
+            val api = mockk<NotificationsApi>()
+            coEvery { api.list(pageSize = 1) } throws CancellationException("poll cancelled")
+            RealNotificationRepository(api).badge(includeLatest = true)
+            Unit
         }
 
     @Test

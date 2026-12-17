@@ -2,6 +2,7 @@ package com.luxmap.feature.notification.ui
 
 import app.cash.turbine.test
 import com.luxmap.feature.notification.data.NotificationBadge
+import com.luxmap.feature.notification.data.NotificationHead
 import com.luxmap.feature.notification.data.NotificationRepository
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -78,17 +79,36 @@ class NotificationBadgeViewModelTest {
     fun `a new notification is observable when the unread count stays the same`() =
         runTest {
             val repository = mockk<NotificationRepository>()
-            val old = NotificationBadge(1, "NOTIF-0001")
-            val new = NotificationBadge(1, "NOTIF-0002")
-            coEvery { repository.badge() } returnsMany listOf(Result.success(old), Result.success(new))
+            val old = NotificationBadge(1, NotificationHead("NTF-0001"))
+            val new = NotificationBadge(1, NotificationHead("NTF-0002"))
+            coEvery { repository.badge(includeLatest = true) } returnsMany
+                listOf(Result.success(old), Result.success(new))
             val vm = NotificationBadgeViewModel(repository)
 
             vm.badge.test {
                 assertEquals(NotificationBadge(), awaitItem())
-                vm.refresh()
+                vm.refresh(includeLatest = true)
                 assertEquals(old, awaitItem())
-                vm.refresh()
+                vm.refresh(includeLatest = true)
                 assertEquals(new, awaitItem())
+            }
+        }
+
+    @Test
+    fun `a badge-only refresh updates the unread count and keeps the last Home snapshot`() =
+        runTest {
+            val repository = mockk<NotificationRepository>()
+            val latest = NotificationHead("NTF-0001")
+            coEvery { repository.badge(includeLatest = true) } returns Result.success(NotificationBadge(1, latest))
+            coEvery { repository.badge() } returns Result.success(NotificationBadge(0))
+            val vm = NotificationBadgeViewModel(repository)
+
+            vm.badge.test {
+                assertEquals(NotificationBadge(), awaitItem())
+                vm.refresh(includeLatest = true)
+                assertEquals(NotificationBadge(1, latest), awaitItem())
+                vm.refresh()
+                assertEquals(NotificationBadge(0, latest), awaitItem())
             }
         }
 

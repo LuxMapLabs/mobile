@@ -14,6 +14,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.luxmap.feature.notification.data.NotificationHead
 import java.time.LocalDate
 
 // Nav-graph entry point (F02/FM-16) — nối HomeViewModel, đưa HomeScreen thành stateless để dễ
@@ -22,7 +23,7 @@ import java.time.LocalDate
 fun HomeRoute(
     onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     unreadNotificationCount: Int,
-    latestNotificationId: String?,
+    latestNotification: NotificationHead?,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -50,12 +51,8 @@ fun HomeRoute(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var previousNotificationId by remember { mutableStateOf(latestNotificationId) }
-    LaunchedEffect(latestNotificationId) {
-        if (latestNotificationId != null && latestNotificationId != previousNotificationId) {
-            viewModel.onNotificationsChanged()
-        }
-        previousNotificationId = latestNotificationId
+    LaunchedEffect(latestNotification) {
+        latestNotification?.let(viewModel::onNotificationHead)
     }
     ScheduleScreen(
         uiState = uiState,

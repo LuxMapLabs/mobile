@@ -17,16 +17,13 @@
     <label for="auth-progress">Thông báo đăng nhập khi địa bàn ngừng hoạt động · 1/1 hạng mục</label>
     <progress id="auth-progress" value="1" max="1">1/1</progress>
 
-    <section id="survey-weekly-cutoff">
-      <h2>Làm mới Lịch khi có phiếu mới · 17/12/2026</h2>
-      <p>Lịch đang mở tải lại khi chuông ghi nhận thêm thông báo chưa đọc để hiển thị phiếu vừa được giao.
-      Khảo sát định kỳ dùng cùng luồng phiếu và thông báo với các lệnh công việc khác.</p>
-      <p>File: <code>HomeScreen.kt</code>, <code>HomeViewModel.kt</code> và <code>HomeViewModelTest.kt</code>.
-      Commit <code>feat(schedule): refresh Android calendar when notifications arrive</code>.</p>
-      <p>Build debug, ktlint và 49 test Lịch, Home và thông báo đạt.</p>
-      <p>Lịch dùng ID thông báo mới nhất để làm mới, kể cả khi tổng chưa đọc giữ nguyên.
-      Build debug, ktlint và 40 test hồi quy đạt.
-      Commit <code>fix(schedule): refresh Android calendar on a new notification ID</code>.</p>
+    <section id="home-notification-refresh">
+      <h2>Làm mới Lịch khi có thông báo mới · 17/12/2026</h2>
+      <p>Chuông dùng unread-count ngoài Home. Khi Home hiển thị, app lấy một thông báo mỗi lượt poll để kiểm tra
+      ID mới dù tổng chưa đọc giữ nguyên. HomeViewModel ghi nhận lần đầu làm mốc và làm mới lịch ở nền khi ID thay đổi.</p>
+      <p>File: <code>NavGraph.kt</code>, màn Home, repository thông báo và test hồi quy.
+      Commit <code>fix(schedule): scope notification lookups and refresh Home silently</code>.</p>
+      <p>Build debug, ktlint và 1.211 unit test đạt.</p>
     </section>
 
     <section>

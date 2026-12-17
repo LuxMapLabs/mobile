@@ -27,11 +27,14 @@ class NotificationBadgeViewModel
 
         private var refreshJob: Job? = null
 
-        fun refresh() {
+        fun refresh(includeLatest: Boolean = false) {
             refreshJob?.cancel()
             refreshJob =
                 viewModelScope.launch {
-                    repository.badge().onSuccess { _badge.value = it }
+                    repository.badge(includeLatest).onSuccess { result ->
+                        _badge.value =
+                            if (includeLatest) result else _badge.value.copy(unreadCount = result.unreadCount)
+                    }
                 }
         }
 
