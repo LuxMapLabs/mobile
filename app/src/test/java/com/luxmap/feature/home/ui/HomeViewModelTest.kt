@@ -218,6 +218,31 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `a notification refreshes an open calendar with the published survey`() =
+        runTest {
+            val survey = summaryItem("S1", "survey")
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany listOf(flowOf(homeData()), flowOf(homeData(survey)))
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertEquals(HomeUiState.Empty, awaitItem())
+                viewModel.onNotificationsChanged()
+                assertEquals(HomeUiState.Loading, awaitItem())
+                val refreshed = awaitItem() as HomeUiState.Success
+                assertEquals(listOf("S1"), refreshed.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+            }
+        }
+
+    @Test
     fun `a failed refresh on return keeps the schedule already shown`() =
         runTest {
             val repair = summaryItem("R1", "repair").copy(woStatus = "in_progress")

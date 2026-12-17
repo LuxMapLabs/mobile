@@ -3,6 +3,7 @@ package com.luxmap.feature.home.ui
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,11 @@ fun HomeRoute(
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var previousUnreadCount by remember { mutableStateOf(unreadNotificationCount) }
+    LaunchedEffect(unreadNotificationCount) {
+        if (unreadNotificationCount > previousUnreadCount) viewModel.onNotificationsChanged()
+        previousUnreadCount = unreadNotificationCount
     }
     ScheduleScreen(
         uiState = uiState,

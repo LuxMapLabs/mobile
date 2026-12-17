@@ -110,6 +110,8 @@ class HomeViewModel
             hasResumed = true
         }
 
+        fun onNotificationsChanged() = load()
+
         private fun load() {
             loadJob?.cancel()
             if (_uiState.value !is HomeUiState.Success) _uiState.value = HomeUiState.Loading

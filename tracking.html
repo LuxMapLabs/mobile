@@ -17,6 +17,15 @@
     <label for="auth-progress">Thông báo đăng nhập khi địa bàn ngừng hoạt động · 1/1 hạng mục</label>
     <progress id="auth-progress" value="1" max="1">1/1</progress>
 
+    <section id="survey-weekly-cutoff">
+      <h2>Làm mới Lịch khi có phiếu mới · 17/12/2026</h2>
+      <p>Lịch đang mở tải lại khi chuông ghi nhận thêm thông báo chưa đọc để hiển thị phiếu vừa được giao.
+      Khảo sát định kỳ dùng cùng luồng phiếu và thông báo với các lệnh công việc khác.</p>
+      <p>File: <code>HomeScreen.kt</code>, <code>HomeViewModel.kt</code> và <code>HomeViewModelTest.kt</code>.
+      Commit <code>feat(schedule): refresh Android calendar when notifications arrive</code>.</p>
+      <p>Build debug, ktlint và 49 test Lịch, Home và thông báo đạt.</p>
+    </section>
+
     <section>
       <h2>Đã hoàn thành</h2>
       <p><time datetime="2026-12-16">16/12/2026</time> · Màn F01 hiển thị thông báo tiếng Việt khi API trả <code>403 COMMUNE_INACTIVE</code>.</p>
