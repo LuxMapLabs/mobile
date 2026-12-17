@@ -21,7 +21,11 @@ class RealNotificationRepository
                 )
             }
 
-        override suspend fun unreadCount(): Result<Int> = runCatching { api.unreadCount().unreadCount }
+        override suspend fun badge(): Result<NotificationBadge> =
+            runCatching {
+                val page = api.list(pageSize = 1)
+                NotificationBadge(page.unreadCount, page.items.firstOrNull()?.notificationId)
+            }
 
         override suspend fun markRead(notificationId: String): Result<Unit> =
             runCatching {

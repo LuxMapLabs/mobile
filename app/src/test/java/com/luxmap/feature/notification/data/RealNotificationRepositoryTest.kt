@@ -3,7 +3,6 @@ package com.luxmap.feature.notification.data
 import com.luxmap.core.network.NotificationsApi
 import com.luxmap.feature.notification.data.dto.NotificationItemDto
 import com.luxmap.feature.notification.data.dto.NotificationPageDto
-import com.luxmap.feature.notification.data.dto.UnreadCountDto
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -94,13 +93,16 @@ class RealNotificationRepositoryTest {
         }
 
     @Test
-    fun `unreadCount returns the count from the dedicated endpoint`() =
+    fun `badge loads only the latest notification together with the unread count`() =
         runTest {
             val api = mockk<NotificationsApi>()
-            coEvery { api.unreadCount() } returns UnreadCountDto(unreadCount = 7)
+            val latest = dto()
+            coEvery { api.list(pageSize = 1) } returns
+                NotificationPageDto(page = 1, pageSize = 1, total = 10, unreadCount = 7, items = listOf(latest))
             val repository = RealNotificationRepository(api)
 
-            assertEquals(7, repository.unreadCount().getOrNull())
+            assertEquals(NotificationBadge(7, latest.notificationId), repository.badge().getOrNull())
+            coVerify { api.list(pageSize = 1) }
         }
 
     @Test

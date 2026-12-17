@@ -121,7 +121,8 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
     }
 
     val notificationBadgeViewModel: NotificationBadgeViewModel = hiltViewModel()
-    val unreadNotificationCount by notificationBadgeViewModel.unreadCount.collectAsState()
+    val notificationBadge by notificationBadgeViewModel.badge.collectAsState()
+    val unreadNotificationCount = notificationBadge.unreadCount
     val lifecycleOwner = LocalLifecycleOwner.current
     // Gated on isLoggedIn, not just the Activity lifecycle: without this, the loop would poll an
     // authenticated endpoint with no token while the user sits on Login (risking a spurious
@@ -194,6 +195,7 @@ fun NavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(Routes.WorkOrderDetail.createRoute(workOrderId, taskKind))
                     },
                     unreadNotificationCount = unreadNotificationCount,
+                    latestNotificationId = notificationBadge.latestNotificationId,
                     onOpenNotifications = { navController.navigate(Routes.Notification.route) },
                 )
             }

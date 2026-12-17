@@ -22,6 +22,7 @@ import java.time.LocalDate
 fun HomeRoute(
     onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     unreadNotificationCount: Int,
+    latestNotificationId: String?,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -49,10 +50,12 @@ fun HomeRoute(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var previousUnreadCount by remember { mutableStateOf(unreadNotificationCount) }
-    LaunchedEffect(unreadNotificationCount) {
-        if (unreadNotificationCount > previousUnreadCount) viewModel.onNotificationsChanged()
-        previousUnreadCount = unreadNotificationCount
+    var previousNotificationId by remember { mutableStateOf(latestNotificationId) }
+    LaunchedEffect(latestNotificationId) {
+        if (latestNotificationId != null && latestNotificationId != previousNotificationId) {
+            viewModel.onNotificationsChanged()
+        }
+        previousNotificationId = latestNotificationId
     }
     ScheduleScreen(
         uiState = uiState,
