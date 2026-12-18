@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
-import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSectionHeader
+import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.ui.polephoto.LabelCount
 import com.luxmap.feature.survey.ui.polephoto.Observation
 import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
@@ -52,7 +52,7 @@ internal fun SurveySection(
                 }
                 if (started) {
                     val resume = progress?.hasStarted == true
-                    LuxSecondaryButton(
+                    PrimaryButton(
                         text = if (resume) "Tiếp tục khảo sát" else "Mở danh sách cột",
                         onClick = onOpenSurvey,
                         modifier = Modifier.fillMaxWidth(),

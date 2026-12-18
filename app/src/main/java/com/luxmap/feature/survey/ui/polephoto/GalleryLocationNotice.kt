@@ -16,9 +16,18 @@ internal fun GalleryOriginNotices(
     timeNotice: GalleryTimeNotice?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        if (locationMissing) GalleryLocationNotice(mediaLabel)
-        if (timeNotice != null) {
-            LuxBanner(message = galleryTimeNoticeMessage(timeNotice, mediaLabel), tone = LuxBannerTone.WARNING)
+        if (locationMissing && timeNotice == GalleryTimeNotice.Missing) {
+            LuxBanner(
+                message =
+                    "Không đọc được vị trí & thời điểm chụp của $mediaLabel này. " +
+                        "Chỉ dùng nếu bạn đang đứng đúng cột trong đợt khảo sát.",
+                tone = LuxBannerTone.WARNING,
+            )
+        } else {
+            if (locationMissing) GalleryLocationNotice(mediaLabel)
+            if (timeNotice != null) {
+                LuxBanner(message = galleryTimeNoticeMessage(timeNotice, mediaLabel), tone = LuxBannerTone.WARNING)
+            }
         }
     }
 }
