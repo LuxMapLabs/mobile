@@ -55,6 +55,7 @@ sealed interface WorkOrderDetailUiState {
         val serverAfterPoleIds: Set<String> = emptySet(),
         val today: LocalDate = serverToday(),
         val submissionError: String? = null,
+        val isSyncing: Boolean = false,
     ) : WorkOrderDetailUiState
 
     data object Empty : WorkOrderDetailUiState
@@ -214,7 +215,12 @@ internal fun WorkOrderDetailUiState.Success.hasActiveLocalCompletion(): Boolean 
 fun WorkOrderDetailUiState.Success.syncStatus(): SyncStatus? =
     when (localCompletion?.submitStatus.takeUnless { detail.isClosed() }) {
         null -> null
-        "pending" -> if (isOnline) SyncStatus.QUEUED_ONLINE else SyncStatus.QUEUED_OFFLINE
+        "pending" ->
+            when {
+                isSyncing -> SyncStatus.SYNCING
+                isOnline -> SyncStatus.QUEUED_ONLINE
+                else -> SyncStatus.QUEUED_OFFLINE
+            }
         "synced" -> SyncStatus.DONE
         "failed" -> SyncStatus.FAILED
         "conflict" -> SyncStatus.CONFLICT

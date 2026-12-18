@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -36,6 +34,7 @@ import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxTopBarTextAction
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.home.ui.schedule.Schedule
 import com.luxmap.feature.home.ui.schedule.ScheduleAgenda
 import com.luxmap.feature.home.ui.schedule.ScheduleCalendar
@@ -185,7 +184,7 @@ private fun ScheduleBody(
             LuxEmptyState(
                 title = "Chưa có lệnh nào được giao",
                 message = "Lệnh sẽ xuất hiện vào ngày làm việc khi được giao.",
-                icon = Icons.Rounded.EventAvailable,
+                icon = LuxIcons.CalendarDays,
                 actionLabel = "Làm mới",
                 onAction = onRetry,
                 modifier = modifier,

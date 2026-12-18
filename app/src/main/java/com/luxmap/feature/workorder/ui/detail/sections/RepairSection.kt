@@ -25,6 +25,8 @@ internal fun RepairCompletionSection(
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit,
     onRemoveEvidence: (String) -> Unit,
+    evidenceModifier: Modifier = Modifier,
+    noteModifier: Modifier = Modifier,
 ) {
     val unassigned = beforePhotos + photos
 
@@ -51,6 +53,7 @@ internal fun RepairCompletionSection(
                     editable = !locked,
                     onAdd = onCaptureEvidence,
                     onRemove = onRemoveEvidence,
+                    modifier = evidenceModifier,
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = Spacing.lg),
@@ -82,6 +85,7 @@ internal fun RepairCompletionSection(
                 onValueChange = onReportNoteChanged,
                 placeholder = "VD: Thay bóng LED, kiểm tra lại dây nguồn",
                 locked = locked,
+                modifier = noteModifier,
             )
         }
     }

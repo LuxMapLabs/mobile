@@ -730,6 +730,19 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 horizontalAlignment = Alignment.End,
             ) {
+                val communeBbox = uiState.bboxOrNull()
+                if (communeBbox != null && maplibreMap != null) {
+                    RecenterMapButton(
+                        onClick = {
+                            maplibreMap?.animateCamera(
+                                CameraUpdateFactory.newLatLngBounds(
+                                    communeBbox.toLatLngBounds(),
+                                    SEGMENT_FIT_CAMERA_PADDING,
+                                ),
+                            )
+                        },
+                    )
+                }
                 LocateMeButton(
                     isLocating = isLocating,
                     onClick = {

@@ -72,9 +72,12 @@ internal fun ReportNoteField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     locked: Boolean,
+    maxLength: Int? = null,
+    modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val trimmedLength = value.trim().length
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         CompletionFieldHeader(title = title, required = true)
         OutlinedTextField(
             value = value,
@@ -84,7 +87,13 @@ internal fun ReportNoteField(
             minLines = 3,
             maxLines = 6,
             supportingText = {
-                Text("${value.trim().length}/$MIN_REPORT_NOTE_LENGTH ký tự tối thiểu")
+                val hint =
+                    if (maxLength != null) {
+                        "$trimmedLength/$MIN_REPORT_NOTE_LENGTH ký tự tối thiểu (tối đa $maxLength)"
+                    } else {
+                        "$trimmedLength/$MIN_REPORT_NOTE_LENGTH ký tự tối thiểu"
+                    }
+                Text(hint)
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -21,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.ui.icons.LuxIcons
 
 // Single search entry point for F12 (replaces the old always-open layer-toggle card) — the filter
 // icon opens a bottom sheet with layer/status filters instead of a floating card, per FM-36.
@@ -54,7 +54,7 @@ fun MapSearchBar(
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = LuxIcons.ChevronLeft,
                             contentDescription = "Quay lại",
                         )
                     }

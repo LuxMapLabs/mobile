@@ -7,13 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +26,7 @@ import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.map.data.CabinetFeeder
 import com.luxmap.feature.map.data.FeederMode
 
@@ -90,7 +84,7 @@ fun CabinetQuickViewBottomSheet(
             LuxSecondaryButton(
                 text = "Đường đi",
                 onClick = onNavigate ?: { openInMaps(context, cabinet.lat, cabinet.lng) },
-                leadingIcon = Icons.Rounded.Navigation,
+                leadingIcon = LuxIcons.Navigation,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -123,13 +117,14 @@ private fun FeederRow(feeder: CabinetFeeder) {
     }
 }
 
+@Composable
 private fun FeederHealth.icon(): ImageVector =
     when (this) {
-        FeederHealth.NORMAL -> Icons.Rounded.CheckCircle
-        FeederHealth.WARNING -> Icons.Rounded.Warning
-        FeederHealth.INCIDENT, FeederHealth.OFFLINE -> Icons.Rounded.Error
-        FeederHealth.REPAIRING -> Icons.Rounded.Build
-        FeederHealth.UNKNOWN -> Icons.AutoMirrored.Rounded.HelpOutline
+        FeederHealth.NORMAL -> LuxIcons.CircleCheck
+        FeederHealth.WARNING -> LuxIcons.TriangleAlert
+        FeederHealth.INCIDENT, FeederHealth.OFFLINE -> LuxIcons.CircleAlert
+        FeederHealth.REPAIRING -> LuxIcons.RefreshCw
+        FeederHealth.UNKNOWN -> LuxIcons.CircleHelp
     }
 
 private fun FeederMode.label(): String =

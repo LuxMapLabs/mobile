@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,8 +42,9 @@ import com.luxmap.core.theme.BadgeColors
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.theme.icon
 import com.luxmap.core.ui.components.LuxBottomSheet
+import com.luxmap.core.ui.icons.LuxIcons
+import com.luxmap.core.ui.icons.luxIcon
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import java.io.File
 
@@ -63,9 +62,10 @@ internal fun CompletionEvidenceSection(
     onAdd: () -> Unit,
     onRemove: (String) -> Unit,
     canAdd: Boolean = editable,
+    modifier: Modifier = Modifier,
 ) {
     var previewId by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         CompletionFieldHeader(title = title, required = required)
         if (photos.isNotEmpty()) {
             Text(
@@ -206,7 +206,7 @@ private fun AddPhotoTile(onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            imageVector = Icons.Rounded.PhotoCamera,
+            imageVector = LuxIcons.Camera,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(28.dp),
@@ -236,13 +236,13 @@ private fun TileState.colors(): BadgeColors =
 @Composable
 private fun String.toTileState(): TileState =
     when (this) {
-        "superseded" -> TileState("Ảnh cũ, cần thay", Icons.Rounded.EditNote, null)
-        "synced" -> TileState("Đã đồng bộ", SyncStatus.DONE.icon(), SyncStatus.DONE)
-        "pending" -> TileState("Chờ đồng bộ", SyncStatus.QUEUED_ONLINE.icon(), SyncStatus.QUEUED_ONLINE)
-        "syncing" -> TileState("Đang tải lên", SyncStatus.SYNCING.icon(), SyncStatus.SYNCING)
-        "retryable_error" -> TileState("Tải lỗi", SyncStatus.FAILED.icon(), SyncStatus.FAILED)
-        "replaceable_error" -> TileState("Cần thay ảnh", SyncStatus.FAILED.icon(), SyncStatus.FAILED)
-        "failed" -> TileState("Không tải được", SyncStatus.FAILED.icon(), SyncStatus.FAILED)
-        "conflict" -> TileState("Xung đột", SyncStatus.CONFLICT.icon(), SyncStatus.CONFLICT)
-        else -> TileState("Ảnh nháp", Icons.Rounded.EditNote, null)
+        "superseded" -> TileState("Ảnh cũ, cần thay", LuxIcons.Pencil, null)
+        "synced" -> TileState("Đã đồng bộ", SyncStatus.DONE.luxIcon(), SyncStatus.DONE)
+        "pending" -> TileState("Chờ đồng bộ", SyncStatus.QUEUED_ONLINE.luxIcon(), SyncStatus.QUEUED_ONLINE)
+        "syncing" -> TileState("Đang tải lên", SyncStatus.SYNCING.luxIcon(), SyncStatus.SYNCING)
+        "retryable_error" -> TileState("Tải lỗi", SyncStatus.FAILED.luxIcon(), SyncStatus.FAILED)
+        "replaceable_error" -> TileState("Cần thay ảnh", SyncStatus.FAILED.luxIcon(), SyncStatus.FAILED)
+        "failed" -> TileState("Không tải được", SyncStatus.FAILED.luxIcon(), SyncStatus.FAILED)
+        "conflict" -> TileState("Xung đột", SyncStatus.CONFLICT.luxIcon(), SyncStatus.CONFLICT)
+        else -> TileState("Ảnh nháp", LuxIcons.Pencil, null)
     }

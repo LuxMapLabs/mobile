@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -33,8 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxMapTheme
-import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 
 data class LuxSegment<T>(val value: T, val label: String, val icon: ImageVector? = null)
 
@@ -50,8 +48,9 @@ fun <T> LuxSegmented(
     enabled: Boolean = true,
     branded: Boolean = false,
 ) {
-    val activeContainer = if (branded) LuxTheme.brand.lumen else MaterialTheme.colorScheme.secondaryContainer
-    val activeContent = if (branded) LuxTheme.brand.onLumen else MaterialTheme.colorScheme.onSecondaryContainer
+    val activeContainer = MaterialTheme.colorScheme.primaryContainer
+    val activeContent = MaterialTheme.colorScheme.onPrimaryContainer
+    val activeBorder = if (branded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
     val labelStyle =
         if (segments.size <= 2) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -70,7 +69,7 @@ fun <T> LuxSegmented(
                     SegmentedButtonDefaults.colors(
                         activeContainerColor = activeContainer,
                         activeContentColor = activeContent,
-                        activeBorderColor = MaterialTheme.colorScheme.outline,
+                        activeBorderColor = activeBorder,
                         inactiveContainerColor = MaterialTheme.colorScheme.surface,
                         inactiveContentColor = MaterialTheme.colorScheme.onSurface,
                         inactiveBorderColor = MaterialTheme.colorScheme.outline,
@@ -108,10 +107,10 @@ fun LuxFilterChip(
     leadingDot: (@Composable () -> Unit)? = null,
     branded: Boolean = false,
 ) {
-    val selectedContainer = if (branded) LuxTheme.brand.lumen else MaterialTheme.colorScheme.secondaryContainer
-    val selectedContent = if (branded) LuxTheme.brand.onLumen else MaterialTheme.colorScheme.onSecondaryContainer
+    val selectedContainer = MaterialTheme.colorScheme.primaryContainer
+    val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
     val selectedBorder =
-        if (branded) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.secondaryContainer
+        if (branded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
     val spoken = if (count != null) "$label, $count" else label
     FilterChip(
         selected = selected,
@@ -135,7 +134,7 @@ fun LuxFilterChip(
             if (selected) {
                 {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = LuxIcons.Check,
                         contentDescription = null,
                         modifier = Modifier.size(ChipIconSize),
                     )

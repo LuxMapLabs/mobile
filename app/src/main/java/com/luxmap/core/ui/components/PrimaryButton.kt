@@ -1,6 +1,6 @@
 package com.luxmap.core.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +23,7 @@ import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.PrimaryButtonHeight
 import com.luxmap.core.theme.Spacing
 
+private val PrimaryButtonIconSize = 20.dp
 private val LoadingIndicatorSize = 18.dp
 private val LoadingIndicatorStrokeWidth = 2.dp
 
@@ -33,15 +34,16 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
+    loadingText: String? = null,
+    leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
-    branded: Boolean = false,
 ) {
-    val brand = LuxTheme.brand
-    val container = if (branded) brand.lumen else MaterialTheme.colorScheme.primary
-    val content = if (branded) brand.onLumen else MaterialTheme.colorScheme.onPrimary
+    val container = MaterialTheme.colorScheme.primary
+    val content = MaterialTheme.colorScheme.onPrimary
+    val displayLabel = if (isLoading && !loadingText.isNullOrBlank()) loadingText else text
     Button(
         onClick = { if (!isLoading) onClick() },
-        enabled = enabled,
+        enabled = enabled && !isLoading,
         modifier =
             modifier
                 .heightIn(min = PrimaryButtonHeight)
@@ -51,22 +53,33 @@ fun PrimaryButton(
             ButtonDefaults.buttonColors(
                 containerColor = container,
                 contentColor = content,
-                disabledContainerColor = LuxTheme.colors.disabledContainer,
-                disabledContentColor = LuxTheme.colors.disabledContent,
+                disabledContainerColor = if (isLoading) container else LuxTheme.colors.disabledContainer,
+                disabledContentColor = if (isLoading) content else LuxTheme.colors.disabledContent,
             ),
-        border = if (branded && enabled) BorderStroke(1.dp, brand.onLumen) else null,
     ) {
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
         if (isLoading) {
-            Spacer(Modifier.width(Spacing.sm))
             CircularProgressIndicator(
                 modifier = Modifier.size(LoadingIndicatorSize),
                 color = content,
                 strokeWidth = LoadingIndicatorStrokeWidth,
             )
-        } else if (trailingIcon != null) {
             Spacer(Modifier.width(Spacing.sm))
-            Icon(imageVector = trailingIcon, contentDescription = null)
+        } else if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                modifier = Modifier.size(PrimaryButtonIconSize),
+            )
+            Spacer(Modifier.width(Spacing.sm))
+        }
+        Text(text = displayLabel, style = MaterialTheme.typography.labelLarge)
+        if (!isLoading && trailingIcon != null) {
+            Spacer(Modifier.width(Spacing.sm))
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                modifier = Modifier.size(PrimaryButtonIconSize),
+            )
         }
     }
 }
@@ -75,10 +88,10 @@ fun PrimaryButton(
 @Composable
 private fun PrimaryButtonPreview() {
     LuxMapTheme {
-        Column {
-            PrimaryButton(text = "Bắt đầu", onClick = {})
-            PrimaryButton(text = "Đang nộp…", onClick = {}, isLoading = true)
-            PrimaryButton(text = "Hoàn thành lệnh", onClick = {}, enabled = false)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PrimaryButton(text = "Bắt đầu khảo sát", onClick = {})
+            PrimaryButton(text = "Gửi khảo sát", loadingText = "Đang gửi khảo sát…", onClick = {}, isLoading = true)
+            PrimaryButton(text = "Hoàn thành sửa chữa", onClick = {}, enabled = false)
         }
     }
 }

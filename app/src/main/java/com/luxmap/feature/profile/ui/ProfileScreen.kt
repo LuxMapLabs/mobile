@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +51,7 @@ import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.profile.data.CurrentUserProfile
 import com.luxmap.feature.profile.ui.appearance.AppearanceRoute
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterRoute
@@ -303,7 +303,7 @@ private fun StatusSection(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 StatusRow(
-                    icon = Icons.Rounded.Sync,
+                    icon = LuxIcons.RefreshCw,
                     label = "Đồng bộ dữ liệu",
                     value = profileSyncSummary(pendingSyncCount, errorSyncCount, lastSyncedAt),
                     valueColor =

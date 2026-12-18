@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Engineering
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,7 @@ import com.luxmap.core.ui.components.LuxListItem
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.data.FeederRepair
 import com.luxmap.feature.workorder.ui.detail.FeederRepairAction
 import com.luxmap.feature.workorder.ui.detail.FeederRepairAvailability
@@ -118,7 +118,7 @@ private fun FeederRepairRow(
             StatusBadge(
                 text = if (repair.isRepairing) "Đang sửa chữa" else "Đã sửa xong",
                 colors = status.badgeColors(),
-                icon = if (repair.isRepairing) Icons.Rounded.Engineering else Icons.Rounded.CheckCircle,
+                icon = if (repair.isRepairing) Icons.Rounded.Engineering else LuxIcons.CircleCheck,
             )
         }
         Text(

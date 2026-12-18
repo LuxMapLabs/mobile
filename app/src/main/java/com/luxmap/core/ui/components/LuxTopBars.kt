@@ -6,11 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,9 +34,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.LuxSpacing
 import com.luxmap.core.theme.LuxTheme
+import com.luxmap.core.ui.icons.LuxIcons
 
 private val TopBarExtensionHeight = 28.dp
 
@@ -142,7 +145,10 @@ fun LuxTopBarTextAction(
     text: String,
     onClick: () -> Unit,
 ) {
-    TextButton(onClick = onClick) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = Dimens.minTouchTarget),
+    ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge, color = LuxTheme.brand.onHero)
     }
 }
@@ -181,7 +187,11 @@ internal fun NotificationAction(
     val description = if (unreadCount > 0) "Thông báo, $unreadCount chưa đọc" else "Thông báo"
     Box {
         IconButton(onClick = onClick) {
-            Icon(imageVector = Icons.Outlined.Notifications, contentDescription = description)
+            Icon(
+                imageVector = LuxIcons.Bell,
+                contentDescription = description,
+                modifier = Modifier.size(24.dp),
+            )
         }
         if (unreadCount > 0) {
             Badge(

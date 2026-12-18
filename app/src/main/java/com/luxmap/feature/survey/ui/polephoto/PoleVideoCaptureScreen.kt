@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -46,6 +43,7 @@ import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
 import com.luxmap.feature.profile.ui.luxmeter.hasLuxMeterPermissions
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardUiState
@@ -412,9 +410,9 @@ private fun PoleVideoPreview(
         progress = progress,
         chip =
             if (fromGallery) {
-                CaptureMediaChip(Icons.Rounded.VideoLibrary, "Video từ thư viện$clipLength")
+                CaptureMediaChip(LuxIcons.Images, "Video từ thư viện$clipLength")
             } else {
-                CaptureMediaChip(Icons.Rounded.Videocam, "Video$clipLength")
+                CaptureMediaChip(LuxIcons.Video, "Video$clipLength")
             },
         isSaving = isSaving,
         retakeLabel = retakeLabel,

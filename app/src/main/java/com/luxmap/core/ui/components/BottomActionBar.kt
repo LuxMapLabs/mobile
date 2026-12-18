@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 
 // §3 BottomActionBar: a bottom-pinned hint + one primary CTA, used by screens where the main
 // action can be locked and the reason must stay visible right above the button, not as a toast.
@@ -55,6 +54,9 @@ fun BottomActionBar(
     progressText: String? = null,
     progressSegments: List<Boolean>? = null,
     ctaIcon: ImageVector? = null,
+    ctaLeadingIcon: ImageVector? = null,
+    isLoading: Boolean = false,
+    loadingText: String? = null,
     modifier: Modifier = Modifier,
     pinned: Boolean = true,
     secondaryText: String? = null,
@@ -123,7 +125,7 @@ fun BottomActionBar(
                 ) {
                     if (showHintIcon) {
                         Icon(
-                            imageVector = Icons.Rounded.Info,
+                            imageVector = LuxIcons.Info,
                             contentDescription = null,
                             tint = hintColor ?: MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp),
@@ -145,7 +147,7 @@ fun BottomActionBar(
                             text = secondary.first,
                             onClick = secondary.second,
                             filled = false,
-                            enabled = secondaryEnabled,
+                            enabled = secondaryEnabled && !isLoading,
                             modifier = actionModifier.then(secondaryModifier),
                         )
                     },
@@ -154,8 +156,10 @@ fun BottomActionBar(
                             text = ctaText,
                             onClick = onCtaClick,
                             enabled = ctaEnabled,
+                            isLoading = isLoading,
+                            loadingText = loadingText,
+                            leadingIcon = ctaLeadingIcon,
                             trailingIcon = ctaIcon,
-                            branded = true,
                             modifier = actionModifier.then(ctaModifier),
                         )
                     },
@@ -165,15 +169,17 @@ fun BottomActionBar(
                     text = ctaText,
                     onClick = onCtaClick,
                     enabled = ctaEnabled,
+                    isLoading = isLoading,
+                    loadingText = loadingText,
+                    leadingIcon = ctaLeadingIcon,
                     trailingIcon = ctaIcon,
-                    branded = true,
                     modifier = Modifier.fillMaxWidth().then(ctaModifier),
                 )
                 if (secondary != null) {
                     LuxTextButton(
                         text = secondary.first,
                         onClick = secondary.second,
-                        enabled = secondaryEnabled,
+                        enabled = secondaryEnabled && !isLoading,
                         modifier = Modifier.fillMaxWidth().then(secondaryModifier),
                     )
                 }

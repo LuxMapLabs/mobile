@@ -9,10 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudUpload
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxSummaryCard
+import com.luxmap.core.ui.icons.LuxIcons
 
 @Composable
 internal fun PoleListOverview(
@@ -47,9 +44,16 @@ internal fun PoleListOverview(
                 drawStopIndicator = {},
                 modifier = Modifier.fillMaxWidth().testTag("route_progress"),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Observation.entries.forEach { observation ->
-                    LabelCount(observation, state.countOf(observation), Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(
+                    text = "Kết quả khảo sát",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Observation.entries.forEach { observation ->
+                        LabelCount(observation, state.countOf(observation), Modifier.weight(1f))
+                    }
                 }
             }
             if (state.skippedCount > 0) {
@@ -58,7 +62,7 @@ internal fun PoleListOverview(
             if (state.failedUploadCount > 0) {
                 OverviewNote(
                     text = "${state.failedUploadCount} cột gửi lỗi, cần xử lý",
-                    icon = Icons.Rounded.Error,
+                    icon = LuxIcons.CircleAlert,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -90,6 +94,13 @@ internal fun RouteProgressStrip(
             drawStopIndicator = {},
             modifier = Modifier.fillMaxWidth().testTag("route_progress"),
         )
+        if (state.poles.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Observation.entries.forEach { observation ->
+                    LabelCount(observation, state.countOf(observation), Modifier.weight(1f))
+                }
+            }
+        }
         if (state.skippedCount + state.pendingUploadCount + state.failedUploadCount > 0) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -98,15 +109,15 @@ internal fun RouteProgressStrip(
                 if (state.failedUploadCount > 0) {
                     OverviewNote(
                         text = "${state.failedUploadCount} gửi lỗi",
-                        icon = Icons.Rounded.Error,
+                        icon = LuxIcons.CircleAlert,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
                 if (state.pendingUploadCount > 0) {
-                    OverviewNote(text = "${state.pendingUploadCount} chờ gửi", icon = Icons.Rounded.CloudUpload)
+                    OverviewNote(text = "${state.pendingUploadCount} chờ gửi", icon = LuxIcons.Clock)
                 }
                 if (state.skippedCount > 0) {
-                    OverviewNote(text = "${state.skippedCount} bỏ qua", icon = Icons.Rounded.SkipNext)
+                    OverviewNote(text = "${state.skippedCount} bỏ qua", icon = LuxIcons.ArrowRight)
                 }
             }
         }
@@ -130,7 +141,7 @@ internal fun LabelCount(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Icon(
-                imageVector = observation.icon,
+                imageVector = observation.luxIcon(),
                 contentDescription = null,
                 tint = colors.text,
                 modifier = Modifier.size(20.dp),

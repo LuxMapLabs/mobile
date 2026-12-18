@@ -1,8 +1,6 @@
 package com.luxmap.feature.map.ui
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -13,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.luxmap.core.ui.icons.LuxIcons
 
 @Composable
 fun LocateMeButton(
@@ -43,7 +42,23 @@ fun LocateMeButton(
                 color = MaterialTheme.colorScheme.primary,
             )
         } else {
-            Icon(imageVector = Icons.Rounded.MyLocation, contentDescription = "Định vị vị trí hiện tại")
+            Icon(imageVector = LuxIcons.LocateFixed, contentDescription = "Định vị vị trí hiện tại")
         }
+    }
+}
+
+@Composable
+fun RecenterMapButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier.size(48.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp),
+    ) {
+        Icon(imageVector = LuxIcons.Maximize2, contentDescription = "Về toàn địa bàn")
     }
 }

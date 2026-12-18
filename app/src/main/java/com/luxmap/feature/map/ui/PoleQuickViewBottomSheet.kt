@@ -7,10 +7,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -28,6 +24,7 @@ import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.map.data.PoleMarker
 import java.util.Locale
 
@@ -62,7 +59,7 @@ fun PoleQuickViewBottomSheet(
                 StatusBadge(
                     text = "GPS đề xuất — chưa duyệt",
                     colors = WorkOrderStatus.IN_PROGRESS.badgeColors(),
-                    icon = Icons.Rounded.MyLocation,
+                    icon = LuxIcons.LocateFixed,
                 )
                 LuxBanner(
                     title = "Tọa độ chưa duyệt",
@@ -75,7 +72,7 @@ fun PoleQuickViewBottomSheet(
                 StatusBadge(
                     text = pole.lampState.label(),
                     colors = pole.lampState.badgeColors(),
-                    icon = Icons.Rounded.Lightbulb,
+                    icon = LuxIcons.Lightbulb,
                 )
             }
             Column {
@@ -106,7 +103,7 @@ fun PoleQuickViewBottomSheet(
                     LuxSecondaryButton(
                         text = "Đường đi",
                         onClick = onNavigate ?: { openInMaps(context, pole.lat, pole.lng) },
-                        leadingIcon = Icons.Rounded.Navigation,
+                        leadingIcon = LuxIcons.Navigation,
                         modifier = actionModifier,
                     )
                 },

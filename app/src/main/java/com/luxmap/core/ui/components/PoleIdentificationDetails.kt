@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +22,7 @@ import com.luxmap.core.common.poleLampLabel
 import com.luxmap.core.common.polePositionLabel
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 
 // Shared presentation for both field lists; callbacks keep navigation owned by the screens.
 @Composable
@@ -47,6 +46,7 @@ fun PoleIdentificationDetails(
     segmentLabel: String? = null,
     displayCode: String = poleId,
     showSummary: Boolean = true,
+    showInfoButton: Boolean = true,
 ) {
     var expanded by rememberSaveable(poleId) { mutableStateOf(false) }
     val context = LocalContext.current
@@ -73,12 +73,14 @@ fun PoleIdentificationDetails(
                 if (nearSensitivePoi == true) StatusBadge(text = "Gần trường/cầu", colors = LuxTheme.status.kind)
             }
         }
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                Icons.Rounded.Info,
-                contentDescription = "Thông tin cột $displayCode",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (showInfoButton) {
+            IconButton(onClick = { expanded = true }) {
+                Icon(
+                    LuxIcons.Info,
+                    contentDescription = "Thông tin cột $displayCode",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
     if (expanded) {

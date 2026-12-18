@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,24 +15,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.FactCheck
-import androidx.compose.material.icons.rounded.Help
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Navigation
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PinDrop
-import androidx.compose.material.icons.rounded.ReportProblem
-import androidx.compose.material.icons.rounded.StickyNote2
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -83,7 +76,6 @@ import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
-import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxCollapsibleSection
 import com.luxmap.core.ui.components.LuxConfirmDialog
@@ -102,6 +94,8 @@ import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.RequirementList
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
+import com.luxmap.core.ui.icons.luxIcon
 import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
 import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
@@ -116,7 +110,6 @@ import com.luxmap.feature.workorder.polegps.ui.measure.POLE_GPS_SOURCE_GALLERY
 import com.luxmap.feature.workorder.polegps.ui.measure.PoleGpsSourceSheet
 import com.luxmap.feature.workorder.ui.completion.EvidenceCaptureHost
 import com.luxmap.feature.workorder.ui.completion.EvidenceRequest
-import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.FaultFooter
 import com.luxmap.feature.workorder.ui.detail.sections.FaultListCard
 import com.luxmap.feature.workorder.ui.detail.sections.FeederRepairSection
@@ -291,6 +284,12 @@ fun WorkOrderDetailRoute(
                         openInMaps(context, lat, lng)
                     }
                 },
+                onOpenMap = { lat, lng ->
+                    scope.launch {
+                        viewModel.flushDraft()
+                        onOpenMap("", lat, lng, false)
+                    }
+                },
                 onRetry = maintenanceAssetsViewModel::refresh,
                 onOpenAsset = { assetKind, assetId ->
                     scope.launch {
@@ -329,7 +328,7 @@ internal const val WORK_ORDER_DETAIL_PULL_REFRESH_TAG = "work_order_detail_pull_
 
 internal const val SUBMIT_SHEET_TAG = "work_order_submit_sheet"
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun WorkOrderDetailScreen(
     uiState: WorkOrderDetailUiState,
@@ -387,37 +386,94 @@ fun WorkOrderDetailScreen(
         )
     }
 
+    val repairEvidenceRequester = remember { BringIntoViewRequester() }
+    val repairNoteRequester = remember { BringIntoViewRequester() }
+    val repairFixtureRequester = remember { BringIntoViewRequester() }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    val jumpToRequirement: (RequirementTarget) -> Unit = { target ->
+        val success = uiState as? WorkOrderDetailUiState.Success
+        scope.launch {
+            when (target) {
+                RequirementTarget.REPAIR_AFTER_PHOTO ->
+                    if (success?.repairPhotosPerPole() == true) {
+                        repairFixtureRequester.bringIntoView()
+                    } else {
+                        repairEvidenceRequester.bringIntoView()
+                    }
+                RequirementTarget.REPAIR_NOTE -> repairNoteRequester.bringIntoView()
+                RequirementTarget.REPAIR_FIXTURE -> repairFixtureRequester.bringIntoView()
+            }
+        }
+    }
+
     Scaffold(
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         modifier = modifier,
         topBar = {
-            val taskKind = (uiState as? WorkOrderDetailUiState.Success)?.detail?.taskKind ?: initialTaskKind
+            val success = uiState as? WorkOrderDetailUiState.Success
+            val taskKind = success?.detail?.taskKind ?: initialTaskKind
             val title = taskKind?.let { workOrderHeaderTitle(workOrderTaskKindFromWire(it)) } ?: "Chi tiết lệnh"
-            LuxChildTopBar(title = title, onBack = onBack, titleMaxLines = 1)
+            val showCancelMenu =
+                success != null &&
+                    "request_cancellation" in success.detail.allowedActions &&
+                    workOrderScheduleWindow(success.detail.scheduledDate, today = success.today).canActOnSchedule &&
+                    !success.hasActiveLocalCompletion()
+            LuxChildTopBar(
+                title = title,
+                onBack = onBack,
+                titleMaxLines = 1,
+                actions = {
+                    if (showCancelMenu) {
+                        Box {
+                            IconButton(onClick = { showOverflowMenu = true }) {
+                                Icon(
+                                    imageVector = LuxIcons.Ellipsis,
+                                    contentDescription = "Tùy chọn lệnh",
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Yêu cầu hủy") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showCancelSheet = true
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
         },
         bottomBar = {
             if (uiState is WorkOrderDetailUiState.Success) {
-                val cta = workOrderCtaState(state = uiState, onStart = onStart, onSubmit = onSubmit)
+                val cta =
+                    workOrderCtaState(
+                        state = uiState,
+                        onStart = onStart,
+                        onSubmit = onSubmit,
+                        onJumpToRequirement = jumpToRequirement,
+                        today = uiState.today,
+                    )
                 if (cta != null) {
-                    val scheduleWindow =
-                        workOrderScheduleWindow(uiState.detail.scheduledDate, today = LocalDate.now())
-                    val showCancelRequest =
-                        "request_cancellation" in uiState.detail.allowedActions &&
-                            scheduleWindow.canActOnSchedule &&
-                            !uiState.hasActiveLocalCompletion()
                     val onCtaClick = { if (cta.requiresConfirmation) showSubmitConfirm = true else cta.onClick() }
                     val actionError = uiState.startError ?: uiState.submitError
                     BottomActionBar(
                         ctaText = cta.text,
                         onCtaClick = onCtaClick,
                         ctaEnabled = cta.enabled,
+                        isLoading = cta.isLoading,
+                        loadingText = cta.loadingText,
+                        ctaLeadingIcon = cta.leadingIcon,
                         hint = actionError ?: cta.hint,
                         hintColor = if (actionError != null) MaterialTheme.colorScheme.error else cta.hintColor,
                         showHintIcon = actionError != null || cta.hint != null,
                         progressText = cta.progressText,
                         progressSegments = cta.progressSegments,
-                        secondaryText = if (showCancelRequest) "Yêu cầu hủy" else null,
-                        onSecondaryClick = if (showCancelRequest) ({ showCancelSheet = true }) else null,
                     )
                 }
             }
@@ -456,6 +512,10 @@ fun WorkOrderDetailScreen(
                             maintenanceAssets = maintenanceAssets,
                             poleFocus = poleFocus,
                             onShowPole = showPole,
+                            onJumpToRequirement = jumpToRequirement,
+                            repairEvidenceRequester = repairEvidenceRequester,
+                            repairNoteRequester = repairNoteRequester,
+                            repairFixtureRequester = repairFixtureRequester,
                         )
                     }
                 is WorkOrderDetailUiState.Empty ->
@@ -525,25 +585,25 @@ private fun submitSummaryRows(
         val outcomes = state.faultOutcomes.values
         listOf(
             SubmitSummaryRow(
-                Icons.Rounded.Error,
+                LuxIcons.CircleAlert,
                 AssetCondition.OUT.badgeColors().text,
                 "Có sự cố",
                 outcomes.count { it == "fault_present" }.toString(),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.CheckCircle,
+                LuxIcons.CircleCheck,
                 AssetCondition.NORMAL.badgeColors().text,
                 "Không có sự cố",
                 outcomes.count { it == "fault_absent" }.toString(),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.Help,
+                LuxIcons.CircleHelp,
                 AssetCondition.DIM.badgeColors().text,
                 "Chưa xác định",
                 outcomes.count { it == "inconclusive" }.toString(),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Ảnh hiện trường",
                 "${state.localEvidence.count { it.kind == "observation" }} ảnh",
@@ -552,67 +612,67 @@ private fun submitSummaryRows(
     } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
         listOf(
             SubmitSummaryRow(
-                Icons.Rounded.Inventory2,
+                LuxIcons.Info,
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 "Tài sản bảo dưỡng",
                 state.detail.assetTargets.size.toString(),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Ảnh hiện trường",
                 "${state.localEvidence.count { it.kind == "observation" }} ảnh",
             ),
-            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
+            SubmitSummaryRow(LuxIcons.Pencil, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
         )
     } else if (kind == WorkOrderTaskKind.POLE_GPS_UPDATE) {
         val summary = state.poleGpsReportSummary()
         val outside = summary.outsideCorridor.size
         listOfNotNull(
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Cập nhật vị trí",
                 poleCountLabel(summary.movedPoleIds.size),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PinDrop,
+                LuxIcons.MapPin,
                 primary,
                 "Giữ vị trí cũ",
                 poleCountLabel(summary.keptPositionPoleIds.size),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.CheckCircle,
+                LuxIcons.CircleCheck,
                 primary,
                 "Giữ từ lần trước",
                 poleCountLabel(summary.retainedPoleIds.size),
             ).takeIf { summary.retainedPoleIds.isNotEmpty() },
             SubmitSummaryRow(
-                Icons.Rounded.Navigation,
+                LuxIcons.Navigation,
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 "Chưa đưa vào báo cáo",
                 poleCountLabel(summary.notIncludedPoleIds.size),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.Warning,
+                LuxIcons.TriangleAlert,
                 if (outside > 0) MaterialTheme.colorScheme.error else primary,
                 "Ngoài hành lang 25 m",
                 poleCountLabel(outside),
             ),
-            SubmitSummaryRow(Icons.Rounded.StickyNote2, primary, "Tệp PDF", state.poleAttachments.size.toString()),
-            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Ghi chú", state.reportNote.trim().ifEmpty { "—" }),
+            SubmitSummaryRow(LuxIcons.Save, primary, "Tệp PDF", state.poleAttachments.size.toString()),
+            SubmitSummaryRow(LuxIcons.Pencil, primary, "Ghi chú", state.reportNote.trim().ifEmpty { "—" }),
         )
     } else if (state.fixturePoleIds().isNotEmpty()) {
         val counts = state.fixtureOutcomeCounts()
         listOf(
             SubmitSummaryRow(
-                Icons.Rounded.CheckCircle,
+                LuxIcons.CircleCheck,
                 AssetCondition.NORMAL.badgeColors().text,
                 "Cột đã sửa/thay",
                 poleCountLabel(counts.fixed),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.ReportProblem,
+                LuxIcons.TriangleAlert,
                 if (counts.notFixed > 0) {
                     MaterialTheme.colorScheme.error
                 } else {
@@ -622,40 +682,40 @@ private fun submitSummaryRows(
                 poleCountLabel(counts.notFixed),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Ảnh trước sửa chữa",
                 "${state.localEvidence.count { it.kind == "before" }} ảnh",
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Ảnh nghiệm thu",
                 "${state.localEvidence.count { it.kind == "after" }} ảnh",
             ),
-            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
+            SubmitSummaryRow(LuxIcons.Pencil, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
         )
     } else {
         listOf(
             SubmitSummaryRow(
-                Icons.Rounded.ReportProblem,
+                LuxIcons.TriangleAlert,
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 "Sự cố đã sửa",
                 state.detail.faults.size.toString(),
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Ảnh trước sửa chữa",
                 "${state.localEvidence.count { it.kind == "before" }} ảnh",
             ),
             SubmitSummaryRow(
-                Icons.Rounded.PhotoCamera,
+                LuxIcons.Camera,
                 primary,
                 "Ảnh nghiệm thu",
                 "${state.localEvidence.count { it.kind == "after" }} ảnh",
             ),
-            SubmitSummaryRow(Icons.Rounded.EditNote, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
+            SubmitSummaryRow(LuxIcons.Pencil, primary, "Kết quả", state.reportNote.trim().ifEmpty { "—" }),
         )
     }
 }
@@ -763,7 +823,6 @@ private fun SubmitConfirmationSheet(
                 PrimaryButton(
                     text = "Nộp báo cáo",
                     onClick = onConfirm,
-                    branded = true,
                     modifier = actionModifier,
                 )
             },
@@ -771,6 +830,7 @@ private fun SubmitConfirmationSheet(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun WorkOrderDetailContent(
     state: WorkOrderDetailUiState.Success,
@@ -794,6 +854,10 @@ private fun WorkOrderDetailContent(
     maintenanceAssets: @Composable () -> Unit = {},
     poleFocus: PoleFocusRequest? = null,
     onShowPole: (String) -> Unit = {},
+    onJumpToRequirement: (RequirementTarget) -> Unit = {},
+    repairEvidenceRequester: BringIntoViewRequester = remember { BringIntoViewRequester() },
+    repairNoteRequester: BringIntoViewRequester = remember { BringIntoViewRequester() },
+    repairFixtureRequester: BringIntoViewRequester = remember { BringIntoViewRequester() },
 ) {
     val detail = state.detail
     val kind = workOrderTaskKindFromWire(detail.taskKind)
@@ -807,6 +871,7 @@ private fun WorkOrderDetailContent(
             showSubmittedBadge =
                 hasActiveLocalCompletion && state.syncStatus() == SyncStatus.DONE,
             syncStatus = state.syncStatus(),
+            today = state.today,
         )
         Column(
             modifier =
@@ -821,14 +886,29 @@ private fun WorkOrderDetailContent(
                     hasActiveLocalCompletion = hasActiveLocalCompletion,
                     syncStatus = state.syncStatus(),
                     isOnline = state.isOnline,
-                    today = LocalDate.now(),
+                    today = state.today,
                     unsentReportNote =
                         state.localCompletion
                             ?.takeIf { it.submitStatus in setOf("pending", "failed", "conflict") }
                             ?.reportNote,
                 )
             if (state.hasDraft && !hasActiveLocalCompletion && !state.justSubmitted) {
-                Text("Đã lưu nháp trên máy", style = MaterialTheme.typography.bodySmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Icon(
+                        imageVector = LuxIcons.Save,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Đã lưu nháp trên máy",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             state.draftError?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -867,8 +947,13 @@ private fun WorkOrderDetailContent(
             val requirements = state.submissionRequirements().orEmpty()
             if (canComplete && requirements.isNotEmpty()) {
                 RequirementList(
-                    items = requirements.map { it.toRequirement() },
-                    notes = if (state.canSubmitNow(LocalDate.now())) state.submissionNotes() else emptyList(),
+                    items =
+                        requirements.map { req ->
+                            req.toRequirement(
+                                onClick = req.target?.let { target -> { onJumpToRequirement(target) } },
+                            )
+                        },
+                    notes = if (state.canSubmitNow(state.today)) state.submissionNotes() else emptyList(),
                     modifier = Modifier.fillMaxWidth().testTag("submit_checklist"),
                 )
             }
@@ -939,6 +1024,8 @@ private fun WorkOrderDetailContent(
                     onShowPole = onShowPole,
                 )
             } else if (kind == WorkOrderTaskKind.INSPECTION) {
+                val photos = state.localEvidence.filter { it.kind == "observation" && it.poleId == null }
+                val orderPhotos = detail.faults.isEmpty() || detail.faults.any { it.poleId == null }
                 InspectionSection(
                     faults = detail.faults,
                     selectedOutcomes = state.faultOutcomes,
@@ -965,22 +1052,13 @@ private fun WorkOrderDetailContent(
                     photosEditable = canComplete && !state.isSubmitting,
                     onCapturePolePhoto = onCaptureEvidenceForPole,
                     onRemovePhoto = onRemoveEvidence,
+                    orderPhotos = photos,
+                    showOrderPhotos = (canComplete && orderPhotos) || photos.isNotEmpty(),
+                    canAddOrderPhotos = orderPhotos,
+                    orderPhotosTitle = if (orderPhotos) "Ảnh hiện trường" else "Ảnh chưa gắn cột",
+                    onCaptureOrderEvidence = onCaptureEvidence,
+                    onRemoveOrderEvidence = onRemoveEvidence,
                 )
-                val photos = state.localEvidence.filter { it.kind == "observation" && it.poleId == null }
-                val orderPhotos = detail.faults.isEmpty() || detail.faults.any { it.poleId == null }
-                if ((canComplete && orderPhotos) || photos.isNotEmpty()) {
-                    LuxCard {
-                        CompletionEvidenceSection(
-                            title = if (orderPhotos) "Ảnh hiện trường" else "Ảnh chưa gắn cột",
-                            required = false,
-                            photos = photos,
-                            editable = canComplete && !state.isSubmitting,
-                            canAdd = orderPhotos,
-                            onAdd = onCaptureEvidence,
-                            onRemove = onRemoveEvidence,
-                        )
-                    }
-                }
                 if (status == WorkOrderStatus.ASSIGNED) {
                     PreStartRequirementsPreview(kind = kind)
                 }
@@ -1004,7 +1082,9 @@ private fun WorkOrderDetailContent(
                     PreStartRequirementsPreview(kind = kind)
                 }
                 feederRepair()
-                repairFixtures()
+                Box(modifier = Modifier.bringIntoViewRequester(repairFixtureRequester)) {
+                    repairFixtures()
+                }
                 val photos = state.localEvidence.filter { it.kind == "after" && it.poleId == null }
                 val beforePhotos = state.localEvidence.filter { it.kind == "before" && it.poleId == null }
                 if (canComplete || photos.isNotEmpty() || beforePhotos.isNotEmpty()) {
@@ -1018,6 +1098,8 @@ private fun WorkOrderDetailContent(
                         onCaptureEvidence = onCaptureEvidence,
                         onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                         onRemoveEvidence = onRemoveEvidence,
+                        evidenceModifier = Modifier.bringIntoViewRequester(repairEvidenceRequester),
+                        noteModifier = Modifier.bringIntoViewRequester(repairNoteRequester),
                     )
                 }
             }
@@ -1170,10 +1252,10 @@ private fun WorkOrderSummaryCard(
     segmentLabels: List<String>,
     showSubmittedBadge: Boolean,
     syncStatus: SyncStatus?,
+    today: LocalDate = LocalDate.now(),
 ) {
     val status = workOrderStatusFromWire(detail.woStatus)
     val kind = workOrderTaskKindFromWire(detail.taskKind)
-    val today = LocalDate.now()
     val isClosed = detail.isClosed()
     val due =
         dueSummary(detail.dueDate, today).let {
@@ -1194,7 +1276,7 @@ private fun WorkOrderSummaryCard(
             LuxKeyValue(
                 label = workOrderScheduleLabel(kind),
                 value = detail.scheduledDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "Chưa có lịch",
-                note = "Đã qua lịch".takeIf { isScheduleOverdue },
+                note = "Đã qua lịch".takeIf { isScheduleOverdue && status != WorkOrderStatus.ASSIGNED },
                 noteColor = LuxTheme.colors.dueOverdue,
             ),
         )
@@ -1207,15 +1289,15 @@ private fun WorkOrderSummaryCard(
         badges = {
             if (showSubmittedBadge) {
                 StatusBadge(
-                    text = "Đã gửi",
-                    colors = WorkOrderStatus.DONE.badgeColors(),
-                    icon = WorkOrderStatus.DONE.icon(),
+                    text = "Đã đồng bộ",
+                    colors = SyncStatus.DONE.badgeColors(),
+                    icon = LuxIcons.CloudCheck,
                 )
             } else {
                 StatusBadge(text = status.label(), colors = status.badgeColors(), icon = status.icon())
-            }
-            syncStatus?.let { sync ->
-                StatusBadge(text = sync.label(), colors = sync.badgeColors(), icon = sync.icon())
+                syncStatus?.let { sync ->
+                    StatusBadge(text = sync.label(), colors = sync.badgeColors(), icon = sync.luxIcon())
+                }
             }
         },
     ) {
@@ -1278,34 +1360,37 @@ private data class PreStartItem(
     val required: Boolean,
 )
 
-private val PRE_START_ITEMS =
-    mapOf(
-        WorkOrderTaskKind.REPAIR to
+@Composable
+private fun preStartItems(kind: WorkOrderTaskKind): List<PreStartItem> =
+    when (kind) {
+        WorkOrderTaskKind.REPAIR ->
             listOf(
-                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh sau sửa chữa", "Chụp rõ chóa đèn sau khi sửa", true),
-                PreStartItem(Icons.Rounded.EditNote, "Kết quả sửa chữa", "Tối thiểu 10 ký tự", true),
-            ),
-        WorkOrderTaskKind.INSPECTION to
+                PreStartItem(LuxIcons.Camera, "Ảnh sau sửa chữa", "Chụp rõ chóa đèn sau khi sửa", true),
+                PreStartItem(LuxIcons.Pencil, "Kết quả sửa chữa", "Tối thiểu 10 ký tự", true),
+            )
+        WorkOrderTaskKind.INSPECTION ->
             listOf(
                 PreStartItem(
-                    Icons.Rounded.FactCheck,
+                    LuxIcons.CircleCheck,
                     "Kết quả từng sự cố",
                     "Có sự cố / Không có / Chưa rõ cho từng sự cố",
                     true,
                 ),
-                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
-                PreStartItem(Icons.Rounded.EditNote, "Ghi chú kiểm tra", "Tối thiểu 10 ký tự", true),
-            ),
-        WorkOrderTaskKind.MAINTENANCE to
+                PreStartItem(LuxIcons.Camera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
+                PreStartItem(LuxIcons.Pencil, "Ghi chú kiểm tra", "Tối thiểu 10 ký tự", true),
+            )
+        WorkOrderTaskKind.MAINTENANCE ->
             listOf(
-                PreStartItem(Icons.Rounded.EditNote, "Kết quả bảo dưỡng", "Tối thiểu 10 ký tự", true),
-                PreStartItem(Icons.Rounded.PhotoCamera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
-            ),
-    )
+                PreStartItem(LuxIcons.Pencil, "Kết quả bảo dưỡng", "Tối thiểu 10 ký tự", true),
+                PreStartItem(LuxIcons.Camera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
+            )
+        else -> emptyList()
+    }
 
 @Composable
 private fun PreStartRequirementsPreview(kind: WorkOrderTaskKind) {
-    val items = PRE_START_ITEMS[kind] ?: return
+    val items = preStartItems(kind)
+    if (items.isEmpty()) return
     Column(
         modifier =
             Modifier

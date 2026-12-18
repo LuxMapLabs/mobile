@@ -4,6 +4,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import java.time.Instant
 
 interface WorkOrderCompletionRepository {
@@ -14,6 +15,8 @@ interface WorkOrderCompletionRepository {
     fun observeCompletion(workOrderId: String): Flow<LocalWorkOrderCompletionEntity?>
 
     fun observeSubmissionError(workOrderId: String): Flow<String?>
+
+    fun observeIsSyncing(workOrderId: String): Flow<Boolean> = flowOf(false)
 
     suspend fun captureEvidence(
         workOrderId: String,

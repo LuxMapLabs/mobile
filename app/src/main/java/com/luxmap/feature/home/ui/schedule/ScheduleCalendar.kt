@@ -18,9 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +51,7 @@ import com.luxmap.core.theme.label
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxPreviews
+import com.luxmap.core.ui.icons.LuxIcons
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -183,7 +181,7 @@ fun ScheduleCalendar(
                 onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
                 enabled = pagerState.currentPage > 0,
             ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Tuần trước")
+                Icon(LuxIcons.ChevronLeft, contentDescription = "Tuần trước", modifier = Modifier.size(24.dp))
             }
             Column(
                 modifier =
@@ -211,7 +209,7 @@ fun ScheduleCalendar(
                 onClick = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
                 enabled = pagerState.currentPage < PAGE_COUNT - 1,
             ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Tuần sau")
+                Icon(LuxIcons.ChevronRight, contentDescription = "Tuần sau", modifier = Modifier.size(24.dp))
             }
         }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->

@@ -17,21 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Assignment
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.ReportProblem
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -66,6 +51,7 @@ import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxTopBarTextAction
 import com.luxmap.core.ui.components.luxRowGroupItem
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.notification.data.NotificationType
 import com.luxmap.feature.notification.data.notificationTypeFromWire
 import java.time.Instant
@@ -155,7 +141,7 @@ fun NotificationListScreen(
                         LuxEmptyState(
                             title = "Chưa có thông báo nào",
                             message = "Thông báo về việc được giao, khảo sát và sự cố sẽ xuất hiện ở đây.",
-                            icon = Icons.Rounded.NotificationsNone,
+                            icon = LuxIcons.Bell,
                         )
 
                     is NotificationListUiState.Error ->
@@ -292,7 +278,12 @@ private fun NotificationRow(
                 ).background(kindColors.background, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(imageVector = type.icon(), contentDescription = null, tint = kindColors.text)
+            Icon(
+                imageVector = type.luxIcon(),
+                contentDescription = null,
+                tint = kindColors.text,
+                modifier = Modifier.size(20.dp),
+            )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(
@@ -328,35 +319,38 @@ private fun NotificationRow(
             }
             if (isNavigable) {
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = LuxIcons.ChevronRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("notification_chevron_${row.notificationId}"),
+                    modifier = Modifier.size(20.dp).testTag("notification_chevron_${row.notificationId}"),
                 )
             }
         }
     }
 }
 
-// type -> icon (mockup section 6a). Each subtype gets its own icon now instead of grouping
-// several wire values onto one generic icon - matches the mockup's KIND table exactly.
-private fun NotificationType.icon(): ImageVector =
+@Composable
+private fun NotificationType.luxIcon(): ImageVector =
     when (this) {
-        NotificationType.WORK_ORDER_ASSIGNED -> Icons.Rounded.Assignment
-        NotificationType.WORK_ORDER_RESCHEDULED -> Icons.Rounded.Event
-        NotificationType.WORK_ORDER_OVERDUE -> Icons.Rounded.Schedule
-        NotificationType.WORK_ORDER_RETURNED -> Icons.Rounded.ErrorOutline
-        NotificationType.WORK_ORDER_UNASSIGNED -> Icons.Rounded.Autorenew
-        NotificationType.WORK_ORDER_CANCELLED -> Icons.Rounded.Cancel
-        NotificationType.WORK_ORDER_COMPLETED -> Icons.Rounded.CheckCircle
-        NotificationType.WORK_ORDER_VERIFIED -> Icons.Rounded.Verified
+        NotificationType.WORK_ORDER_ASSIGNED,
+        NotificationType.WORK_ORDER_RESCHEDULED,
+        -> LuxIcons.CalendarDays
+        NotificationType.WORK_ORDER_OVERDUE -> LuxIcons.Clock
+        NotificationType.WORK_ORDER_RETURNED,
+        NotificationType.WORK_ORDER_CANCELLED,
+        -> LuxIcons.CircleAlert
+        NotificationType.WORK_ORDER_UNASSIGNED -> LuxIcons.RefreshCw
+        NotificationType.WORK_ORDER_COMPLETED,
+        NotificationType.WORK_ORDER_VERIFIED,
+        -> LuxIcons.CircleCheck
         NotificationType.SURVEY_RETURNED,
         NotificationType.SURVEY_READY_FOR_REVIEW,
         NotificationType.SURVEY_PROCESSING_FAILED,
-        -> Icons.Rounded.Videocam
-        NotificationType.FAULT_REPORTED -> Icons.Rounded.ReportProblem
-        NotificationType.CITIZEN_REPORT_RECEIVED -> Icons.Rounded.Campaign
-        NotificationType.UNKNOWN -> Icons.Rounded.Notifications
+        -> LuxIcons.Video
+        NotificationType.FAULT_REPORTED -> LuxIcons.TriangleAlert
+        NotificationType.CITIZEN_REPORT_RECEIVED,
+        NotificationType.UNKNOWN,
+        -> LuxIcons.Bell
     }
 
 // type -> short Vietnamese category label shown next to the time (mockup's "kind" field) -

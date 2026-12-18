@@ -44,7 +44,7 @@ class GalleryTimeNoticeTest {
             )
 
         assertEquals(
-            "Ảnh này chụp lúc 28/11/2026 13:15, đã hơn 24 giờ. Chỉ dùng nếu đèn vẫn đang như lúc đó.",
+            "Ảnh chụp lúc 13:15, 28/11/2026. Chỉ dùng nếu trạng thái đèn vẫn như lúc chụp.",
             message,
         )
     }

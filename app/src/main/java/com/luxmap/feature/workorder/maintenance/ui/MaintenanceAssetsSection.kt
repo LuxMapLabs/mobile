@@ -1,39 +1,53 @@
 package com.luxmap.feature.workorder.maintenance.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ElectricalServices
 import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.common.DateFormatUtils
-import com.luxmap.core.theme.Dimens
+import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.theme.WorkOrderStatus
+import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LOADING_PLACEHOLDER_DELAY_MS
+import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
-import com.luxmap.core.ui.components.LuxListItem
+import com.luxmap.core.ui.components.LuxOutlineButton
 import com.luxmap.core.ui.components.LuxSecondaryButton
+import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
+import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.core.ui.components.rememberVisibleAfter
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.data.WorkOrderAssetTarget
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.maintenance.data.MaintenanceAsset
@@ -49,6 +63,7 @@ fun MaintenanceAssetsSection(
     onNavigate: (lat: Double, lng: Double) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMap: (lat: Double, lng: Double) -> Unit = onNavigate,
     photosOf: (String) -> List<LocalWorkOrderEvidenceEntity> = { emptyList() },
     photosEditable: Boolean = false,
     onCapturePhoto: (assetKind: String, assetId: String) -> Unit = { _, _ -> },
@@ -61,11 +76,7 @@ fun MaintenanceAssetsSection(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         val count = (state as? MaintenanceAssetsUiState.Success)?.assets?.size ?: targets.size
-        Text(
-            text = "Tài sản cần bảo dưỡng ($count)",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        LuxSectionHeader(title = "Tài sản cần bảo dưỡng", count = count)
         when (state) {
             MaintenanceAssetsUiState.Loading ->
                 if (rememberVisibleAfter(LOADING_PLACEHOLDER_DELAY_MS)) {
@@ -83,7 +94,7 @@ fun MaintenanceAssetsSection(
                 }
                 AssetRows(
                     rows = state.assets.map { it.toRow() },
-                    onNavigate = onNavigate,
+                    onOpenMap = onOpenMap,
                     photos = photos,
                     onOpenAsset = onOpenAsset,
                 )
@@ -110,7 +121,7 @@ fun MaintenanceAssetsSection(
                 if (targets.isNotEmpty()) {
                     AssetRows(
                         rows = targets.map { it.toRow() },
-                        onNavigate = onNavigate,
+                        onOpenMap = onOpenMap,
                         photos = photos,
                         onOpenAsset = onOpenAsset,
                     )
@@ -128,12 +139,18 @@ private class AssetPhotos(
     val onRemove: (String) -> Unit,
 )
 
+private data class AssetMetaField(val label: String, val value: String)
+
 private data class AssetRow(
     val assetKind: String?,
     val assetId: String,
     val icon: ImageVector,
     val title: String,
-    val supporting: String,
+    val code: String?,
+    val badgeLabel: String,
+    val isRemoved: Boolean,
+    val missingLocation: Boolean,
+    val metaFields: List<AssetMetaField>,
     val lat: Double?,
     val lng: Double?,
 )
@@ -141,73 +158,249 @@ private data class AssetRow(
 @Composable
 private fun AssetRows(
     rows: List<AssetRow>,
-    onNavigate: (lat: Double, lng: Double) -> Unit,
+    onOpenMap: (lat: Double, lng: Double) -> Unit,
     photos: AssetPhotos,
     onOpenAsset: ((String, String) -> Unit)?,
 ) {
     LuxCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            LuxListItem(
-                headline = row.title,
-                supporting = row.supporting,
-                supportingMaxLines = Int.MAX_VALUE,
-                leadingIcon = row.icon,
-                onClick = row.assetKind?.let { kind -> onOpenAsset?.let { open -> { open(kind, row.assetId) } } },
-                showChevron = false,
-                trailing = {
-                    if (row.lat != null && row.lng != null) {
-                        IconButton(
-                            onClick = { onNavigate(row.lat, row.lng) },
-                            modifier = Modifier.size(Dimens.minTouchTarget),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Navigation,
-                                contentDescription = "Chỉ đường tới ${row.title}",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                },
+            MaintenanceAssetItem(
+                row = row,
+                onOpenMap = onOpenMap,
+                photos = photos,
+                onOpenAsset = onOpenAsset,
             )
-            val assetKind = row.assetKind ?: return@forEachIndexed
-            val taken = photos.of(row.assetId)
-            if (photos.editable || taken.isNotEmpty()) {
-                Box(modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md)) {
-                    CompletionEvidenceSection(
-                        title = "Ảnh bảo dưỡng",
-                        required = false,
-                        photos = taken,
-                        editable = photos.editable,
-                        onAdd = { photos.onCapture(assetKind, row.assetId) },
-                        onRemove = photos.onRemove,
+        }
+    }
+}
+
+@Composable
+private fun MaintenanceAssetItem(
+    row: AssetRow,
+    onOpenMap: (lat: Double, lng: Double) -> Unit,
+    photos: AssetPhotos,
+    onOpenAsset: ((String, String) -> Unit)?,
+) {
+    val hasLocation = row.lat != null && row.lng != null
+    val openMapAction: (() -> Unit)? =
+        if (row.lat != null && row.lng != null) {
+            { onOpenMap(row.lat, row.lng) }
+        } else {
+            null
+        }
+    val openDetailAction: (() -> Unit)? =
+        row.assetKind?.let { kind -> onOpenAsset?.let { open -> { open(kind, row.assetId) } } }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        val headerModifier =
+            if (openMapAction != null) {
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClick = openMapAction)
+                    .semantics { contentDescription = "Xem ${row.title} trên bản đồ" }
+            } else {
+                Modifier.fillMaxWidth()
+            }
+        Row(
+            modifier = headerModifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = row.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(text = row.title, style = MaterialTheme.typography.titleMedium)
+                if (row.code != null) {
+                    Text(
+                        text = row.code,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+            StatusBadge(
+                text = row.badgeLabel,
+                colors =
+                    if (row.isRemoved) {
+                        WorkOrderStatus.CANCELLED.badgeColors()
+                    } else {
+                        LuxTheme.status.kind
+                    },
+            )
+            if (openMapAction != null) {
+                Icon(
+                    imageVector = LuxIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        if (row.metaFields.isNotEmpty()) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                        .padding(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                row.metaFields.forEach { field ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = field.label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(120.dp),
+                        )
+                        Text(
+                            text = field.value,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (row.isRemoved || row.missingLocation) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Icon(
+                        imageVector = LuxIcons.TriangleAlert,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = if (row.isRemoved) "Đã gỡ khỏi hệ thống" else "Chưa có vị trí trên bản đồ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+            }
+        }
+
+        val assetKind = row.assetKind
+        if (assetKind != null) {
+            val taken = photos.of(row.assetId)
+            if (photos.editable || taken.isNotEmpty()) {
+                CompletionEvidenceSection(
+                    title = "Ảnh bảo dưỡng",
+                    required = false,
+                    photos = taken,
+                    editable = photos.editable,
+                    onAdd = { photos.onCapture(assetKind, row.assetId) },
+                    onRemove = photos.onRemove,
+                )
+            }
+        }
+
+        when {
+            hasLocation && openDetailAction != null ->
+                LuxActionPair(
+                    secondary = { btnMod ->
+                        LuxOutlineButton(
+                            text = "Chi tiết",
+                            leadingIcon = LuxIcons.Info,
+                            onClick = openDetailAction,
+                            modifier = btnMod,
+                        )
+                    },
+                    primary = { btnMod ->
+                        LuxOutlineButton(
+                            text = "Xem bản đồ",
+                            leadingIcon = LuxIcons.MapPin,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            onClick = openMapAction!!,
+                            modifier = btnMod.semantics { contentDescription = "Chỉ đường tới ${row.title}" },
+                        )
+                    },
+                )
+            hasLocation ->
+                LuxOutlineButton(
+                    text = "Xem bản đồ",
+                    leadingIcon = LuxIcons.MapPin,
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    onClick = openMapAction!!,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = "Chỉ đường tới ${row.title}" },
+                )
+            openDetailAction != null ->
+                LuxOutlineButton(
+                    text = "Chi tiết",
+                    leadingIcon = LuxIcons.Info,
+                    onClick = openDetailAction,
+                    modifier = Modifier.fillMaxWidth(),
+                )
         }
     }
 }
 
 private fun MaintenanceAsset.toRow(): AssetRow {
-    val lines = mutableListOf<String>()
-    when (kind) {
-        MaintenanceAssetKind.CABINET -> if (cabinetName != null) lines += assetId
-        MaintenanceAssetKind.IOT_NODE -> (cabinetName ?: cabinetId)?.let { lines += "Gắn tại $it" }
-        MaintenanceAssetKind.OTHER -> Unit
+    val fields = mutableListOf<AssetMetaField>()
+    if (kind == MaintenanceAssetKind.IOT_NODE) {
+        (cabinetName ?: cabinetId)?.let { fields += AssetMetaField("Gắn tại", it) }
     }
-    if (isRemoved) {
-        lines += "Đã gỡ khỏi hệ thống"
-    } else {
-        lines += "Bảo dưỡng gần nhất: " + (lastMaintainedAt?.let { DateFormatUtils.formatIsoDateOnly(it) } ?: "Chưa có")
-        nextMaintenanceDue?.let { lines += "Hạn kế tiếp: " + DateFormatUtils.formatPlainDate(it) }
-        if (lat == null || lng == null) lines += "Chưa có vị trí"
+    if (!isRemoved) {
+        fields +=
+            AssetMetaField(
+                label = "Bảo dưỡng gần nhất",
+                value = lastMaintainedAt?.let { DateFormatUtils.formatIsoDateOnly(it) } ?: "Chưa có",
+            )
+        nextMaintenanceDue?.let {
+            fields += AssetMetaField("Hạn kế tiếp", DateFormatUtils.formatPlainDate(it))
+        }
     }
+    val badge =
+        when {
+            isRemoved -> "Đã gỡ"
+            kind == MaintenanceAssetKind.CABINET -> "Tủ điện"
+            kind == MaintenanceAssetKind.IOT_NODE -> "IoT node"
+            else -> "Tài sản"
+        }
     return AssetRow(
         assetKind = kind.wireValue().takeUnless { isRemoved },
         assetId = assetId,
         icon = kindIcon(kind),
         title = title(kind, assetId, cabinetName),
-        supporting = lines.joinToString("\n"),
+        code = assetId.takeIf { kind == MaintenanceAssetKind.CABINET && cabinetName != null },
+        badgeLabel = badge,
+        isRemoved = isRemoved,
+        missingLocation = !isRemoved && (lat == null || lng == null),
+        metaFields = fields,
         lat = lat.takeUnless { isRemoved },
         lng = lng.takeUnless { isRemoved },
     )
@@ -215,12 +408,22 @@ private fun MaintenanceAsset.toRow(): AssetRow {
 
 private fun WorkOrderAssetTarget.toRow(): AssetRow {
     val kind = assetKindOf(assetKind)
+    val badge =
+        when (kind) {
+            MaintenanceAssetKind.CABINET -> "Tủ điện"
+            MaintenanceAssetKind.IOT_NODE -> "IoT node"
+            MaintenanceAssetKind.OTHER -> "Tài sản"
+        }
     return AssetRow(
         assetKind = kind.wireValue(),
         assetId = assetId,
         icon = kindIcon(kind),
         title = title(kind, assetId, null),
-        supporting = if (kind == MaintenanceAssetKind.CABINET) assetId else "",
+        code = assetId.takeIf { kind == MaintenanceAssetKind.CABINET },
+        badgeLabel = badge,
+        isRemoved = false,
+        missingLocation = false,
+        metaFields = emptyList(),
         lat = null,
         lng = null,
     )

@@ -4,16 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +28,7 @@ import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 
 enum class LuxBannerTone { INFO, WARNING, ERROR, SUCCESS, NEUTRAL }
 
@@ -43,26 +40,26 @@ private val BannerIconSize = 20.dp
 private fun LuxBannerTone.style(): BannerStyle =
     when (this) {
         LuxBannerTone.INFO ->
-            BannerStyle(LuxTheme.colors.infoContainer, LuxTheme.colors.onInfoContainer, Icons.Rounded.Info)
+            BannerStyle(LuxTheme.colors.infoContainer, LuxTheme.colors.onInfoContainer, LuxIcons.Info)
         LuxBannerTone.WARNING ->
             BannerStyle(
                 LuxTheme.colors.warningContainer,
                 LuxTheme.colors.onWarningContainer,
-                Icons.Rounded.WarningAmber,
+                LuxIcons.TriangleAlert,
             )
         LuxBannerTone.ERROR ->
             BannerStyle(
                 MaterialTheme.colorScheme.errorContainer,
                 MaterialTheme.colorScheme.onErrorContainer,
-                Icons.Rounded.ErrorOutline,
+                LuxIcons.CircleAlert,
             )
         LuxBannerTone.SUCCESS ->
-            BannerStyle(LuxTheme.colors.successContainer, LuxTheme.colors.onSuccessContainer, Icons.Rounded.CheckCircle)
+            BannerStyle(LuxTheme.colors.successContainer, LuxTheme.colors.onSuccessContainer, LuxIcons.CircleCheck)
         LuxBannerTone.NEUTRAL ->
             BannerStyle(
                 MaterialTheme.colorScheme.surfaceContainer,
                 MaterialTheme.colorScheme.onSurfaceVariant,
-                Icons.Outlined.Info,
+                LuxIcons.Info,
             )
     }
 
@@ -74,6 +71,7 @@ fun LuxBanner(
     title: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    actionTrailingIcon: ImageVector? = null,
 ) {
     val style = tone.style()
     val announcement = if (tone == LuxBannerTone.ERROR) LiveRegionMode.Assertive else LiveRegionMode.Polite
@@ -114,6 +112,14 @@ fun LuxBanner(
                 contentPadding = ButtonDefaults.TextButtonContentPadding,
             ) {
                 Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+                if (actionTrailingIcon != null) {
+                    Spacer(Modifier.width(Spacing.xs))
+                    Icon(
+                        imageVector = actionTrailingIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(BannerIconSize),
+                    )
+                }
             }
         }
     }

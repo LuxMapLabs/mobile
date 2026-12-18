@@ -473,7 +473,7 @@ fun PoleGpsSourceSheet(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        PrimaryButton(text = "Chụp ảnh", onClick = onCamera, branded = true, modifier = Modifier.fillMaxWidth())
+        PrimaryButton(text = "Chụp ảnh", onClick = onCamera, modifier = Modifier.fillMaxWidth())
         LuxSecondaryButton(text = "Chọn từ thư viện", onClick = onGallery, modifier = Modifier.fillMaxWidth())
         Text(
             text = GALLERY_ORIGINAL_NOTE,
@@ -503,7 +503,6 @@ private fun PhotoSourceChooser(
             PrimaryButton(
                 text = "Chụp ảnh",
                 onClick = onCamera,
-                branded = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             LuxSecondaryButton(

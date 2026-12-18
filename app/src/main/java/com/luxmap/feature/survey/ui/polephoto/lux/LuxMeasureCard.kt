@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +19,7 @@ import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.icons.LuxIcons
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -154,7 +153,7 @@ private fun Recorded(state: LuxCardUiState.Recorded) {
             color = MaterialTheme.colorScheme.onSurface,
         )
         Icon(
-            imageVector = Icons.Rounded.CheckCircle,
+            imageVector = LuxIcons.CircleCheck,
             contentDescription = null,
             tint = LuxTheme.colors.success,
             modifier = Modifier.size(18.dp),

@@ -12,6 +12,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.ui.detail.MAX_REPORT_NOTE_LENGTH
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
 import com.luxmap.feature.workorder.ui.detail.sections.ReportNoteField
 
@@ -32,6 +33,7 @@ internal fun MaintenanceCompletionSection(
                 onValueChange = onReportNoteChanged,
                 placeholder = "VD: Vệ sinh tủ, siết lại đầu cốt, node hoạt động bình thường",
                 locked = locked,
+                maxLength = MAX_REPORT_NOTE_LENGTH,
             )
             if (photos.isNotEmpty()) {
                 HorizontalDivider(

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.badgeColors
+import com.luxmap.core.ui.icons.LuxIcons
 
 // The Field Engineer's own label for a pole photo, picked right after the shutter.
 enum class Observation(
@@ -51,6 +52,14 @@ enum class Observation(
         fun fromWire(value: String?): Observation? = entries.firstOrNull { it.wireValue == value }
     }
 }
+
+@Composable
+fun Observation.luxIcon(): ImageVector =
+    when (this) {
+        Observation.ON -> LuxIcons.Lightbulb
+        Observation.OFF -> LuxIcons.LightbulbOff
+        Observation.UNSURE -> LuxIcons.CircleHelp
+    }
 
 const val MISSING_LOCATION_REASON = "Cột chưa có vị trí"
 const val MISSING_LOCATION_MESSAGE =
@@ -133,7 +142,7 @@ private fun ObservationTile(
                     strokeWidth = 3.dp,
                 )
             } else {
-                Icon(imageVector = observation.icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                Icon(imageVector = observation.luxIcon(), contentDescription = null, modifier = Modifier.size(24.dp))
             }
             Text(text = observation.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,11 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.LuxMapTheme
-import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxPreviews
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import java.time.Instant
 import java.time.LocalDate
@@ -72,13 +73,17 @@ fun ScheduleAgenda(
 
     var handledRequest by remember { mutableIntStateOf(scrollRequest) }
     var shownWeek by remember { mutableStateOf(weekStart) }
+    var didInitialScroll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(weekStart, scrollRequest) {
         val dayIndex = days.indexOf(selected)
         when {
             scrollRequest != handledRequest && dayIndex >= 0 ->
                 listState.animateScrollToItem(bannerCount + dayIndex)
+            !didInitialScroll && bannerCount == 0 && dayIndex > 0 ->
+                listState.scrollToItem(dayIndex)
             shownWeek != weekStart -> listState.scrollToItem(0)
         }
+        didInitialScroll = true
         handledRequest = scrollRequest
         shownWeek = weekStart
     }
@@ -105,6 +110,7 @@ fun ScheduleAgenda(
                     message = "Sớm nhất ${WEEKDAY_FULL.getValue(first.dayOfWeek)} ${shortDayMonth(first)}",
                     tone = LuxBannerTone.WARNING,
                     actionLabel = "Xem ngày ${shortDayMonth(first)}",
+                    actionTrailingIcon = LuxIcons.ArrowRight,
                     onAction = { onJumpTo(first) },
                     modifier = Modifier.padding(bottom = Spacing.sm),
                 )
@@ -166,13 +172,16 @@ private fun DayRow(
                         text = "Hôm nay",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = LuxTheme.brand.onLumen,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         maxLines = 1,
                         softWrap = false,
                         modifier =
                             Modifier
                                 .padding(top = Spacing.xs)
-                                .background(LuxTheme.brand.lumen, MaterialTheme.shapes.extraSmall)
+                                .background(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.shapes.extraSmall,
+                                )
                                 .padding(horizontal = Spacing.xs),
                     )
                 }

@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 import kotlinx.coroutines.delay
 
 private val StateIllustrationSize = 112.dp
@@ -77,13 +76,13 @@ fun LuxErrorState(
     onSecondaryAction: (() -> Unit)? = null,
 ) {
     StateLayout(
-        icon = if (kind == LuxErrorKind.NETWORK) Icons.Rounded.CloudOff else Icons.Rounded.ErrorOutline,
+        icon = if (kind == LuxErrorKind.NETWORK) Icons.Rounded.CloudOff else LuxIcons.CircleAlert,
         title = title,
         message = message,
         modifier = modifier,
         announce = true,
     ) {
-        LuxSecondaryButton(text = "Thử lại", onClick = onRetry, leadingIcon = Icons.Rounded.Refresh)
+        LuxSecondaryButton(text = "Thử lại", onClick = onRetry, leadingIcon = LuxIcons.RefreshCw)
         if (secondaryActionLabel != null && onSecondaryAction != null) {
             LuxTextButton(text = secondaryActionLabel, onClick = onSecondaryAction)
         }

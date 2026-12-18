@@ -1,5 +1,6 @@
 package com.luxmap.core.ui.components
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -7,10 +8,11 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.luxmap.core.theme.LuxTheme
+import androidx.compose.ui.unit.dp
 
 data class BottomNavItem(
     val route: String,
@@ -31,7 +33,13 @@ fun BottomNavBar(
             NavigationBarItem(
                 selected = currentRoute == item.route,
                 onClick = { onItemSelected(item) },
-                icon = { Icon(imageVector = item.icon, contentDescription = null) },
+                icon = {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                },
                 label = {
                     Text(
                         text = item.label,
@@ -43,10 +51,10 @@ fun BottomNavBar(
                 },
                 colors =
                     NavigationBarItemDefaults.colors(
-                        selectedIconColor = LuxTheme.brand.onLumen,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        indicatorColor = LuxTheme.brand.lumen,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurface,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
             )

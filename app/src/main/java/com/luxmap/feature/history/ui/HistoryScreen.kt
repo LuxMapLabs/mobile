@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -43,6 +41,7 @@ import com.luxmap.core.ui.components.LuxFilterChip
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxRootTopBar
 import com.luxmap.core.ui.components.LuxSkeleton
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.history.data.HistoryItem
 import java.time.Instant
 
@@ -182,7 +181,7 @@ private fun HistoryEmpty(onRetry: () -> Unit) {
     LuxEmptyState(
         title = "Chưa có lịch sử",
         message = "Các lệnh bạn đã hoàn tất hoặc đã hủy sẽ hiện ở đây.",
-        icon = Icons.Rounded.History,
+        icon = LuxIcons.History,
         actionLabel = "Làm mới",
         onAction = onRetry,
     )
