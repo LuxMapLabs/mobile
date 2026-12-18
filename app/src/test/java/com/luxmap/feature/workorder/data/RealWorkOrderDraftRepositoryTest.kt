@@ -60,4 +60,29 @@ class RealWorkOrderDraftRepositoryTest {
             coVerify(exactly = 0) { dao.save(any()) }
             coVerify(exactly = 0) { dao.delete(any(), any()) }
         }
+
+    @Test
+    fun `draft preserves diagnosis notes and still reads legacy outcome map`() =
+        runTest {
+            coEvery { tokens.cachedUserId() } returns "U"
+            val draft =
+                WorkOrderDraft(
+                    reportNote = "Đã đo đối chiếu",
+                    materialsUsed = "",
+                    faultOutcomes = mapOf("FAULT-1" to "fault_absent"),
+                    faultDiagnosisNotes = mapOf("FAULT-1" to "INA226 báo thấp"),
+                )
+            var row: LocalWorkOrderDraftEntity? = null
+            coEvery { dao.save(any()) } coAnswers { row = firstArg() }
+            coEvery { dao.get("U", "W") } coAnswers { row }
+
+            repository.save("U", "W", draft)
+            assertEquals(draft, repository.load("U", "W"))
+
+            row = LocalWorkOrderDraftEntity("U", "W", "Ghi chú cũ", "", """{"FAULT-1":"fault_present"}""")
+            assertEquals(
+                WorkOrderDraft("Ghi chú cũ", "", mapOf("FAULT-1" to "fault_present"), emptyMap()),
+                repository.load("U", "W"),
+            )
+        }
 }

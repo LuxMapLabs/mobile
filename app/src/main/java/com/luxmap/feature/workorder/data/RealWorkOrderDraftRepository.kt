@@ -3,10 +3,19 @@ package com.luxmap.feature.workorder.data
 import com.luxmap.core.security.TokenStore
 import com.luxmap.feature.workorder.data.dao.WorkOrderDraftDao
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderDraftEntity
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
+
+@Serializable
+private data class DraftFaultOutcomesEnvelope(
+    val outcomes: Map<String, String> = emptyMap(),
+    @SerialName("diagnosis_notes") val diagnosisNotes: Map<String, String> = emptyMap(),
+)
 
 @Singleton
 class RealWorkOrderDraftRepository
@@ -24,7 +33,8 @@ class RealWorkOrderDraftRepository
             checkOwner(ownerUserId)
             val row = dao.get(ownerUserId, workOrderId) ?: return null
             checkOwner(ownerUserId)
-            return WorkOrderDraft(row.reportNote, row.materialsUsed, Json.decodeFromString(row.faultOutcomesJson))
+            val (outcomes, diagnosisNotes) = decodeFaultOutcomes(row.faultOutcomesJson)
+            return WorkOrderDraft(row.reportNote, row.materialsUsed, outcomes, diagnosisNotes)
         }
 
         override suspend fun save(
@@ -33,13 +43,24 @@ class RealWorkOrderDraftRepository
             draft: WorkOrderDraft,
         ) {
             checkOwner(ownerUserId)
+            val encoded =
+                if (draft.faultDiagnosisNotes.isEmpty()) {
+                    json.encodeToString(draft.faultOutcomes)
+                } else {
+                    json.encodeToString(
+                        DraftFaultOutcomesEnvelope(
+                            outcomes = draft.faultOutcomes,
+                            diagnosisNotes = draft.faultDiagnosisNotes,
+                        ),
+                    )
+                }
             dao.save(
                 LocalWorkOrderDraftEntity(
                     ownerUserId,
                     workOrderId,
                     draft.reportNote,
                     draft.materialsUsed,
-                    Json.encodeToString(draft.faultOutcomes),
+                    encoded,
                 ),
             )
         }
@@ -54,5 +75,18 @@ class RealWorkOrderDraftRepository
 
         private suspend fun checkOwner(ownerUserId: String) {
             check(tokenStore.cachedUserId() == ownerUserId) { "Phiên đăng nhập đã thay đổi" }
+        }
+
+        private fun decodeFaultOutcomes(raw: String): Pair<Map<String, String>, Map<String, String>> {
+            val element = json.parseToJsonElement(raw)
+            if (element is JsonObject && element["outcomes"] is JsonObject) {
+                val envelope = json.decodeFromString<DraftFaultOutcomesEnvelope>(raw)
+                return envelope.outcomes to envelope.diagnosisNotes
+            }
+            return json.decodeFromString<Map<String, String>>(raw) to emptyMap()
+        }
+
+        private companion object {
+            val json = Json { ignoreUnknownKeys = true }
         }
     }

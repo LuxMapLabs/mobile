@@ -7,6 +7,7 @@ import com.luxmap.core.theme.label
 import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.data.sync.FAULT_ADMIN_NO_RECIPIENT
 import java.time.LocalDate
 
 enum class WorkOrderMessageTone { ERROR, WARNING, NEUTRAL, INFO }
@@ -36,6 +37,7 @@ fun workOrderMessages(
     isOnline: Boolean,
     today: LocalDate,
     unsentReportNote: String? = null,
+    submissionError: String? = null,
 ): WorkOrderMessages {
     val status = workOrderStatusFromWire(detail.woStatus)
     val isPastSchedule = workOrderScheduleWindow(detail.scheduledDate, today).isPastSchedule
@@ -67,7 +69,7 @@ fun workOrderMessages(
             )
     }
     val syncFailed = hasActiveLocalCompletion && syncStatus in setOf(SyncStatus.FAILED, SyncStatus.CONFLICT)
-    if (syncFailed) candidates += submittedMessage(syncStatus)
+    if (syncFailed) candidates += submittedMessage(syncStatus, submissionError)
     if (isPastSchedule && status == WorkOrderStatus.IN_PROGRESS) {
         candidates +=
             WorkOrderMessage(
@@ -143,16 +145,22 @@ internal fun submissionStatusText(syncStatus: SyncStatus?): String =
         else -> "Báo cáo đang chờ gửi"
     }
 
-private fun submittedMessage(syncStatus: SyncStatus?): WorkOrderMessage =
+private fun submittedMessage(
+    syncStatus: SyncStatus?,
+    submissionError: String? = null,
+): WorkOrderMessage =
     WorkOrderMessage(
         title = submissionStatusText(syncStatus),
         body =
-            when (syncStatus) {
-                SyncStatus.DONE -> null
-                SyncStatus.SYNCING -> "Đang gửi báo cáo lên hệ thống."
-                SyncStatus.CONFLICT -> "Cần đối chiếu với máy chủ. Báo cáo vẫn được lưu trên thiết bị."
-                SyncStatus.FAILED -> "${syncStatus.label()}. Báo cáo vẫn được lưu trên thiết bị."
-                null -> "Báo cáo đã được lưu trên thiết bị và sẽ gửi khi có kết nối."
+            when {
+                syncStatus == SyncStatus.FAILED && submissionError == FAULT_ADMIN_NO_RECIPIENT ->
+                    "Hệ thống chưa có Quản trị viên hoạt động để tiếp nhận báo cáo IoT đo sai. " +
+                        "Báo cáo vẫn được lưu trên thiết bị — hãy thử gửi lại sau hoặc liên hệ Quản lý."
+                syncStatus == SyncStatus.DONE -> null
+                syncStatus == SyncStatus.SYNCING -> "Đang gửi báo cáo lên hệ thống."
+                syncStatus == SyncStatus.CONFLICT -> "Cần đối chiếu với máy chủ. Báo cáo vẫn được lưu trên thiết bị."
+                syncStatus == SyncStatus.FAILED -> "${syncStatus.label()}. Báo cáo vẫn được lưu trên thiết bị."
+                syncStatus == null -> "Báo cáo đã được lưu trên thiết bị và sẽ gửi khi có kết nối."
                 else -> "${syncStatus.label()}. Quản lý sẽ duyệt sau khi đồng bộ."
             },
         tone =

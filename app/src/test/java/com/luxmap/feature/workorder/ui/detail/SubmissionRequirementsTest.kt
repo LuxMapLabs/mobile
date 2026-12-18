@@ -133,4 +133,65 @@ class SubmissionRequirementsTest {
             submitHint(null, state.submissionRequirements().orEmpty(), state.submissionNotes(), null),
         )
     }
+
+    @Test
+    fun `electrical IoT decisive outcomes require trimmed diagnosis_note up to 2000 chars`() {
+        val electrical1 =
+            WorkOrderFaultDetail(
+                "F-1",
+                null,
+                10.0,
+                106.0,
+                "current_anomaly",
+                "detected",
+                "high",
+                null,
+                iotAnomalyCode = "current_drop",
+            )
+        val electrical2 =
+            WorkOrderFaultDetail(
+                "F-2",
+                null,
+                10.0,
+                106.0,
+                "voltage_anomaly",
+                "detected",
+                "high",
+                null,
+                iotAnomalyCode = "voltage_loss",
+            )
+        val electrical3 =
+            WorkOrderFaultDetail(
+                "F-3",
+                null,
+                10.0,
+                106.0,
+                "voltage_anomaly",
+                "detected",
+                "high",
+                null,
+                iotAnomalyCode = "voltage_deviation",
+            )
+        val base =
+            WorkOrderDetailUiState.Success(
+                detail = detail("inspection", faults = listOf(electrical1, electrical2, electrical3)),
+                reportNote = note,
+                faultOutcomes =
+                    mapOf(
+                        "F-1" to "fault_present",
+                        "F-2" to "fault_absent",
+                        "F-3" to "inconclusive",
+                    ),
+            )
+        assertFalse(base.canSubmit())
+        assertFalse(base.copy(faultDiagnosisNotes = mapOf("F-1" to "   ", "F-2" to "IoT đo sai")).canSubmit())
+        assertFalse(
+            base.copy(faultDiagnosisNotes = mapOf("F-1" to "A".repeat(2001), "F-2" to "IoT đo sai")).canSubmit(),
+        )
+        assertTrue(
+            base.copy(
+                faultDiagnosisNotes = mapOf("F-1" to "  " + "A".repeat(2000) + "  ", "F-2" to "IoT đo sai"),
+            ).canSubmit(),
+        )
+    }
 }

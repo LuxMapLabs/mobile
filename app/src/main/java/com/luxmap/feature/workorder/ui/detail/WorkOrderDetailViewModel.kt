@@ -14,6 +14,8 @@ import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
+import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
+import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.observationPoleIds
@@ -354,7 +356,12 @@ class WorkOrderDetailViewModel
                             val submitStatus = completion?.submitStatus
                             val turnedIntoConflict =
                                 submitStatus == "conflict" && lastSubmitStatus != null && lastSubmitStatus != "conflict"
-                            if (turnedIntoConflict) viewModelScope.launch { reloadDetailAfterConflict() }
+                            val turnedIntoSynced =
+                                submitStatus == "synced" && lastSubmitStatus != "synced" &&
+                                    (lastSubmitStatus != null || current?.justSubmitted == true)
+                            if (turnedIntoConflict || turnedIntoSynced) {
+                                viewModelScope.launch { reloadDetailAfterConflict() }
+                            }
                             lastSubmitStatus = submitStatus
                             val restoredDraft =
                                 completion?.takeIf {
@@ -372,6 +379,10 @@ class WorkOrderDetailViewModel
                                         reportNote = restoredDraft.reportNote,
                                         materialsUsed = restoredDraft.materialsUsed.orEmpty(),
                                         faultOutcomes = outcomes.associate { it.faultId to it.outcome },
+                                        faultDiagnosisNotes =
+                                            outcomes.mapNotNull { outcome ->
+                                                outcome.diagnosisNote?.let { outcome.faultId to it }
+                                            }.toMap(),
                                         justSubmitted = false,
                                     )
                                 }
@@ -433,6 +444,17 @@ class WorkOrderDetailViewModel
             scheduleDraftSave()
         }
 
+        fun onFaultDiagnosisNoteChanged(
+            faultId: String,
+            value: String,
+        ) {
+            if ((_uiState.value as? WorkOrderDetailUiState.Success)?.isSubmitting == true) return
+            updateSuccess { it.copy(faultDiagnosisNotes = it.faultDiagnosisNotes + (faultId to value)) }
+            draftDirty = true
+            draftRevision++
+            scheduleDraftSave()
+        }
+
         fun submit() {
             val current = _uiState.value
             if (current !is WorkOrderDetailUiState.Success || !current.canSubmitNow(current.today) ||
@@ -451,7 +473,21 @@ class WorkOrderDetailViewModel
                     val faultOutcomes =
                         if (current.detail.taskKind == "inspection" && current.detail.faults.isNotEmpty()) {
                             current.detail.faults.map { fault ->
-                                FaultOutcome(fault.faultId, current.faultOutcomes.getValue(fault.faultId))
+                                val outcome = current.faultOutcomes.getValue(fault.faultId)
+                                val diagnosis =
+                                    if (fault.isElectricalIot()) electricalIotDiagnosisFor(outcome) else null
+                                val diagnosisNote =
+                                    if (diagnosis != null) {
+                                        current.faultDiagnosisNotes[fault.faultId].orEmpty().trim()
+                                    } else {
+                                        null
+                                    }
+                                FaultOutcome(
+                                    faultId = fault.faultId,
+                                    outcome = outcome,
+                                    diagnosis = diagnosis,
+                                    diagnosisNote = diagnosisNote,
+                                )
                             }
                         } else {
                             null
@@ -664,6 +700,7 @@ class WorkOrderDetailViewModel
                         reportNote = draft.reportNote,
                         materialsUsed = draft.materialsUsed,
                         faultOutcomes = draft.faultOutcomes,
+                        faultDiagnosisNotes = draft.faultDiagnosisNotes,
                         hasDraft = true,
                     )
                 }
@@ -701,7 +738,12 @@ class WorkOrderDetailViewModel
                     draftRepository.save(
                         owner,
                         workOrderId,
-                        WorkOrderDraft(current.reportNote, current.materialsUsed, current.faultOutcomes),
+                        WorkOrderDraft(
+                            current.reportNote,
+                            current.materialsUsed,
+                            current.faultOutcomes,
+                            current.faultDiagnosisNotes,
+                        ),
                     )
                     if (revision == draftRevision) draftDirty = false
                     updateSuccess { it.copy(hasDraft = true, draftError = null) }

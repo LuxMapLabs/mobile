@@ -4,6 +4,7 @@ data class WorkOrderDraft(
     val reportNote: String,
     val materialsUsed: String,
     val faultOutcomes: Map<String, String>,
+    val faultDiagnosisNotes: Map<String, String> = emptyMap(),
 )
 
 interface WorkOrderDraftRepository {

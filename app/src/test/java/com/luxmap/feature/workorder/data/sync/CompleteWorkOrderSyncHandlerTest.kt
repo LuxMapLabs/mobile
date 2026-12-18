@@ -775,6 +775,173 @@ class CompleteWorkOrderSyncHandlerTest {
 
             coVerify(exactly = 0) { fixtureRepository.markServerErrors(any(), any(), any()) }
         }
+
+    @Test
+    fun `electrical IoT completion sends diagnosis and diagnosis_note per fault`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.detail("WO-1") } returns detailDto().copy(taskKind = "inspection", woStatus = "in_progress")
+            val bodySlot = slot<CompleteWorkOrderRequestDto>()
+            coEvery { api.complete("WO-1", capture(bodySlot)) } returns detailDto().copy(taskKind = "inspection")
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val outcomes =
+                listOf(
+                    FaultOutcome("F-1", "fault_present", "circuit_fault", "  Đứt dây nguồn.  "),
+                    FaultOutcome("F-2", "fault_absent", "iot_measurement_fault", "INA226 đo lệch."),
+                    FaultOutcome("F-3", "inconclusive"),
+                )
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns
+                completion().copy(faultOutcomesJson = Json.encodeToString(outcomes))
+
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true), mockk(relaxed = true))
+                    .handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
+
+            assertEquals(SyncOpResult.Done, result)
+            val sent = bodySlot.captured.faultOutcomes.orEmpty()
+            assertEquals(3, sent.size)
+            assertEquals("circuit_fault", sent[0].diagnosis)
+            assertEquals("Đứt dây nguồn.", sent[0].diagnosisNote)
+            assertEquals("iot_measurement_fault", sent[1].diagnosis)
+            assertEquals("INA226 đo lệch.", sent[1].diagnosisNote)
+            assertNull(sent[2].diagnosis)
+            assertNull(sent[2].diagnosisNote)
+        }
+
+    @Test
+    fun `409 FAULT_ADMIN_NO_RECIPIENT fails cleanly without marking conflict`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            coEvery { api.detail("WO-1") } returns detailDto().copy(taskKind = "inspection", woStatus = "in_progress")
+            coEvery { api.complete("WO-1", any()) } throws httpException(409, FAULT_ADMIN_NO_RECIPIENT)
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns completion()
+
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true), mockk(relaxed = true))
+                    .handle(Json.encodeToString(CompletionSyncPayload("WO-1")))
+
+            assertEquals(SyncOpResult.Failed(FAULT_ADMIN_NO_RECIPIENT), result)
+            coVerify { dao.updateCompletionSubmitStatus("WO-1", "failed") }
+        }
+
+    @Test
+    fun `retry after timeout treats inspection as already received only when active diagnosis matches`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val outcomes = listOf(FaultOutcome("F-1", "fault_absent", "iot_measurement_fault", "Ghi chú mới"))
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns
+                completion().copy(faultOutcomesJson = Json.encodeToString(outcomes))
+            val remoteWithDifferentActiveNote =
+                detailDto().copy(
+                    taskKind = "inspection",
+                    woStatus = "done",
+                    reportNote = "Đã thay bóng đèn",
+                    faults =
+                        listOf(
+                            com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto(
+                                faultId = "F-1",
+                                location = com.luxmap.feature.workorder.data.dto.WorkOrderFaultLocationDto(10.0, 106.0),
+                                faultType = "current_anomaly",
+                                faultStatus = "detected",
+                                severity = "high",
+                                inspectionOutcome = "fault_absent",
+                                iotAnomalyCode = "current_drop",
+                            ),
+                        ),
+                    inspectionReports =
+                        listOf(
+                            com.luxmap.feature.workorder.data.dto.IotInspectionReportDto(
+                                reportId = "R-1",
+                                workOrderId = "WO-1",
+                                faultId = "F-1",
+                                revision = 1,
+                                communeId = "COM-1",
+                                diagnosis = "iot_measurement_fault",
+                                diagnosisNote = "Ghi chú cũ",
+                                status = "reported",
+                                reportedBy = "U-1",
+                                reportedAt = "2026-12-18T08:00:00Z",
+                                anomalyCode = "current_drop",
+                                evidenceUrl = "/api/v1/work-orders/WO-1/evidence",
+                            ),
+                        ),
+                )
+            coEvery { api.detail("WO-1") } returns remoteWithDifferentActiveNote
+            coEvery { api.complete("WO-1", any()) } throws httpException(409, "INVALID_STATE_TRANSITION")
+
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true), mockk(relaxed = true))
+                    .handle(Json.encodeToString(CompletionSyncPayload("WO-1", postStarted = true)))
+
+            assertEquals(SyncOpResult.Conflict("INVALID_STATE_TRANSITION"), result)
+        }
+
+    @Test
+    fun `retry after timeout does not repost when manager already returned and superseded the report`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val outcomes = listOf(FaultOutcome("F-1", "fault_absent", "iot_measurement_fault", "INA226 đo lệch"))
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns
+                completion().copy(faultOutcomesJson = Json.encodeToString(outcomes))
+            val returnedRemote =
+                detailDto().copy(
+                    taskKind = "inspection",
+                    woStatus = "in_progress",
+                    updatedAt = "2026-12-18T09:05:00Z",
+                    reviewNote = "Đo lại bằng đồng hồ khác",
+                    reportNote = "Đã thay bóng đèn",
+                    faults =
+                        listOf(
+                            com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto(
+                                faultId = "F-1",
+                                location = com.luxmap.feature.workorder.data.dto.WorkOrderFaultLocationDto(10.0, 106.0),
+                                faultType = "current_anomaly",
+                                faultStatus = "detected",
+                                severity = "high",
+                                inspectionOutcome = "fault_absent",
+                                iotAnomalyCode = "current_drop",
+                            ),
+                        ),
+                    inspectionReports =
+                        listOf(
+                            com.luxmap.feature.workorder.data.dto.IotInspectionReportDto(
+                                reportId = "R-1",
+                                workOrderId = "WO-1",
+                                faultId = "F-1",
+                                revision = 1,
+                                communeId = "COM-1",
+                                diagnosis = "iot_measurement_fault",
+                                diagnosisNote = "INA226 đo lệch",
+                                status = "superseded",
+                                reportedBy = "U-1",
+                                reportedAt = "2026-12-18T08:00:00Z",
+                                supersededAt = "2026-12-18T09:05:00Z",
+                                anomalyCode = "current_drop",
+                                evidenceUrl = "/api/v1/work-orders/WO-1/evidence",
+                            ),
+                        ),
+                )
+            coEvery { api.detail("WO-1") } returns returnedRemote
+
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true), mockk(relaxed = true))
+                    .handle(
+                        Json.encodeToString(
+                            CompletionSyncPayload(
+                                "WO-1",
+                                postStarted = true,
+                                baselineUpdatedAt = "2026-12-18T07:59:00Z",
+                            ),
+                        ),
+                    )
+
+            assertEquals(SyncOpResult.Done, result)
+            coVerify(exactly = 0) { api.complete(any(), any()) }
+            coVerify { dao.updateCompletionSubmitStatus("WO-1", "synced") }
+        }
 }
 
 private fun legacyGps(): PoleGpsRepository =

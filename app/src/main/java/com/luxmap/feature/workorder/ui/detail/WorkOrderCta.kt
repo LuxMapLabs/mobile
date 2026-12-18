@@ -130,7 +130,7 @@ internal fun workOrderCtaState(
             }
         }
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.INSPECTION -> {
-            val recordedCount = detail.faults.count { state.faultOutcomes.containsKey(it.faultId) }
+            val recordedCount = detail.faults.count { state.isFaultOutcomeComplete(it) }
             WorkOrderCtaState(
                 text = "Nộp báo cáo kiểm tra",
                 enabled = canSubmitNow,
@@ -138,7 +138,7 @@ internal fun workOrderCtaState(
                 hint = hint,
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
                 progressText = "$recordedCount/${detail.faults.size} sự cố đã có kết quả",
-                progressSegments = detail.faults.map { state.faultOutcomes.containsKey(it.faultId) },
+                progressSegments = detail.faults.map { state.isFaultOutcomeComplete(it) },
                 requiresConfirmation = true,
                 isLoading = state.isSubmitting,
                 loadingText = "Đang lưu…",

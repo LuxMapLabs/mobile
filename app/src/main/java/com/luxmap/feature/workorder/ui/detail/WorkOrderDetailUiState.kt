@@ -3,9 +3,13 @@ package com.luxmap.feature.workorder.ui.detail
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
+import com.luxmap.feature.workorder.data.MAX_DIAGNOSIS_NOTE_LENGTH
 import com.luxmap.feature.workorder.data.WorkOrderDetail
+import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
+import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.data.sync.REOPEN_ONLY_ERRORS
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
@@ -33,6 +37,7 @@ sealed interface WorkOrderDetailUiState {
         val reportNote: String = detail.reportNote.orEmpty(),
         val materialsUsed: String = detail.materialsUsed.orEmpty(),
         val faultOutcomes: Map<String, String> = emptyMap(),
+        val faultDiagnosisNotes: Map<String, String> = emptyMap(),
         val isStarting: Boolean = false,
         val startError: String? = null,
         val isSubmitting: Boolean = false,
@@ -64,6 +69,22 @@ sealed interface WorkOrderDetailUiState {
 }
 
 internal const val MAX_REPORT_NOTE_LENGTH = 2000
+
+fun WorkOrderDetailUiState.Success.faultRequiresDiagnosisNote(fault: WorkOrderFaultDetail): Boolean =
+    fault.isElectricalIot() && electricalIotDiagnosisFor(faultOutcomes[fault.faultId]) != null
+
+fun WorkOrderDetailUiState.Success.diagnosisNoteError(fault: WorkOrderFaultDetail): String? {
+    if (!faultRequiresDiagnosisNote(fault)) return null
+    val length = faultDiagnosisNotes[fault.faultId].orEmpty().trim().length
+    return when {
+        length == 0 -> "Bắt buộc nhập ghi chú kết luận"
+        length > MAX_DIAGNOSIS_NOTE_LENGTH -> "Ghi chú kết luận tối đa $MAX_DIAGNOSIS_NOTE_LENGTH ký tự"
+        else -> null
+    }
+}
+
+fun WorkOrderDetailUiState.Success.isFaultOutcomeComplete(fault: WorkOrderFaultDetail): Boolean =
+    faultOutcomes.containsKey(fault.faultId) && diagnosisNoteError(fault) == null
 
 fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
     val requirements = submissionRequirements() ?: return false

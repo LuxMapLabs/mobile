@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.data
 
+import com.luxmap.feature.workorder.data.dto.IotInspectionReportDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto
 import com.luxmap.feature.workorder.data.dto.WorkOrderPoleLampReportDto
@@ -31,6 +32,7 @@ data class WorkOrderDetail(
     val assetTargets: List<WorkOrderAssetTarget> = emptyList(),
     val assignedAt: Instant? = null,
     val fixtureChanges: List<WorkOrderFixtureChange> = emptyList(),
+    val inspectionReports: List<IotInspectionReport> = emptyList(),
     // Started on this device without signal: the start is queued and sent when the network
     // returns. The order is shown as in progress meanwhile.
     val startPendingSync: Boolean = false,
@@ -93,6 +95,45 @@ data class WorkOrderFaultDetail(
     val iotAnomalyCode: String? = null,
 )
 
+data class IotInspectionReport(
+    val reportId: String,
+    val workOrderId: String,
+    val faultId: String,
+    val revision: Int,
+    val communeId: String,
+    val diagnosis: String,
+    val diagnosisNote: String,
+    val status: String,
+    val reportedBy: String,
+    val reportedAt: Instant,
+    val serverId: String? = null,
+    val nodeId: String? = null,
+    val feederId: String? = null,
+    val cabinetId: String? = null,
+    val anomalyCode: String,
+    val supersededAt: Instant? = null,
+    val completedAt: Instant? = null,
+    val completedBy: String? = null,
+    val completionNote: String? = null,
+    val evidenceUrl: String,
+)
+
+val ELECTRICAL_IOT_ANOMALY_CODES: Set<String> =
+    setOf("current_drop", "current_when_off", "voltage_loss", "voltage_deviation")
+
+const val DIAGNOSIS_CIRCUIT_FAULT = "circuit_fault"
+const val DIAGNOSIS_IOT_MEASUREMENT_FAULT = "iot_measurement_fault"
+const val MAX_DIAGNOSIS_NOTE_LENGTH = 2000
+
+fun WorkOrderFaultDetail.isElectricalIot(): Boolean = iotAnomalyCode in ELECTRICAL_IOT_ANOMALY_CODES
+
+fun electricalIotDiagnosisFor(outcome: String?): String? =
+    when (outcome) {
+        "fault_present" -> DIAGNOSIS_CIRCUIT_FAULT
+        "fault_absent" -> DIAGNOSIS_IOT_MEASUREMENT_FAULT
+        else -> null
+    }
+
 fun WorkOrderFaultDetail.hasLocation(): Boolean = lat != 0.0 || lng != 0.0
 
 fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
@@ -147,6 +188,7 @@ fun WorkOrderDetailDto.toWorkOrderDetail(): WorkOrderDetail =
                     fixtureMissing = it.fixtureMissing,
                 )
             },
+        inspectionReports = inspectionReports.map { it.toIotInspectionReport() },
     )
 
 // Every pole the server holds a report for: with a position, or with the lamp state only (PG-24).
@@ -173,4 +215,28 @@ private fun WorkOrderFaultDetailDto.toWorkOrderFaultDetail() =
         feederId = feederId,
         cabinetId = cabinetId,
         iotAnomalyCode = iotAnomalyCode,
+    )
+
+private fun IotInspectionReportDto.toIotInspectionReport() =
+    IotInspectionReport(
+        reportId = reportId,
+        workOrderId = workOrderId,
+        faultId = faultId,
+        revision = revision,
+        communeId = communeId,
+        diagnosis = diagnosis,
+        diagnosisNote = diagnosisNote,
+        status = status,
+        reportedBy = reportedBy,
+        reportedAt = OffsetDateTime.parse(reportedAt).toInstant(),
+        serverId = serverId,
+        nodeId = nodeId,
+        feederId = feederId,
+        cabinetId = cabinetId,
+        anomalyCode = anomalyCode,
+        supersededAt = supersededAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() },
+        completedAt = completedAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() },
+        completedBy = completedBy,
+        completionNote = completionNote,
+        evidenceUrl = evidenceUrl,
     )
