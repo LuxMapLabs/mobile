@@ -3,6 +3,7 @@ package com.luxmap.feature.home.ui
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.luxmap.feature.notification.data.NotificationHead
 import java.time.LocalDate
 
 // Nav-graph entry point (F02/FM-16) — nối HomeViewModel, đưa HomeScreen thành stateless để dễ
@@ -21,6 +23,7 @@ import java.time.LocalDate
 fun HomeRoute(
     onOpenWorkOrder: (workOrderId: String, taskKind: String) -> Unit,
     unreadNotificationCount: Int,
+    latestNotification: NotificationHead?,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -47,6 +50,9 @@ fun HomeRoute(
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(latestNotification) {
+        latestNotification?.let(viewModel::onNotificationHead)
     }
     ScheduleScreen(
         uiState = uiState,

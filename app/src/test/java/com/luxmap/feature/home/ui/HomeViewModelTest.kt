@@ -11,12 +11,14 @@ import com.luxmap.feature.home.data.HomeMetrics
 import com.luxmap.feature.home.data.HomeRepository
 import com.luxmap.feature.home.data.WorkOrderCluster
 import com.luxmap.feature.home.data.WorkOrderSummaryItem
+import com.luxmap.feature.notification.data.NotificationHead
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -214,6 +217,65 @@ class HomeViewModelTest {
                 viewModel.onResume()
                 val refreshed = awaitItem() as HomeUiState.Success
                 assertEquals(listOf("R2"), refreshed.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+            }
+        }
+
+    @Test
+    fun `a notification refreshes an open calendar with the published survey`() =
+        runTest {
+            val survey = summaryItem("S1", "survey")
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany listOf(flowOf(homeData()), flowOf(homeData(survey)))
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertEquals(HomeUiState.Empty, awaitItem())
+                viewModel.onNotificationHead(NotificationHead(null))
+                advanceUntilIdle()
+                verify(exactly = 1) { repository.observeHomeData() }
+                viewModel.onNotificationHead(NotificationHead("NTF-0001"))
+                val refreshed = awaitItem() as HomeUiState.Success
+                assertEquals(listOf("S1"), refreshed.schedule.entriesOn(LocalDate.now()).map { it.item.workOrderId })
+            }
+        }
+
+    @Test
+    fun `the first existing notification sets a baseline and a failed refresh keeps Home empty`() =
+        runTest {
+            val repository = mockk<HomeRepository>()
+            every { repository.observeHomeData() } returnsMany
+                listOf(flowOf(homeData()), flow { throw IOException("offline") })
+            val viewModel =
+                HomeViewModel(
+                    repository,
+                    fakeHistoryRepository(),
+                    fakeCompletionRepository(),
+                    fakeAuthRepository(),
+                    online,
+                )
+
+            viewModel.uiState.test {
+                assertEquals(HomeUiState.Loading, awaitItem())
+                assertEquals(HomeUiState.Empty, awaitItem())
+                viewModel.onNotificationHead(NotificationHead("NTF-0001"))
+                advanceUntilIdle()
+                verify(exactly = 1) { repository.observeHomeData() }
+                viewModel.onNotificationHead(NotificationHead("NTF-0001"))
+                advanceUntilIdle()
+                verify(exactly = 1) { repository.observeHomeData() }
+                viewModel.onNotificationHead(NotificationHead("NTF-0002"))
+                advanceUntilIdle()
+                verify(exactly = 2) { repository.observeHomeData() }
+                expectNoEvents()
+                assertEquals(HomeUiState.Empty, viewModel.uiState.value)
             }
         }
 

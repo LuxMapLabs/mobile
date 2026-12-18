@@ -2,8 +2,10 @@ package com.luxmap.feature.notification.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luxmap.feature.notification.data.NotificationBadge
 import com.luxmap.feature.notification.data.NotificationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,19 +22,27 @@ class NotificationBadgeViewModel
     constructor(
         private val repository: NotificationRepository,
     ) : ViewModel() {
-        private val _unreadCount = MutableStateFlow(0)
-        val unreadCount: StateFlow<Int> = _unreadCount.asStateFlow()
+        private val _badge = MutableStateFlow(NotificationBadge())
+        val badge: StateFlow<NotificationBadge> = _badge.asStateFlow()
 
-        fun refresh() {
-            viewModelScope.launch {
-                repository.unreadCount().onSuccess { _unreadCount.value = it }
-            }
+        private var refreshJob: Job? = null
+
+        fun refresh(includeLatest: Boolean = false) {
+            refreshJob?.cancel()
+            refreshJob =
+                viewModelScope.launch {
+                    repository.badge(includeLatest).onSuccess { result ->
+                        _badge.value =
+                            if (includeLatest) result else _badge.value.copy(unreadCount = result.unreadCount)
+                    }
+                }
         }
 
         // Called when the session ends (NavGraph.kt) - this ViewModel is Activity-scoped and
         // survives login/logout, so without this a signed-out-then-back-in-as-someone-else user
         // would see the PREVIOUS account's unread count until the next poll tick.
         fun reset() {
-            _unreadCount.value = 0
+            refreshJob?.cancel()
+            _badge.value = NotificationBadge()
         }
     }

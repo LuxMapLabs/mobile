@@ -17,6 +17,15 @@
     <label for="auth-progress">Thông báo đăng nhập khi địa bàn ngừng hoạt động · 1/1 hạng mục</label>
     <progress id="auth-progress" value="1" max="1">1/1</progress>
 
+    <section id="home-notification-refresh">
+      <h2>Làm mới Lịch khi có thông báo mới · 17/12/2026</h2>
+      <p>Chuông dùng unread-count ngoài Home. Khi Home hiển thị, app lấy một thông báo mỗi lượt poll để kiểm tra
+      ID mới dù tổng chưa đọc giữ nguyên. HomeViewModel ghi nhận lần đầu làm mốc và làm mới lịch ở nền khi ID thay đổi.</p>
+      <p>File: <code>NavGraph.kt</code>, màn Home, repository thông báo và test hồi quy.
+      Commit <code>fix(schedule): scope notification lookups and refresh Home silently</code>.</p>
+      <p>Build debug, ktlint và 1.211 unit test đạt.</p>
+    </section>
+
     <section>
       <h2>Đã hoàn thành</h2>
       <p><time datetime="2026-12-16">16/12/2026</time> · Đổi tên loại phiếu <code>pole_gps_update</code>: "Cập nhật vị trí và trạng thái đèn"

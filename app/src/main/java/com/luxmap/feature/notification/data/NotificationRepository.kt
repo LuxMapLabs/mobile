@@ -19,10 +19,17 @@ data class NotificationPage(
     val unreadCount: Int,
 )
 
+data class NotificationHead(val id: String?)
+
+data class NotificationBadge(
+    val unreadCount: Int = 0,
+    val latest: NotificationHead? = null,
+)
+
 interface NotificationRepository {
     suspend fun list(unreadOnly: Boolean = false): Result<NotificationPage>
 
-    suspend fun unreadCount(): Result<Int>
+    suspend fun badge(includeLatest: Boolean = false): Result<NotificationBadge>
 
     suspend fun markRead(notificationId: String): Result<Unit>
 
