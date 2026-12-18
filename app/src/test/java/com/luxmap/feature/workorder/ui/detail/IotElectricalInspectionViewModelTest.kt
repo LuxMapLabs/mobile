@@ -48,19 +48,6 @@ class IotElectricalInspectionViewModelTest {
             iotAnomalyCode = "voltage_loss",
         )
 
-    private val electricalInconclusiveFault =
-        WorkOrderFaultDetail(
-            faultId = "FAULT-3",
-            poleId = null,
-            lat = 10.97,
-            lng = 106.49,
-            faultType = "voltage_anomaly",
-            faultStatus = "detected",
-            severity = "medium",
-            inspectionOutcome = null,
-            iotAnomalyCode = "voltage_deviation",
-        )
-
     private val hardwareFault =
         WorkOrderFaultDetail(
             faultId = "FAULT-4",
@@ -84,7 +71,6 @@ class IotElectricalInspectionViewModelTest {
                         listOf(
                             electricalCircuitFault,
                             electricalMeasurementFault,
-                            electricalInconclusiveFault,
                             hardwareFault,
                         ),
                 )
@@ -96,9 +82,7 @@ class IotElectricalInspectionViewModelTest {
             vm.onFaultDiagnosisNoteChanged("FAULT-1", "  Đứt dây dẫn ngoài tuyến.  ")
             vm.onFaultOutcomeSelected("FAULT-2", "fault_absent")
             vm.onFaultDiagnosisNoteChanged("FAULT-2", "  Đồng hồ đối chiếu bình thường.  ")
-            vm.onFaultOutcomeSelected("FAULT-3", "inconclusive")
-            vm.onFaultDiagnosisNoteChanged("FAULT-3", "Ghi chú cũ không được gửi")
-            vm.onFaultOutcomeSelected("FAULT-4", "fault_present")
+            vm.onFaultOutcomeSelected("FAULT-4", "inconclusive")
 
             val outcomesSlot = slot<List<FaultOutcome>>()
             vm.submit()
@@ -118,8 +102,6 @@ class IotElectricalInspectionViewModelTest {
             assertEquals("Đứt dây dẫn ngoài tuyến.", outcomes.getValue("FAULT-1").diagnosisNote)
             assertEquals("iot_measurement_fault", outcomes.getValue("FAULT-2").diagnosis)
             assertEquals("Đồng hồ đối chiếu bình thường.", outcomes.getValue("FAULT-2").diagnosisNote)
-            assertNull(outcomes.getValue("FAULT-3").diagnosis)
-            assertNull(outcomes.getValue("FAULT-3").diagnosisNote)
             assertNull(outcomes.getValue("FAULT-4").diagnosis)
             assertNull(outcomes.getValue("FAULT-4").diagnosisNote)
         }

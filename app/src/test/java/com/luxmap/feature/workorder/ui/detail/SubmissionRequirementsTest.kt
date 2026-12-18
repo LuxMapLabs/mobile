@@ -135,7 +135,7 @@ class SubmissionRequirementsTest {
     }
 
     @Test
-    fun `electrical IoT decisive outcomes require trimmed diagnosis_note up to 2000 chars`() {
+    fun `electrical IoT faults require fault_present or fault_absent with diagnosis_note up to 2000 chars`() {
         val electrical1 =
             WorkOrderFaultDetail(
                 "F-1",
@@ -160,21 +160,21 @@ class SubmissionRequirementsTest {
                 null,
                 iotAnomalyCode = "voltage_loss",
             )
-        val electrical3 =
+        val nonElectrical =
             WorkOrderFaultDetail(
                 "F-3",
                 null,
                 10.0,
                 106.0,
-                "voltage_anomaly",
+                "iot_hardware_fault",
                 "detected",
-                "high",
+                "medium",
                 null,
-                iotAnomalyCode = "voltage_deviation",
+                iotAnomalyCode = "ina226_read_failed",
             )
         val base =
             WorkOrderDetailUiState.Success(
-                detail = detail("inspection", faults = listOf(electrical1, electrical2, electrical3)),
+                detail = detail("inspection", faults = listOf(electrical1, electrical2, nonElectrical)),
                 reportNote = note,
                 faultOutcomes =
                     mapOf(
@@ -187,6 +187,12 @@ class SubmissionRequirementsTest {
         assertFalse(base.copy(faultDiagnosisNotes = mapOf("F-1" to "   ", "F-2" to "IoT đo sai")).canSubmit())
         assertFalse(
             base.copy(faultDiagnosisNotes = mapOf("F-1" to "A".repeat(2001), "F-2" to "IoT đo sai")).canSubmit(),
+        )
+        assertFalse(
+            base.copy(
+                faultOutcomes = mapOf("F-1" to "inconclusive", "F-2" to "fault_absent", "F-3" to "inconclusive"),
+                faultDiagnosisNotes = mapOf("F-2" to "IoT đo sai"),
+            ).canSubmit(),
         )
         assertTrue(
             base.copy(
