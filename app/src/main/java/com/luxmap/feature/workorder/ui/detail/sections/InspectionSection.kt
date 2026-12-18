@@ -51,6 +51,12 @@ private val OUTCOME_SEGMENTS =
         LuxSegment("inconclusive", "Chưa rõ"),
     )
 
+private val ELECTRICAL_IOT_OUTCOME_SEGMENTS =
+    listOf(
+        LuxSegment("fault_present", "Có sự cố"),
+        LuxSegment("fault_absent", "Không có"),
+    )
+
 @Composable
 internal fun InspectionSection(
     faults: List<WorkOrderFaultDetail>,
@@ -83,9 +89,12 @@ internal fun InspectionSection(
         faults.count { fault ->
             if (editable) {
                 val outcome = selectedOutcomes[fault.faultId] ?: return@count false
-                val diagnosis = if (fault.isElectricalIot()) electricalIotDiagnosisFor(outcome) else null
-                diagnosis == null ||
-                    diagnosisNotes[fault.faultId].orEmpty().trim().length in 1..MAX_DIAGNOSIS_NOTE_LENGTH
+                if (fault.isElectricalIot()) {
+                    electricalIotDiagnosisFor(outcome) != null &&
+                        diagnosisNotes[fault.faultId].orEmpty().trim().length in 1..MAX_DIAGNOSIS_NOTE_LENGTH
+                } else {
+                    true
+                }
             } else {
                 selectedOutcomes[fault.faultId] != null || fault.inspectionOutcome != null
             }
@@ -111,11 +120,15 @@ internal fun InspectionSection(
                         .orEmpty()
                         .sortedByDescending { it.revision }
                 if (editable) {
-                    val selectedOutcome = selectedOutcomes[fault.faultId]
+                    val isElectrical = fault.isElectricalIot()
+                    val selectedOutcome =
+                        selectedOutcomes[fault.faultId]?.takeIf {
+                            !isElectrical || electricalIotDiagnosisFor(it) != null
+                        }
                     FaultFooter {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             LuxSegmented(
-                                segments = OUTCOME_SEGMENTS,
+                                segments = if (isElectrical) ELECTRICAL_IOT_OUTCOME_SEGMENTS else OUTCOME_SEGMENTS,
                                 selected = selectedOutcome,
                                 onSelect = { outcome -> onFaultOutcomeSelected(fault.faultId, outcome) },
                                 enabled = !locked,
@@ -125,7 +138,7 @@ internal fun InspectionSection(
                                             (fault.poleId?.let { poleCodes[it] ?: it }).orEmpty()
                                     },
                             )
-                            if (fault.isElectricalIot() && selectedOutcome != null) {
+                            if (isElectrical && selectedOutcome != null) {
                                 ElectricalDiagnosisEditor(
                                     outcome = selectedOutcome,
                                     note = diagnosisNotes[fault.faultId].orEmpty(),
@@ -146,7 +159,7 @@ internal fun InspectionSection(
                     }
                 }
                 val poleId = fault.poleId
-                if (poleId != null && fault.faultId in photoFaultIds) {
+                if (poleId != null && !fault.isElectricalIot() && fault.faultId in photoFaultIds) {
                     val photos = photosOf(poleId)
                     if (photosEditable || photos.isNotEmpty()) {
                         FaultFooter {
@@ -215,15 +228,7 @@ private fun ElectricalDiagnosisEditor(
     onNoteChanged: (String) -> Unit,
     locked: Boolean,
 ) {
-    val diagnosis = electricalIotDiagnosisFor(outcome)
-    if (diagnosis == null) {
-        Text(
-            text = "Chưa đủ căn cứ — không gửi báo cáo IoT đo sai.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
+    val diagnosis = electricalIotDiagnosisFor(outcome) ?: return
     val focusManager = LocalFocusManager.current
     val trimmedLength = note.trim().length
     val isTooLong = trimmedLength > MAX_DIAGNOSIS_NOTE_LENGTH

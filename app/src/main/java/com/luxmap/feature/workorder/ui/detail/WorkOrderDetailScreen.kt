@@ -590,6 +590,7 @@ private fun submitSummaryRows(
 ): List<SubmitSummaryRow> {
     val primary = MaterialTheme.colorScheme.primary
     return if (kind == WorkOrderTaskKind.INSPECTION) {
+        val isElectricalIotOnly = state.detail.faults.isNotEmpty() && state.detail.faults.all { it.isElectricalIot() }
         val outcomes = state.faultOutcomes.values
         val electricalDiagnoses =
             state.detail.faults
@@ -615,7 +616,7 @@ private fun submitSummaryRows(
                 AssetCondition.DIM.badgeColors().text,
                 "Chưa xác định",
                 outcomes.count { it == "inconclusive" }.toString(),
-            ),
+            ).takeUnless { isElectricalIotOnly },
             SubmitSummaryRow(
                 LuxIcons.TriangleAlert,
                 AssetCondition.OUT.badgeColors().text,
@@ -633,7 +634,7 @@ private fun submitSummaryRows(
                 primary,
                 "Ảnh hiện trường",
                 "${state.localEvidence.count { it.kind == "observation" }} ảnh",
-            ),
+            ).takeUnless { isElectricalIotOnly },
         )
     } else if (kind == WorkOrderTaskKind.MAINTENANCE) {
         listOf(
@@ -1052,8 +1053,10 @@ private fun WorkOrderDetailContent(
                     onShowPole = onShowPole,
                 )
             } else if (kind == WorkOrderTaskKind.INSPECTION) {
+                val isElectricalIotOnly = detail.faults.isNotEmpty() && detail.faults.all { it.isElectricalIot() }
                 val photos = state.localEvidence.filter { it.kind == "observation" && it.poleId == null }
-                val orderPhotos = detail.faults.isEmpty() || detail.faults.any { it.poleId == null }
+                val orderPhotos =
+                    detail.faults.isEmpty() || detail.faults.any { it.poleId == null && !it.isElectricalIot() }
                 InspectionSection(
                     faults = detail.faults,
                     selectedOutcomes = state.faultOutcomes,
@@ -1084,14 +1087,14 @@ private fun WorkOrderDetailContent(
                     onCapturePolePhoto = onCaptureEvidenceForPole,
                     onRemovePhoto = onRemoveEvidence,
                     orderPhotos = photos,
-                    showOrderPhotos = (canComplete && orderPhotos) || photos.isNotEmpty(),
-                    canAddOrderPhotos = orderPhotos,
+                    showOrderPhotos = !isElectricalIotOnly && ((canComplete && orderPhotos) || photos.isNotEmpty()),
+                    canAddOrderPhotos = !isElectricalIotOnly && orderPhotos,
                     orderPhotosTitle = if (orderPhotos) "Ảnh hiện trường" else "Ảnh chưa gắn cột",
                     onCaptureOrderEvidence = onCaptureEvidence,
                     onRemoveOrderEvidence = onRemoveEvidence,
                 )
                 if (status == WorkOrderStatus.ASSIGNED) {
-                    PreStartRequirementsPreview(kind = kind)
+                    PreStartRequirementsPreview(kind = kind, isElectricalIotOnly = isElectricalIotOnly)
                 }
             } else {
                 FaultListCard(
@@ -1414,7 +1417,10 @@ private data class PreStartItem(
 )
 
 @Composable
-private fun preStartItems(kind: WorkOrderTaskKind): List<PreStartItem> =
+private fun preStartItems(
+    kind: WorkOrderTaskKind,
+    isElectricalIotOnly: Boolean = false,
+): List<PreStartItem> =
     when (kind) {
         WorkOrderTaskKind.REPAIR ->
             listOf(
@@ -1422,14 +1428,19 @@ private fun preStartItems(kind: WorkOrderTaskKind): List<PreStartItem> =
                 PreStartItem(LuxIcons.Pencil, "Kết quả sửa chữa", "Tối thiểu 10 ký tự", true),
             )
         WorkOrderTaskKind.INSPECTION ->
-            listOf(
+            listOfNotNull(
                 PreStartItem(
                     LuxIcons.CircleCheck,
                     "Kết quả từng sự cố",
-                    "Có sự cố / Không có / Chưa rõ cho từng sự cố",
+                    if (isElectricalIotOnly) {
+                        "Có sự cố / Không có cho từng sự cố"
+                    } else {
+                        "Có sự cố / Không có / Chưa rõ cho từng sự cố"
+                    },
                     true,
                 ),
-                PreStartItem(LuxIcons.Camera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false),
+                PreStartItem(LuxIcons.Camera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false)
+                    .takeUnless { isElectricalIotOnly },
                 PreStartItem(LuxIcons.Pencil, "Ghi chú kiểm tra", "Tối thiểu 10 ký tự", true),
             )
         WorkOrderTaskKind.MAINTENANCE ->
@@ -1441,8 +1452,11 @@ private fun preStartItems(kind: WorkOrderTaskKind): List<PreStartItem> =
     }
 
 @Composable
-private fun PreStartRequirementsPreview(kind: WorkOrderTaskKind) {
-    val items = preStartItems(kind)
+private fun PreStartRequirementsPreview(
+    kind: WorkOrderTaskKind,
+    isElectricalIotOnly: Boolean = false,
+) {
+    val items = preStartItems(kind, isElectricalIotOnly)
     if (items.isEmpty()) return
     Column(
         modifier =

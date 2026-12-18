@@ -30,7 +30,7 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
     return when (detail.taskKind) {
         "repair" -> repairSubmitRequirements(noteValid)
         "inspection" -> {
-            val missing = detail.faults.count { !faultOutcomes.containsKey(it.faultId) }
+            val missing = detail.faults.count { !isFaultOutcomeSelected(it) }
             val electricalDecided = detail.faults.filter { faultRequiresDiagnosisNote(it) }
             val missingDiagnosisNotes =
                 electricalDecided.count { faultDiagnosisNotes[it.faultId].orEmpty().trim().isEmpty() }
