@@ -1,7 +1,7 @@
 package com.luxmap.core.theme
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Assignment
+import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -12,8 +12,8 @@ import org.junit.Test
 class WorkOrderStatusIconTest {
     @Test
     fun `assigned and open share the assignment icon`() {
-        assertEquals(Icons.Rounded.Assignment, WorkOrderStatus.ASSIGNED.icon())
-        assertEquals(Icons.Rounded.Assignment, WorkOrderStatus.OPEN.icon())
+        assertEquals(Icons.AutoMirrored.Rounded.Assignment, WorkOrderStatus.ASSIGNED.icon())
+        assertEquals(Icons.AutoMirrored.Rounded.Assignment, WorkOrderStatus.OPEN.icon())
     }
 
     @Test

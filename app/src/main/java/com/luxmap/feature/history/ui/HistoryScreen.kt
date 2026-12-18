@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -54,6 +57,7 @@ fun HistoryRoute(
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer =
@@ -70,9 +74,12 @@ fun HistoryRoute(
         unreadNotificationCount = unreadNotificationCount,
         onOpenNotifications = onOpenNotifications,
         modifier = modifier,
+        isRefreshing = isRefreshing,
+        onPullRefresh = viewModel::refresh,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     uiState: HistoryUiState,
@@ -81,6 +88,8 @@ fun HistoryScreen(
     unreadNotificationCount: Int,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
+    onPullRefresh: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -98,13 +107,26 @@ fun HistoryScreen(
             when (uiState) {
                 is HistoryUiState.Loading -> HistoryLoading()
                 is HistoryUiState.Success ->
-                    HistoryContent(
-                        items = uiState.items,
-                        isStale = uiState.isStale,
-                        lastSyncedAt = uiState.lastSyncedAt,
-                        onOpenWorkOrder = onOpenWorkOrder,
-                    )
-                is HistoryUiState.Empty -> HistoryEmpty(onRetry = onRetry)
+                    PullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = onPullRefresh,
+                        modifier = Modifier.fillMaxSize().testTag("history_pull_refresh"),
+                    ) {
+                        HistoryContent(
+                            items = uiState.items,
+                            isStale = uiState.isStale,
+                            lastSyncedAt = uiState.lastSyncedAt,
+                            onOpenWorkOrder = onOpenWorkOrder,
+                        )
+                    }
+                is HistoryUiState.Empty ->
+                    PullToRefreshBox(
+                        isRefreshing = isRefreshing,
+                        onRefresh = onPullRefresh,
+                        modifier = Modifier.fillMaxSize().testTag("history_pull_refresh"),
+                    ) {
+                        HistoryEmpty(onRetry = onRetry)
+                    }
                 is HistoryUiState.Error ->
                     LuxErrorState(
                         onRetry = onRetry,

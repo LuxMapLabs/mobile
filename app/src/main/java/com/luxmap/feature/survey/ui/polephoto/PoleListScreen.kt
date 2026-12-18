@@ -657,9 +657,10 @@ private fun PoleRow(
                                 onClick = { onOpenMap(item.poleId, item.lat, item.lng) },
                                 shape = MaterialTheme.shapes.small,
                                 color = colors.surfaceContainerHigh,
+                                modifier = Modifier.heightIn(min = 36.dp),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {

@@ -17,10 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +68,7 @@ fun NotificationListRoute(
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.navigate.collect { event ->
@@ -82,9 +85,12 @@ fun NotificationListRoute(
         onMarkAllRead = viewModel::onMarkAllRead,
         onFilterSelected = viewModel::onFilterSelected,
         onItemClick = viewModel::onItemClick,
+        isRefreshing = isRefreshing,
+        onPullRefresh = viewModel::onRefresh,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationListScreen(
     state: NotificationListUiState,
@@ -93,6 +99,8 @@ fun NotificationListScreen(
     onMarkAllRead: () -> Unit = {},
     onFilterSelected: (NotificationFilter) -> Unit = {},
     onItemClick: (NotificationListRowState) -> Unit = {},
+    isRefreshing: Boolean = false,
+    onPullRefresh: () -> Unit = {},
 ) {
     val unreadCount = (state as? NotificationListUiState.Success)?.items?.count { !it.isRead } ?: 0
     Scaffold(
@@ -131,18 +139,30 @@ fun NotificationListScreen(
                         }
 
                     is NotificationListUiState.Success ->
-                        NotificationSuccessContent(
-                            state = state,
-                            onFilterSelected = onFilterSelected,
-                            onItemClick = onItemClick,
-                        )
+                        PullToRefreshBox(
+                            isRefreshing = isRefreshing,
+                            onRefresh = onPullRefresh,
+                            modifier = Modifier.fillMaxSize().testTag("notification_pull_refresh"),
+                        ) {
+                            NotificationSuccessContent(
+                                state = state,
+                                onFilterSelected = onFilterSelected,
+                                onItemClick = onItemClick,
+                            )
+                        }
 
                     is NotificationListUiState.Empty ->
-                        LuxEmptyState(
-                            title = "Chưa có thông báo nào",
-                            message = "Thông báo về việc được giao, khảo sát và sự cố sẽ xuất hiện ở đây.",
-                            icon = LuxIcons.Bell,
-                        )
+                        PullToRefreshBox(
+                            isRefreshing = isRefreshing,
+                            onRefresh = onPullRefresh,
+                            modifier = Modifier.fillMaxSize().testTag("notification_pull_refresh"),
+                        ) {
+                            LuxEmptyState(
+                                title = "Chưa có thông báo nào",
+                                message = "Thông báo về việc được giao, khảo sát và sự cố sẽ xuất hiện ở đây.",
+                                icon = LuxIcons.Bell,
+                            )
+                        }
 
                     is NotificationListUiState.Error ->
                         LuxErrorState(

@@ -22,6 +22,9 @@ class HistoryViewModel
         private val _uiState = MutableStateFlow<HistoryUiState>(HistoryUiState.Loading)
         val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
 
+        private val _isRefreshing = MutableStateFlow(false)
+        val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
         private var loadJob: Job? = null
         private var hasResumed = false
 
@@ -30,6 +33,11 @@ class HistoryViewModel
         }
 
         fun retry() {
+            load()
+        }
+
+        fun refresh() {
+            _isRefreshing.value = true
             load()
         }
 
@@ -43,26 +51,30 @@ class HistoryViewModel
             if (_uiState.value !is HistoryUiState.Success) _uiState.value = HistoryUiState.Loading
             loadJob =
                 viewModelScope.launch {
-                    repository.observeHistory()
-                        .catch { e ->
-                            if (_uiState.value is HistoryUiState.Success) return@catch
-                            _uiState.value =
-                                HistoryUiState.Error(
-                                    message = e.message ?: "Không tải được lịch sử",
-                                    isNetworkError = e is IOException,
-                                )
-                        }.collect { result ->
-                            _uiState.value =
-                                if (result.items.isEmpty()) {
-                                    HistoryUiState.Empty
-                                } else {
-                                    HistoryUiState.Success(
-                                        items = result.items,
-                                        isStale = result.isStale,
-                                        lastSyncedAt = result.syncedAt,
+                    try {
+                        repository.observeHistory()
+                            .catch { e ->
+                                if (_uiState.value is HistoryUiState.Success) return@catch
+                                _uiState.value =
+                                    HistoryUiState.Error(
+                                        message = e.message ?: "Không tải được lịch sử",
+                                        isNetworkError = e is IOException,
                                     )
-                                }
-                        }
+                            }.collect { result ->
+                                _uiState.value =
+                                    if (result.items.isEmpty()) {
+                                        HistoryUiState.Empty
+                                    } else {
+                                        HistoryUiState.Success(
+                                            items = result.items,
+                                            isStale = result.isStale,
+                                            lastSyncedAt = result.syncedAt,
+                                        )
+                                    }
+                            }
+                    } finally {
+                        _isRefreshing.value = false
+                    }
                 }
         }
     }

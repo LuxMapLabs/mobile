@@ -316,7 +316,7 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("Đã khoá do quá hạn").assertDoesNotExist()
         composeRule.onNodeWithText(
-            "Bạn vẫn làm và nộp báo cáo được. Quản lý sẽ thấy phiếu này trễ lịch.",
+            "Bạn vẫn làm và nộp báo cáo được. Quản lý sẽ thấy lệnh này trễ lịch.",
         ).assertExists()
     }
 
@@ -462,7 +462,7 @@ class WorkOrderDetailScreenTest {
     fun repair_faults_do_not_show_location_or_navigation() {
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail()))
         composeRule.onNodeWithContentDescription("Điều hướng").assertDoesNotExist()
-        composeRule.onNodeWithText("Toạ độ", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Tọa độ", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -477,7 +477,7 @@ class WorkOrderDetailScreenTest {
         val noLocation = repairDetail().faults.single().copy(lat = 0.0, lng = 0.0)
         setContent(uiState = WorkOrderDetailUiState.Success(detail = repairDetail().copy(faults = listOf(noLocation))))
         composeRule.onNodeWithText("POLE-0047", substring = true).assertExists()
-        composeRule.onNodeWithText("Chưa có toạ độ").assertDoesNotExist()
+        composeRule.onNodeWithText("Chưa có tọa độ").assertDoesNotExist()
         composeRule.onNodeWithText("Cao").assertDoesNotExist()
     }
 

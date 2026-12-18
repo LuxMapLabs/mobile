@@ -37,7 +37,7 @@ internal fun KeepPositionCard(
                     if (keep) {
                         "Vị trí cột giữ nguyên, chỉ ghi trạng thái đèn."
                     } else {
-                        "Cột sẽ được dời tới vị trí chụp ảnh khi phiếu được duyệt."
+                        "Cột sẽ được dời tới vị trí chụp ảnh khi lệnh được duyệt."
                     },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

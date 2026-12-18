@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BluetoothSearching
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -137,7 +137,7 @@ private fun DeviceLists(
         LuxSecondaryButton(
             text = "Tìm thiết bị",
             onClick = onScan,
-            leadingIcon = Icons.Rounded.BluetoothSearching,
+            leadingIcon = Icons.AutoMirrored.Rounded.BluetoothSearching,
             modifier = Modifier.fillMaxWidth(),
         )
     }

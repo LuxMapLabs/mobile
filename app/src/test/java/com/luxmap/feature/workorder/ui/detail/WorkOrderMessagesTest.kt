@@ -77,7 +77,7 @@ class WorkOrderMessagesTest {
         val result = messages(detail(woStatus = "in_progress", scheduledDate = "2026-11-15"))
         assertEquals("Đã quá lịch", result.prominent?.title)
         assertEquals(WorkOrderMessageTone.WARNING, result.prominent?.tone)
-        assertEquals("Bạn vẫn làm và nộp báo cáo được. Quản lý sẽ thấy phiếu này trễ lịch.", result.prominent?.body)
+        assertEquals("Bạn vẫn làm và nộp báo cáo được. Quản lý sẽ thấy lệnh này trễ lịch.", result.prominent?.body)
     }
 
     @Test

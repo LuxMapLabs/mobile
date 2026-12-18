@@ -39,7 +39,7 @@ internal fun LampStateCard(
     LuxCard(contentPadding = PaddingValues(Spacing.md)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
-                text = if (required) "Trạng thái đèn khi chụp (bắt buộc)" else "Trạng thái đèn khi chụp (tuỳ chọn)",
+                text = if (required) "Trạng thái đèn khi chụp (bắt buộc)" else "Trạng thái đèn khi chụp (tùy chọn)",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
