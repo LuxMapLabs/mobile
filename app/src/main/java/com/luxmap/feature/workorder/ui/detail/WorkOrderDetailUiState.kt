@@ -83,8 +83,13 @@ fun WorkOrderDetailUiState.Success.diagnosisNoteError(fault: WorkOrderFaultDetai
     }
 }
 
+fun WorkOrderDetailUiState.Success.isFaultOutcomeSelected(fault: WorkOrderFaultDetail): Boolean {
+    val outcome = faultOutcomes[fault.faultId] ?: return false
+    return !fault.isElectricalIot() || electricalIotDiagnosisFor(outcome) != null
+}
+
 fun WorkOrderDetailUiState.Success.isFaultOutcomeComplete(fault: WorkOrderFaultDetail): Boolean =
-    faultOutcomes.containsKey(fault.faultId) && diagnosisNoteError(fault) == null
+    isFaultOutcomeSelected(fault) && diagnosisNoteError(fault) == null
 
 fun WorkOrderDetailUiState.Success.canSubmit(): Boolean {
     val requirements = submissionRequirements() ?: return false
