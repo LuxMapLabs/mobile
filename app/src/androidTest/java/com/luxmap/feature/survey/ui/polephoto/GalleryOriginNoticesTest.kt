@@ -27,7 +27,9 @@ class GalleryOriginNoticesTest {
         show(locationMissing = true, timeNotice = GalleryTimeNotice.Old(Instant.parse("2026-11-28T13:15:00Z")))
 
         composeRule.onNodeWithText("Không đọc được vị trí chụp của ảnh này", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("đã hơn 24 giờ", substring = true).assertIsDisplayed()
+        composeRule
+            .onNodeWithText("Chỉ dùng nếu trạng thái đèn vẫn như lúc chụp.", substring = true)
+            .assertIsDisplayed()
     }
 
     @Test

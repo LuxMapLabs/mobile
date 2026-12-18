@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -37,6 +34,7 @@ import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxConfirmDialog
 import com.luxmap.core.ui.components.LuxLoadingRegion
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.profile.ui.luxmeter.LuxMeterPairingViewModel
 import com.luxmap.feature.profile.ui.luxmeter.hasLuxMeterPermissions
 import com.luxmap.feature.survey.ui.polephoto.lux.LuxCardUiState
@@ -354,12 +352,13 @@ private fun PolePhotoPreview(
         progress = progress,
         chip =
             if (fromGallery) {
-                CaptureMediaChip(Icons.Rounded.PhotoLibrary, "Ảnh từ thư viện")
+                CaptureMediaChip(LuxIcons.Images, "Ảnh từ thư viện")
             } else {
-                CaptureMediaChip(Icons.Rounded.PhotoCamera, "Ảnh lúc ${formatClockTime(file.lastModified())}")
+                CaptureMediaChip(LuxIcons.Camera, "Ảnh lúc ${formatClockTime(file.lastModified())}")
             },
         isSaving = isSaving,
         retakeLabel = retakeLabel,
+        retakeIcon = if (fromGallery) LuxIcons.Images else LuxIcons.Camera,
         onRetake = onRetake,
         onClose = onClose,
         onExpand = { viewing = true },

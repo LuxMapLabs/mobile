@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BluetoothSearching
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -32,6 +30,7 @@ import com.luxmap.core.ui.components.LuxDestructiveButton
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.icons.LuxIcons
 
 @Composable
 fun LuxMeterSection(
@@ -65,7 +64,7 @@ fun LuxMeterSection(
                     )
                 }
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    imageVector = LuxIcons.ChevronRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -199,7 +198,7 @@ private fun DeviceRow(
         }
         if (isSelected) {
             Icon(
-                imageVector = Icons.Rounded.CheckCircle,
+                imageVector = LuxIcons.CircleCheck,
                 contentDescription = "Đang dùng",
                 tint = MaterialTheme.colorScheme.primary,
             )

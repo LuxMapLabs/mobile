@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 import kotlinx.coroutines.launch
 
 @Composable
@@ -135,7 +135,7 @@ fun LuxSubmittedDialog(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
+                            imageVector = LuxIcons.CircleCheck,
                             contentDescription = null,
                             tint = LuxTheme.colors.onSuccessContainer,
                             modifier = Modifier.size(32.dp),

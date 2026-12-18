@@ -95,7 +95,7 @@ class CaptureReviewScaffoldTest {
     @Test
     fun the_full_screen_button_only_shows_when_offered() {
         show()
-        composeRule.onNodeWithContentDescription("Xem ảnh toàn màn hình").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Mở ảnh toàn màn hình").assertDoesNotExist()
     }
 
     @Test
@@ -103,7 +103,7 @@ class CaptureReviewScaffoldTest {
         var expanded = false
         show(onExpand = { expanded = true })
 
-        composeRule.onNodeWithContentDescription("Xem ảnh toàn màn hình").performClick()
+        composeRule.onNodeWithContentDescription("Mở ảnh toàn màn hình").performClick()
 
         assertTrue(expanded)
     }

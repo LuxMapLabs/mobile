@@ -4,13 +4,22 @@ import com.luxmap.core.ui.components.Requirement
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import java.time.LocalDate
 
+internal enum class RequirementTarget {
+    REPAIR_AFTER_PHOTO,
+    REPAIR_NOTE,
+    REPAIR_FIXTURE,
+}
+
 internal data class SubmitRequirement(
     val label: String,
     val met: Boolean,
     val hint: String,
+    val target: RequirementTarget? = null,
+    val actionLabel: String? = null,
 )
 
-internal fun SubmitRequirement.toRequirement(): Requirement = Requirement(label, met)
+internal fun SubmitRequirement.toRequirement(onClick: (() -> Unit)? = null): Requirement =
+    Requirement(label = label, met = met, onClick = onClick)
 
 private const val MIN_REPORT_NOTE_LENGTH = 10
 
@@ -36,10 +45,16 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
         }
         "maintenance" -> {
             val unassigned = unsentPhotosWithoutAsset()
+            val noteMet = noteValid && noteLength <= MAX_REPORT_NOTE_LENGTH
             listOfNotNull(
                 SubmitRequirement(
-                    label = "Ghi chú kết quả từ 10 đến $MAX_REPORT_NOTE_LENGTH ký tự",
-                    met = noteValid && noteLength <= MAX_REPORT_NOTE_LENGTH,
+                    label =
+                        if (noteMet) {
+                            "Đã có ghi chú kết quả"
+                        } else {
+                            "Ghi chú kết quả từ 10 đến $MAX_REPORT_NOTE_LENGTH ký tự"
+                        },
+                    met = noteMet,
                     hint =
                         if (noteValid) {
                             "Ghi chú kết quả tối đa $MAX_REPORT_NOTE_LENGTH ký tự"
@@ -87,21 +102,36 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
 
 private fun WorkOrderDetailUiState.Success.repairSubmitRequirements(noteValid: Boolean): List<SubmitRequirement> =
     listOfNotNull(
-        repairRequirement("Có ít nhất 1 ảnh sau sửa chữa", hasAfterEvidence()),
         repairRequirement(
-            "Đã ghi chú kết quả (≥ 10 ký tự)",
-            noteValid,
-            hint = "Cần ghi chú kết quả tối thiểu 10 ký tự",
+            label = if (hasAfterEvidence()) "Có ít nhất 1 ảnh sau sửa chữa" else "Thêm ảnh sau sửa chữa",
+            met = hasAfterEvidence(),
+            hint = "Cần có ít nhất 1 ảnh sau sửa chữa",
+            target = RequirementTarget.REPAIR_AFTER_PHOTO,
+            actionLabel = "Thêm ảnh sau sửa chữa",
         ),
-        repairRequirement("Khai báo bộ đèn đủ mọi cột", fixtureDeclarationsReady())
-            .takeIf { fixturePoleIds().isNotEmpty() },
+        repairRequirement(
+            label = if (noteValid) "Đã ghi chú kết quả (≥ 10 ký tự)" else "Ghi kết quả sửa chữa",
+            met = noteValid,
+            hint = "Cần ghi chú kết quả tối thiểu 10 ký tự",
+            target = RequirementTarget.REPAIR_NOTE,
+            actionLabel = "Ghi kết quả sửa chữa",
+        ),
+        repairRequirement(
+            label = if (fixtureDeclarationsReady()) "Khai báo bộ đèn đủ mọi cột" else "Khai báo bộ đèn",
+            met = fixtureDeclarationsReady(),
+            hint = "Cần khai báo bộ đèn đủ mọi cột",
+            target = RequirementTarget.REPAIR_FIXTURE,
+            actionLabel = "Khai báo bộ đèn",
+        ).takeIf { fixturePoleIds().isNotEmpty() },
     )
 
 private fun repairRequirement(
     label: String,
     met: Boolean,
     hint: String = "Cần " + label.lowercase(),
-) = SubmitRequirement(label = label, met = met, hint = hint)
+    target: RequirementTarget? = null,
+    actionLabel: String? = null,
+) = SubmitRequirement(label = label, met = met, hint = hint, target = target, actionLabel = actionLabel)
 
 internal fun WorkOrderDetailUiState.Success.submissionNotes(): List<String> {
     if (submissionRequirements()?.all { it.met } != true) return emptyList()

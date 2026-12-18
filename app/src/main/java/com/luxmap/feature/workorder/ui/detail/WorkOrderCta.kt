@@ -1,11 +1,9 @@
 package com.luxmap.feature.workorder.ui.detail
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.SyncStatus
@@ -14,6 +12,7 @@ import com.luxmap.core.theme.WorkOrderTaskKind
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import java.time.LocalDate
 
@@ -26,6 +25,9 @@ internal data class WorkOrderCtaState(
     val progressText: String? = null,
     val progressSegments: List<Boolean>? = null,
     val requiresConfirmation: Boolean = false,
+    val leadingIcon: ImageVector? = null,
+    val isLoading: Boolean = false,
+    val loadingText: String? = null,
 )
 
 internal fun isReturnedForRework(state: WorkOrderDetailUiState.Success): Boolean =
@@ -47,34 +49,37 @@ internal fun WorkOrderDetailUiState.Success.confirmsNewReturn(latest: WorkOrderD
         (latest.updatedAt != null && detail.updatedAt != null && latest.updatedAt != detail.updatedAt)
 }
 
-// Single bottom-pinned CTA slot for every state this screen can be in - matches the F09
-// redesign mockup, which always pins exactly one button (start/complete/locked/done) instead of
-// the old layout's separate inline buttons for each case.
+// Single bottom-pinned CTA slot for every state this screen can be in.
+// Submitted / synced / closed orders return null so the status stays near the overview
+// without repeating a disabled button at the bottom.
 @Composable
 internal fun workOrderCtaState(
     state: WorkOrderDetailUiState.Success,
     onStart: () -> Unit,
     onSubmit: () -> Unit,
-    today: LocalDate = LocalDate.now(),
+    onJumpToRequirement: (RequirementTarget) -> Unit = {},
+    today: LocalDate = state.today,
 ): WorkOrderCtaState? {
     val detail = state.detail
     val kind = workOrderTaskKindFromWire(detail.taskKind)
     val scheduleWindow = workOrderScheduleWindow(detail.scheduledDate, today)
     val submitLock = scheduleSubmitLock(scheduleWindow)
     val canSubmitNow = state.canSubmitNow(today)
+    val requirements = state.submissionRequirements().orEmpty()
     val hint =
         submitHint(
             submitLock = submitLock?.first,
-            requirements = state.submissionRequirements().orEmpty(),
+            requirements = requirements,
             notes = state.submissionNotes(),
             pastScheduleHint = pastScheduleHint(detail.scheduledDate, scheduleWindow),
         )
+    val startLabel = if (kind == WorkOrderTaskKind.SURVEY) "Bắt đầu khảo sát" else "Bắt đầu"
     return when {
         kind == WorkOrderTaskKind.UNKNOWN -> null
         "start" in detail.allowedActions && scheduleWindow.canActOnSchedule &&
             detail.cancellationRequestStatus == "pending" ->
             WorkOrderCtaState(
-                text = "Bắt đầu",
+                text = startLabel,
                 enabled = false,
                 onClick = {},
                 hint = "Đang chờ duyệt yêu cầu hủy",
@@ -82,36 +87,48 @@ internal fun workOrderCtaState(
             )
         "start" in detail.allowedActions && scheduleWindow.canActOnSchedule ->
             WorkOrderCtaState(
-                text = "Bắt đầu",
+                text = startLabel,
                 enabled = !state.isStarting,
                 onClick = onStart,
-                hint = pastScheduleHint(detail.scheduledDate, scheduleWindow),
-                hintColor = LuxTheme.colors.dueToday,
+                leadingIcon = LuxIcons.Play,
+                isLoading = state.isStarting,
+                loadingText = "Đang bắt đầu…",
             )
         // Only reached before the window opens: canActOnSchedule stays true once it has.
         "start" in detail.allowedActions ->
             WorkOrderCtaState(
-                text = "Bắt đầu",
+                text = startLabel,
                 enabled = false,
                 onClick = {},
                 hint = "Mở vào " + DateFormatUtils.formatPlainDate(scheduleWindow.unlocksOn.toString()),
                 hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        "complete" in detail.allowedActions && state.hasActiveLocalCompletion() ->
-            WorkOrderCtaState(
-                text = submissionStatusText(state.syncStatus()),
-                enabled = false,
-                onClick = {},
-            )
-        "complete" in detail.allowedActions && kind == WorkOrderTaskKind.REPAIR ->
-            WorkOrderCtaState(
-                text = "Hoàn thành lệnh",
-                enabled = canSubmitNow,
-                onClick = onSubmit,
-                hint = hint,
-                hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
-                requiresConfirmation = true,
-            )
+        "complete" in detail.allowedActions && state.hasActiveLocalCompletion() -> null
+        "complete" in detail.allowedActions && kind == WorkOrderTaskKind.REPAIR -> {
+            val firstMissing = requirements.firstOrNull { !it.met }
+            if (submitLock == null && !state.isSubmitting && firstMissing?.target != null &&
+                firstMissing.actionLabel != null
+            ) {
+                WorkOrderCtaState(
+                    text = firstMissing.actionLabel,
+                    enabled = true,
+                    onClick = { onJumpToRequirement(firstMissing.target) },
+                    hint = firstMissing.hint,
+                    hintColor = LuxTheme.colors.dueToday,
+                )
+            } else {
+                WorkOrderCtaState(
+                    text = "Hoàn thành sửa chữa",
+                    enabled = canSubmitNow,
+                    onClick = onSubmit,
+                    hint = hint,
+                    hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
+                    requiresConfirmation = true,
+                    isLoading = state.isSubmitting,
+                    loadingText = "Đang lưu…",
+                )
+            }
+        }
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.INSPECTION -> {
             val recordedCount = detail.faults.count { state.faultOutcomes.containsKey(it.faultId) }
             WorkOrderCtaState(
@@ -123,6 +140,8 @@ internal fun workOrderCtaState(
                 progressText = "$recordedCount/${detail.faults.size} sự cố đã có kết quả",
                 progressSegments = detail.faults.map { state.faultOutcomes.containsKey(it.faultId) },
                 requiresConfirmation = true,
+                isLoading = state.isSubmitting,
+                loadingText = "Đang lưu…",
             )
         }
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.MAINTENANCE ->
@@ -133,6 +152,8 @@ internal fun workOrderCtaState(
                 hint = hint,
                 hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
                 requiresConfirmation = true,
+                isLoading = state.isSubmitting,
+                loadingText = "Đang lưu…",
             )
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.POLE_GPS_UPDATE -> {
             val summary = state.poleGpsReportSummary()
@@ -145,16 +166,11 @@ internal fun workOrderCtaState(
                 progressText = "${summary.includedCount}/${summary.assignedPoleIds.size} cột trong báo cáo",
                 progressSegments = summary.assignedPoleIds.map(summary::isReady),
                 requiresConfirmation = true,
+                isLoading = state.isSubmitting,
+                loadingText = "Đang lưu…",
             )
         }
-        workOrderStatusFromWire(detail.woStatus) == WorkOrderStatus.DONE && "start" !in detail.allowedActions ->
-            WorkOrderCtaState(
-                text = submissionStatusText(SyncStatus.DONE),
-                enabled = false,
-                onClick = {},
-                hint = "Chờ Quản lý duyệt",
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        workOrderStatusFromWire(detail.woStatus) == WorkOrderStatus.DONE && "start" !in detail.allowedActions -> null
         else -> null
     }
 }

@@ -10,12 +10,12 @@ class LuxMapColorSchemeTest {
 
     @Test
     fun `light primaryContainer is the navy token, not the Material default`() {
-        assertEquals(Navy100, LuxMapLightColorScheme.primaryContainer)
+        assertEquals(Navy50, LuxMapLightColorScheme.primaryContainer)
     }
 
     @Test
     fun `light onPrimaryContainer is the navy token`() {
-        assertEquals(Navy800, LuxMapLightColorScheme.onPrimaryContainer)
+        assertEquals(Navy700, LuxMapLightColorScheme.onPrimaryContainer)
     }
 
     @Test

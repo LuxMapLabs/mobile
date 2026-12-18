@@ -20,10 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.HideImage
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -59,6 +56,7 @@ import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.map.data.PoleAssetPhoto
 import com.luxmap.feature.map.data.PoleDetail
 import com.luxmap.feature.map.data.PoleDetailFault
@@ -167,7 +165,7 @@ private fun PoleHeaderSection(detail: PoleDetail) {
             StatusBadge(
                 text = detail.lampState.label(),
                 colors = detail.lampState.badgeColors(),
-                icon = Icons.Rounded.Lightbulb,
+                icon = LuxIcons.Lightbulb,
             )
         },
     ) {
@@ -247,7 +245,7 @@ private fun NavigateToPoleButton(
         text = "Đường đi",
         onClick = { if (lat != null && lng != null) onNavigateToPole(lat, lng) },
         enabled = lat != null && lng != null,
-        leadingIcon = Icons.Rounded.Directions,
+        leadingIcon = LuxIcons.Navigation,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -335,7 +333,7 @@ private fun OpenFaultsSection(faults: List<PoleDetailFault>) {
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Rounded.Warning,
+                imageVector = LuxIcons.TriangleAlert,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(20.dp),

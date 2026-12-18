@@ -23,18 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.SmartToy
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material.icons.rounded.WbIncandescent
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +107,7 @@ import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -209,7 +201,7 @@ fun PolePhotoResultScreen(
                                 LuxEmptyState(
                                     title = "AI chưa phân loại được ảnh này",
                                     message = "Model AI gặp lỗi khi xử lý, ảnh vẫn đã lưu trên hệ thống.",
-                                    icon = Icons.Rounded.SmartToy,
+                                    icon = LuxIcons.Info,
                                 )
 
                             is PolePhotoResultUiState.Error ->
@@ -445,7 +437,7 @@ private fun ConclusionCard(state: PolePhotoResultUiState.Success) {
                     ) {
                         if (band != ConfidenceBand.HIGH) {
                             Icon(
-                                imageVector = Icons.Rounded.Warning,
+                                imageVector = LuxIcons.TriangleAlert,
                                 contentDescription = null,
                                 tint = bandColors.text,
                                 modifier = Modifier.size(16.dp),
@@ -472,7 +464,7 @@ private fun FieldLuxRow(lux: Double) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Icon(
-            imageVector = Icons.Rounded.WbSunny,
+            imageVector = LuxIcons.Lightbulb,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -623,8 +615,8 @@ private fun ReviewCard(
                 LuxSegmented(
                     segments =
                         listOf(
-                            LuxSegment("on", "Đèn sáng", Icons.Rounded.WbIncandescent),
-                            LuxSegment("off", "Đèn tắt", Icons.Rounded.Lightbulb),
+                            LuxSegment("on", "Đèn sáng", LuxIcons.Lightbulb),
+                            LuxSegment("off", "Đèn tắt", LuxIcons.LightbulbOff),
                         ),
                     selected = draft.selected,
                     onSelect = { draft.selected = it },
@@ -805,7 +797,7 @@ private fun VideoPreviewPlaceholder() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                imageVector = Icons.Rounded.Videocam,
+                imageVector = LuxIcons.Video,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -931,11 +923,12 @@ private fun PolePhotoDecisionCard(state: PolePhotoResultUiState.Success) {
 }
 
 // Same pair as the engineer's Sáng/Tắt buttons, so a lamp state reads the same everywhere.
+@Composable
 private fun verdictIcon(state: String?): ImageVector =
     when (state) {
-        "on" -> Icons.Rounded.WbIncandescent
-        "off" -> Icons.Rounded.Lightbulb
-        else -> Icons.Rounded.Help
+        "on" -> LuxIcons.Lightbulb
+        "off" -> LuxIcons.LightbulbOff
+        else -> LuxIcons.CircleHelp
     }
 
 @Composable
@@ -974,7 +967,7 @@ private fun ComparisonCard(
                     ComparisonSide(
                         caption = "Lúc chụp",
                         label = captureLabel?.label ?: "Chưa có nhãn",
-                        icon = captureLabel?.icon ?: Icons.Rounded.Help,
+                        icon = captureLabel?.luxIcon() ?: LuxIcons.CircleHelp,
                         colors = (captureLabel?.condition ?: AssetCondition.UNKNOWN).badgeColors(),
                         detail = null,
                         modifier = Modifier.weight(1f),
@@ -1004,7 +997,7 @@ private fun ComparisonCard(
                     StatusBadge(
                         text = "Đã xác nhận: ${settledStatus.label}",
                         colors = settledStatus.condition.badgeColors(),
-                        icon = Icons.Rounded.CheckCircle,
+                        icon = LuxIcons.CircleCheck,
                     )
                 }
                 state.luxValue?.let { lux -> FieldLuxRow(lux) }

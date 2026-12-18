@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +39,8 @@ import com.luxmap.core.theme.workOrderStatusFromWire
 import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.core.ui.components.LuxPreviews
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
+import com.luxmap.core.ui.icons.luxIcon
 import com.luxmap.feature.workorder.data.CompletionSyncState
 import java.time.DateTimeException
 import java.time.Instant
@@ -133,7 +132,7 @@ fun ScheduleOrderCard(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Outlined.Place,
+                        imageVector = LuxIcons.MapPin,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
@@ -161,7 +160,7 @@ fun ScheduleOrderCard(
                 ) {
                     StatusBadge(text = status.label(), colors = status.badgeColors(), icon = status.icon())
                     if (entry.isPastSchedule) {
-                        StatusBadge(text = "Quá lịch", colors = overdueColors, icon = Icons.Rounded.EventBusy)
+                        StatusBadge(text = "Quá lịch", colors = overdueColors, icon = LuxIcons.TriangleAlert)
                     }
                     syncState?.let { SyncBadge(it) }
                 }
@@ -174,7 +173,7 @@ fun ScheduleOrderCard(
 private fun SyncBadge(state: CompletionSyncState) {
     val status = SYNC_STATUS.getValue(state)
     val text = if (state == CompletionSyncState.PENDING) "Đã nộp, chờ đồng bộ" else status.label()
-    StatusBadge(text = text, colors = status.badgeColors(), icon = status.icon())
+    StatusBadge(text = text, colors = status.badgeColors(), icon = status.luxIcon())
 }
 
 private fun parseDate(value: String?): LocalDate? =

@@ -2,8 +2,10 @@ package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.WorkOrderStatus
+import com.luxmap.core.theme.WorkOrderTaskKind
 import com.luxmap.core.theme.label
 import com.luxmap.core.theme.workOrderStatusFromWire
+import com.luxmap.core.theme.workOrderTaskKindFromWire
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import java.time.LocalDate
 
@@ -75,10 +77,11 @@ fun workOrderMessages(
             )
     }
     if (isPastSchedule && status == WorkOrderStatus.ASSIGNED) {
+        val isSurvey = workOrderTaskKindFromWire(detail.taskKind) == WorkOrderTaskKind.SURVEY
         candidates +=
             WorkOrderMessage(
-                title = "Đã quá lịch",
-                body = "Bạn vẫn bắt đầu được. Quản lý sẽ thấy phiếu này trễ lịch.",
+                title = if (isSurvey) "Đã qua lịch khảo sát" else "Đã qua lịch",
+                body = "Bạn vẫn có thể bắt đầu.",
                 tone = WorkOrderMessageTone.WARNING,
             )
     }
@@ -133,7 +136,8 @@ fun workOrderMessages(
 
 internal fun submissionStatusText(syncStatus: SyncStatus?): String =
     when (syncStatus) {
-        SyncStatus.DONE -> "Đã gửi báo cáo"
+        SyncStatus.DONE -> "Đã gửi báo cáo chờ Quản lý duyệt"
+        SyncStatus.SYNCING -> "Đang đồng bộ báo cáo"
         SyncStatus.FAILED -> "Báo cáo chưa gửi được"
         SyncStatus.CONFLICT -> "Báo cáo có xung đột"
         else -> "Báo cáo đang chờ gửi"
@@ -144,7 +148,8 @@ private fun submittedMessage(syncStatus: SyncStatus?): WorkOrderMessage =
         title = submissionStatusText(syncStatus),
         body =
             when (syncStatus) {
-                SyncStatus.DONE -> "Đang chờ Quản lý duyệt."
+                SyncStatus.DONE -> null
+                SyncStatus.SYNCING -> "Đang gửi báo cáo lên hệ thống."
                 SyncStatus.CONFLICT -> "Cần đối chiếu với máy chủ. Báo cáo vẫn được lưu trên thiết bị."
                 SyncStatus.FAILED -> "${syncStatus.label()}. Báo cáo vẫn được lưu trên thiết bị."
                 null -> "Báo cáo đã được lưu trên thiết bị và sẽ gửi khi có kết nối."

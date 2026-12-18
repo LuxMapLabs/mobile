@@ -12,8 +12,8 @@ internal val LuxMapLightColorScheme =
     lightColorScheme(
         primary = Navy700,
         onPrimary = White,
-        primaryContainer = Navy100,
-        onPrimaryContainer = Navy800,
+        primaryContainer = Navy50,
+        onPrimaryContainer = Navy700,
         secondary = Slate600,
         onSecondary = White,
         secondaryContainer = Gray200,

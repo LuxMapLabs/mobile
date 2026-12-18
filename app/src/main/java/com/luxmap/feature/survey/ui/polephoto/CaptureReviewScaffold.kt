@@ -26,10 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +50,7 @@ import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LightStatusBarIcons
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -79,6 +77,7 @@ fun CaptureReviewScaffold(
     onClose: () -> Unit,
     media: @Composable BoxScope.() -> Unit,
     panel: @Composable ColumnScope.() -> Unit,
+    retakeIcon: ImageVector? = null,
     onExpand: (() -> Unit)? = null,
     stageWarning: String? = null,
 ) {
@@ -93,6 +92,7 @@ fun CaptureReviewScaffold(
                 progress = progress,
                 isSaving = isSaving,
                 retakeLabel = retakeLabel,
+                retakeIcon = retakeIcon ?: LuxIcons.RefreshCw,
                 onRetake = onRetake,
                 onClose = onClose,
             )
@@ -134,8 +134,9 @@ fun CaptureReviewScaffold(
                                     ),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.OpenInFull,
-                                    contentDescription = "Xem ảnh toàn màn hình",
+                                    imageVector = LuxIcons.Maximize2,
+                                    contentDescription = "Mở ảnh toàn màn hình",
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -182,6 +183,7 @@ private fun CaptureReviewTopBar(
     progress: Float?,
     isSaving: Boolean,
     retakeLabel: String,
+    retakeIcon: ImageVector,
     onRetake: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -221,7 +223,7 @@ private fun CaptureReviewTopBar(
                 enabled = !isSaving,
                 modifier = Modifier.heightIn(min = Dimens.minTouchTarget).testTag("capture_retake"),
             ) {
-                Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                Icon(imageVector = retakeIcon, contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(
                     text = retakeLabel,
                     style = MaterialTheme.typography.labelLarge,
@@ -353,7 +355,7 @@ private fun StepMarker(
     ) {
         if (done) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = LuxIcons.Check,
                 contentDescription = "Bước $number đã xong",
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(16.dp),

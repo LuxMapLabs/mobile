@@ -24,19 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Help
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.WbIncandescent
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,9 +49,11 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.luxmap.core.common.poleLampLabel
 import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.BadgeColors
 import com.luxmap.core.theme.Dimens
@@ -71,7 +61,6 @@ import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
-import com.luxmap.core.theme.icon
 import com.luxmap.core.theme.label
 import com.luxmap.core.ui.components.BottomActionBar
 import com.luxmap.core.ui.components.BottomActionSecondary
@@ -86,9 +75,9 @@ import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSnackbarHost
-import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.StatusBadge
-import com.luxmap.core.ui.components.luxRowGroupItem
+import com.luxmap.core.ui.icons.LuxIcons
+import com.luxmap.core.ui.icons.luxIcon
 import com.luxmap.feature.survey.ui.polephoto.lux.formatLux
 import kotlinx.coroutines.delay
 
@@ -165,6 +154,7 @@ fun PoleListScreen(
     var viewingPoleId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastCaptureMethod by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
     var selectedRouteKey by rememberSaveable(workOrderId) { mutableStateOf<String?>(null) }
+    var selectedFilter by rememberSaveable(workOrderId) { mutableStateOf(PoleFilter.ALL) }
 
     fun canReuseCaptureMethod(pole: PoleListRowState) = !pole.isMissingLocation && lastCaptureMethod != null
 
@@ -276,14 +266,22 @@ fun PoleListScreen(
                                     onSelect = { selectedRouteKey = it },
                                 )
                             }
+                            if (state.poles.isNotEmpty()) {
+                                PoleFilterChips(
+                                    poles = shownRoutes.flatMap { it.items },
+                                    selected = selectedFilter,
+                                    onSelect = { selectedFilter = it },
+                                )
+                            }
                             LazyColumn(
                                 modifier = Modifier.weight(1f),
                                 contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                             ) {
                                 if (state.isStale) {
                                     item {
                                         LuxBanner(
-                                            modifier = Modifier.padding(bottom = Spacing.md),
+                                            modifier = Modifier.padding(bottom = Spacing.xs),
                                             message =
                                                 "Đang xem danh sách cột đã lưu trên máy, " +
                                                     "có thể chưa phải bản mới nhất",
@@ -294,7 +292,7 @@ fun PoleListScreen(
                                 if (state.submissionStatus.canRequestReopen) {
                                     item {
                                         LuxBanner(
-                                            modifier = Modifier.padding(bottom = Spacing.md),
+                                            modifier = Modifier.padding(bottom = Spacing.xs),
                                             message =
                                                 if (state.submissionStatus == SurveySubmissionStatus.CONFLICT) {
                                                     "Khảo sát xung đột với trạng thái trên máy chủ. " +
@@ -308,22 +306,34 @@ fun PoleListScreen(
                                     }
                                 }
                                 for (route in shownRoutes) {
+                                    val filteredItems = route.items.filter { selectedFilter.matches(it) }
                                     if (!state.isMultiSegment) {
                                         item(key = "route:${route.segmentId}") {
                                             LuxSectionHeader(
                                                 title = route.label,
-                                                modifier = Modifier.padding(bottom = Spacing.sm),
+                                                count = filteredItems.size,
+                                                modifier = Modifier.padding(bottom = Spacing.xs),
                                             )
                                         }
                                     }
-                                    itemsIndexed(route.items, key = { _, pole -> pole.poleId }) { index, pole ->
-                                        Box(Modifier.luxRowGroupItem(index, route.items.size)) {
+                                    if (filteredItems.isEmpty()) {
+                                        item(key = "empty:${route.segmentId}") {
+                                            Text(
+                                                text = "Không có cột nào phù hợp bộ lọc \"${selectedFilter.label}\".",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(vertical = Spacing.lg),
+                                            )
+                                        }
+                                    } else {
+                                        itemsIndexed(filteredItems, key = { _, pole -> pole.poleId }) { _, pole ->
                                             val action = poleRowAction(pole, state.isCompleted)
                                             PoleRow(
                                                 pole = pole,
                                                 isNext = pole.poleId == nextPoleId,
                                                 action = action,
                                                 onOpenMap = onOpenMap,
+                                                onRequestAuthorizationHeader = onRequestAuthorizationHeader,
                                                 onClick = {
                                                     when {
                                                         pole.filePath != null -> viewingPoleId = pole.poleId
@@ -470,7 +480,7 @@ private fun SavedPoleNoticeCard(
             Column(Modifier.padding(start = Spacing.md, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
+                        imageVector = LuxIcons.CircleCheck,
                         contentDescription = null,
                         tint = success,
                         modifier = Modifier.size(24.dp),
@@ -535,7 +545,7 @@ private fun PoleListBottomBar(
                         ctaText = "Chụp cột tiếp theo ${nextPole.displayCode}",
                         onCtaClick = { onCaptureNext(nextPole) },
                         ctaEnabled = true,
-                        ctaIcon = Icons.Rounded.PhotoCamera,
+                        ctaIcon = LuxIcons.Camera,
                         progressText = "Còn $remaining cột chưa khảo sát",
                         secondaryText = "Đổi cách khảo sát".takeIf { showChangeMethod },
                         onSecondaryClick = { onChangeMethod(nextPole) },
@@ -547,6 +557,7 @@ private fun PoleListBottomBar(
                         ctaText = "Kiểm tra & gửi",
                         onCtaClick = onTapComplete,
                         ctaEnabled = true,
+                        ctaIcon = LuxIcons.Check,
                         ctaModifier = Modifier.testTag("open_survey_summary"),
                     )
                 }
@@ -562,6 +573,7 @@ private fun PoleRow(
     action: PoleRowAction,
     onClick: () -> Unit,
     onOpenMap: (String, Double?, Double?) -> Unit,
+    onRequestAuthorizationHeader: suspend () -> String?,
 ) {
     val click =
         when {
@@ -584,54 +596,135 @@ private fun PoleRow(
                     PoleRowAction.None -> Modifier
                 }
         }
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = Dimens.minTouchTarget)
-                .then(click)
-                .padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm, end = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    val colors = MaterialTheme.colorScheme
+    val containerColor = if (isNext) colors.primaryContainer.copy(alpha = 0.25f) else colors.surface
+    val borderColor = if (isNext) colors.primary else colors.outlineVariant
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = containerColor,
+        border = BorderStroke(if (isNext) 1.5.dp else 1.dp, borderColor),
     ) {
-        PoleNumberAvatar(position = pole.position, isNext = isNext, hasSync = pole.syncStatus != null)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                text = pole.displayCode,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            PoleStatusLine(pole = pole, isNext = isNext)
-            PoleRowMeta(pole = pole)
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Dimens.minTouchTarget)
+                    .then(click)
+                    .padding(start = Spacing.md, top = Spacing.md, bottom = Spacing.md, end = Spacing.sm),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (pole.filePath != null) {
+                MediaThumbnail(
+                    row = pole,
+                    canPlayVideo = true,
+                    onRequestAuthorizationHeader = onRequestAuthorizationHeader,
+                    size = 52.dp,
+                )
+            } else {
+                PoleNumberAvatar(position = pole.position, isNext = isNext, hasSync = pole.syncStatus != null)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        Text(
+                            text = pole.displayCode,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (pole.filePath != null && pole.position != null) {
+                            Text(
+                                text = "#${pole.position}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    pole.identification?.let { item ->
+                        if (item.lat != null && item.lng != null) {
+                            Surface(
+                                onClick = { onOpenMap(item.poleId, item.lat, item.lng) },
+                                shape = MaterialTheme.shapes.small,
+                                color = colors.surfaceContainerHigh,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = LuxIcons.MapPin,
+                                        contentDescription = "Mở bản đồ ${item.displayCode}",
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Bản đồ",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.primary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (pole.filePath != null || action != PoleRowAction.None) {
+                        Icon(
+                            imageVector = LuxIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp).testTag("pole_chevron_${pole.poleId}"),
+                        )
+                    }
+                }
+                PoleSpecsLine(pole = pole)
+                PoleStatusLine(pole = pole, isNext = isNext)
+                PoleRowMeta(pole = pole)
+            }
         }
-        pole.identification?.let { item ->
-            PoleIdentificationDetails(
-                poleId = item.poleId,
-                displayCode = item.displayCode,
-                position = item.position,
-                segmentId = item.segmentId,
-                segmentLabel = item.segmentLabel,
-                note = item.note,
-                fixtureType = item.fixtureType,
-                lampWatt = item.lampWatt,
-                lampCount = item.lampCount,
-                fixtureCount = item.fixtureCount,
-                nearSensitivePoi = item.nearSensitivePoi,
-                lat = item.lat,
-                lng = item.lng,
-                onOpenMap = { onOpenMap(item.poleId, item.lat, item.lng) },
-                showSummary = false,
-            )
+    }
+}
+
+@Composable
+private fun PoleSpecsLine(pole: PoleListRowState) {
+    val item = pole.identification ?: return
+    val lamp = poleLampLabel(item.fixtureType, item.lampWatt, item.lampCount, item.fixtureCount)
+    val parts =
+        buildList {
+            if (lamp != null) add("Thông số: $lamp")
+            if (item.nearSensitivePoi == true) add("Nhạy cảm")
         }
-        if (pole.filePath != null || action != PoleRowAction.None) {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("pole_chevron_${pole.poleId}"),
-            )
-        }
+    val note = item.note?.trim()?.takeIf { it.isNotEmpty() }
+    if (parts.isEmpty() && note == null) return
+    if (parts.isNotEmpty()) {
+        Text(
+            text = parts.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (note != null) {
+        Text(
+            text = note,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -652,7 +745,7 @@ private fun PoleStatusLine(
                 StatusBadge(
                     text = "Bỏ qua: ${pole.skipReason}",
                     colors = AssetCondition.UNKNOWN.badgeColors(),
-                    icon = Icons.Rounded.SkipNext,
+                    icon = LuxIcons.ArrowRight,
                 )
             observation != null -> {
                 val (condition, label, icon) = observation.badge()
@@ -672,7 +765,7 @@ private fun PoleStatusLine(
                             MaterialTheme.colorScheme.primaryContainer,
                             MaterialTheme.colorScheme.onPrimaryContainer,
                         ),
-                    icon = Icons.Rounded.PhotoCamera,
+                    icon = LuxIcons.Camera,
                 )
             else ->
                 Text(
@@ -710,7 +803,7 @@ private fun PoleRowMeta(pole: PoleListRowState) {
         if (lux != null) {
             val value = "${formatLux(lux.luxValue)} lux"
             RowMetaItem(
-                icon = Icons.Rounded.WbSunny,
+                icon = LuxIcons.Lightbulb,
                 text =
                     when {
                         lux.waiverReason != null -> "Không gửi số đo: ${lux.waiverReason}"
@@ -746,13 +839,15 @@ private fun RowMetaItem(
     }
 }
 
-private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> = Triple(condition, label, icon)
+@Composable
+private fun Observation.badge(): Triple<AssetCondition, String, ImageVector> = Triple(condition, label, luxIcon())
 
+@Composable
 private fun PoleAiVerdict.badge(): Triple<AssetCondition, String, ImageVector> =
     when (this) {
-        PoleAiVerdict.ON -> Triple(AssetCondition.NORMAL, "Đèn sáng", Icons.Rounded.WbIncandescent)
-        PoleAiVerdict.OFF -> Triple(AssetCondition.OUT, "Đèn tắt", Icons.Rounded.Lightbulb)
-        PoleAiVerdict.INCONCLUSIVE -> Triple(AssetCondition.UNKNOWN, "Không xác định", Icons.Rounded.Help)
+        PoleAiVerdict.ON -> Triple(AssetCondition.NORMAL, "Đèn sáng", LuxIcons.Lightbulb)
+        PoleAiVerdict.OFF -> Triple(AssetCondition.OUT, "Đèn tắt", LuxIcons.LightbulbOff)
+        PoleAiVerdict.INCONCLUSIVE -> Triple(AssetCondition.UNKNOWN, "Không xác định", LuxIcons.CircleHelp)
     }
 
 @Composable
@@ -761,15 +856,15 @@ private fun PoleProgress.badge(): Triple<BadgeColors, String, ImageVector> {
     fun sync(
         status: SyncStatus,
         label: String = status.label(),
-    ) = Triple(status.badgeColors(), label, status.icon())
+    ) = Triple(status.badgeColors(), label, status.luxIcon())
     return when (this) {
         PoleProgress.SYNC_FAILED -> sync(SyncStatus.FAILED, "Đồng bộ lỗi")
         PoleProgress.SYNC_CONFLICT -> sync(SyncStatus.CONFLICT, "Xung đột")
         PoleProgress.SYNCING -> sync(SyncStatus.SYNCING)
         PoleProgress.QUEUED_OFFLINE -> sync(SyncStatus.QUEUED_OFFLINE)
         PoleProgress.QUEUED_ONLINE -> sync(SyncStatus.QUEUED_ONLINE)
-        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã xác nhận", Icons.Rounded.EditNote)
-        PoleProgress.AWAITING_DECISION -> Triple(LuxTheme.status.kind, "Chờ duyệt", Icons.Rounded.HourglassEmpty)
+        PoleProgress.REVIEW_SAVED -> Triple(LuxTheme.status.kind, "Đã xác nhận", LuxIcons.Pencil)
+        PoleProgress.AWAITING_DECISION -> Triple(LuxTheme.status.kind, "Chờ duyệt", LuxIcons.Clock)
         PoleProgress.UPLOADED -> sync(SyncStatus.DONE, "Đã tải lên")
     }
 }
@@ -792,6 +887,48 @@ private fun PoleNumberAvatar(
         contentAlignment = Alignment.Center,
     ) {
         Text(text = position?.toString() ?: "–", style = MaterialTheme.typography.labelLarge, color = textColor)
+    }
+}
+
+private enum class PoleFilter(val label: String) {
+    ALL("Tất cả"),
+    REMAINING("Chưa chụp"),
+    DONE("Đã chụp"),
+    ATTENTION("Cần chú ý"),
+    ;
+
+    fun matches(pole: PoleListRowState): Boolean =
+        when (this) {
+            ALL -> true
+            REMAINING -> !pole.isCovered
+            DONE -> pole.isCovered
+            ATTENTION ->
+                poleProgressBadge(pole)?.needsAttention == true ||
+                    pole.isMissingLocation ||
+                    pole.disagreeingAiVerdict() != null
+        }
+}
+
+@Composable
+private fun PoleFilterChips(
+    poles: List<PoleListRowState>,
+    selected: PoleFilter,
+    onSelect: (PoleFilter) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().testTag("pole_filter_chips"),
+        contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        items(PoleFilter.entries, key = { it.name }) { filter ->
+            val count = poles.count { filter.matches(it) }
+            LuxFilterChip(
+                label = "${filter.label} ($count)",
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+                branded = true,
+            )
+        }
     }
 }
 

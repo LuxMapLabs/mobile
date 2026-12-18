@@ -9,11 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.luxmap.core.ui.components.BottomNavBar
 import com.luxmap.core.ui.components.BottomNavItem
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.auth.ui.ForgotPasswordScreen
 import com.luxmap.feature.auth.ui.LoginScreen
 import com.luxmap.feature.auth.ui.SessionViewModel
@@ -65,12 +61,13 @@ import kotlinx.coroutines.isActive
 private const val SAVED_POLE_KEY = "saved_pole_id"
 
 // The 4 tabs of the main area, in the order given by spec section A5.
-private val bottomNavItems =
+@Composable
+private fun rememberBottomNavItems(): List<BottomNavItem> =
     listOf(
-        BottomNavItem(Routes.Home.route, "Lịch", Icons.Rounded.CalendarMonth),
-        BottomNavItem(Routes.History.route, "Lịch sử", Icons.Rounded.History),
-        BottomNavItem(Routes.Map.route, "Bản đồ", Icons.Rounded.Map),
-        BottomNavItem(Routes.Profile.route, "Cá nhân", Icons.Rounded.Person),
+        BottomNavItem(Routes.Home.route, "Lịch", LuxIcons.CalendarDays),
+        BottomNavItem(Routes.History.route, "Lịch sử", LuxIcons.History),
+        BottomNavItem(Routes.Map.route, "Bản đồ", LuxIcons.Map),
+        BottomNavItem(Routes.Profile.route, "Cá nhân", LuxIcons.UserRound),
     )
 
 // Fade-through between screens: the old screen fades out fast, then the new one fades in. Short
@@ -104,6 +101,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.screenExit(): Exit
 // từng feature (auth, home, ...) được implement theo mã FM-XX tương ứng.
 @Composable
 fun NavGraph(navController: NavHostController = rememberNavController()) {
+    val bottomNavItems = rememberBottomNavItems()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     // The bottom bar only shows on the 4 tab screens, so Login and child screens (for example
     // pole detail) stay full screen.

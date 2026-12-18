@@ -3,9 +3,6 @@ package com.luxmap.feature.workorder.polegps.ui.measure
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +10,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 
 internal fun ObservedLampState?.label(): String =
@@ -22,10 +20,11 @@ internal fun ObservedLampState?.label(): String =
         null -> "Không rõ"
     }
 
-private val SEGMENTS =
+@Composable
+private fun lampStateSegments(): List<LuxSegment<ObservedLampState?>> =
     listOf(
-        LuxSegment<ObservedLampState?>(ObservedLampState.ON, "Đèn sáng", Icons.Rounded.WbIncandescent),
-        LuxSegment<ObservedLampState?>(ObservedLampState.OFF, "Đèn tắt", Icons.Rounded.Lightbulb),
+        LuxSegment<ObservedLampState?>(ObservedLampState.ON, "Đèn sáng", LuxIcons.Lightbulb),
+        LuxSegment<ObservedLampState?>(ObservedLampState.OFF, "Đèn tắt", LuxIcons.LightbulbOff),
         LuxSegment<ObservedLampState?>(null, "Không rõ"),
     )
 
@@ -44,8 +43,9 @@ internal fun LampStateCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            val segments = lampStateSegments()
             LuxSegmented(
-                segments = if (required) SEGMENTS.filter { it.value != null } else SEGMENTS,
+                segments = if (required) segments.filter { it.value != null } else segments,
                 selected = selected,
                 onSelect = onSelect,
                 enabled = enabled,

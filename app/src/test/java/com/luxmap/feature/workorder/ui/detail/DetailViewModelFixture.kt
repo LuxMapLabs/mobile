@@ -56,6 +56,7 @@ internal class DetailViewModelFixture {
             )
         every { completions.observeCompletion("W") } returns completion
         every { completions.observeSubmissionError("W") } returns flowOf(null)
+        every { completions.observeIsSyncing("W") } returns flowOf(false)
         every { gps.observeMeasurements("W") } returns flowOf(emptyList())
         every { gps.observeAttachments("W") } returns flowOf(emptyList())
         every { connectivity.isOnline } returns flowOf(false)

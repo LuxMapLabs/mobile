@@ -12,10 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +38,7 @@ import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxSecondaryButton
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.icons.LuxIcons
 
 private const val MEDIA_ASPECT_RATIO = 3f / 4f
 private const val MAX_STAGE_SHARE = 0.40f
@@ -145,7 +145,11 @@ fun PoleMediaPreviewScaffold(
                             ),
                         modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm),
                     ) {
-                        Icon(imageVector = Icons.Rounded.OpenInFull, contentDescription = "Xem ảnh toàn màn hình")
+                        Icon(
+                            imageVector = LuxIcons.Maximize2,
+                            contentDescription = "Mở ảnh toàn màn hình",
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }

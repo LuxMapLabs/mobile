@@ -146,6 +146,7 @@ class WorkOrderDetailViewModelTest {
         every { completionRepository.observeEvidenceList(WORK_ORDER_ID) } returns flowOf(listOfNotNull(evidence))
         every { completionRepository.observeCompletion(WORK_ORDER_ID) } returns flowOf(completion)
         every { completionRepository.observeSubmissionError(WORK_ORDER_ID) } returns flowOf(null)
+        every { completionRepository.observeIsSyncing(WORK_ORDER_ID) } returns flowOf(false)
         val resolvedPoleGpsRepository =
             poleGpsRepository ?: mockk<PoleGpsRepository>().also {
                 every { it.observeMeasurements(WORK_ORDER_ID) } returns flowOf(emptyList())

@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -295,7 +296,12 @@ class WorkOrderDetailViewModel
                             FixtureData(declarations, poles, labels, afters, error)
                         },
                     ) { data, fixtures -> data to fixtures }
-                    .collect { (withObservations, fixtures) ->
+                    .combine(
+                        completionRepository.observeIsSyncing(workOrderId).onStart { emit(false) },
+                    ) { pair, isSyncing ->
+                        Triple(pair.first, pair.second, isSyncing)
+                    }
+                    .collect { (withObservations, fixtures, isSyncing) ->
                         val (serverData, observationPoleIds) = withObservations
                         val (data, serverCount) = serverData
                         val (latestDetail, evidence, completion, isOnline, poleGpsData) = data
@@ -324,6 +330,7 @@ class WorkOrderDetailViewModel
                                     serverLabelPoleIds = fixtures.labelPoleIds,
                                     serverAfterPoleIds = fixtures.afterPoleIds,
                                     submissionError = fixtures.submissionError,
+                                    isSyncing = isSyncing,
                                     today = serverToday(),
                                 ) ?: WorkOrderDetailUiState.Success(
                                     detail = latestDetail,
@@ -341,6 +348,7 @@ class WorkOrderDetailViewModel
                                     serverLabelPoleIds = fixtures.labelPoleIds,
                                     serverAfterPoleIds = fixtures.afterPoleIds,
                                     submissionError = fixtures.submissionError,
+                                    isSyncing = isSyncing,
                                     today = serverToday(),
                                 )
                             val submitStatus = completion?.submitStatus
@@ -427,8 +435,8 @@ class WorkOrderDetailViewModel
 
         fun submit() {
             val current = _uiState.value
-            if (current !is WorkOrderDetailUiState.Success || !current.canSubmit() ||
-                current.isSubmitting || current.justSubmitted
+            if (current !is WorkOrderDetailUiState.Success || !current.canSubmitNow(current.today) ||
+                current.justSubmitted
             ) {
                 return
             }

@@ -19,14 +19,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.luxmap.core.common.DateFormatUtils
-import com.luxmap.core.common.openInMaps
 import com.luxmap.core.theme.Spacing
-import com.luxmap.core.ui.components.BottomActionBar
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
@@ -49,19 +46,18 @@ fun MaintenanceAssetDetailRoute(
 ) {
     val info by viewModel.info.collectAsState()
     val history by viewModel.history.collectAsState()
-    val context = LocalContext.current
     MaintenanceAssetDetailScreen(
         assetKind = viewModel.assetKind,
         assetId = viewModel.assetId,
         info = info,
         history = history,
         onBack = onBack,
-        onNavigate = { lat, lng -> openInMaps(context, lat, lng) },
         onRetryInfo = viewModel::retryInfo,
         onRetryHistory = viewModel::retryHistory,
     )
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun MaintenanceAssetDetailScreen(
     assetKind: String,
@@ -75,8 +71,6 @@ fun MaintenanceAssetDetailScreen(
 ) {
     val isIot = assetKind == "iot_node"
     val asset = (info as? MaintenanceAssetInfoUiState.Success)?.asset
-    val lat = asset?.lat
-    val lng = asset?.lng
     Scaffold(
         topBar = {
             LuxChildTopBar(
@@ -84,15 +78,6 @@ fun MaintenanceAssetDetailScreen(
                 onBack = onBack,
                 titleMaxLines = 1,
             )
-        },
-        bottomBar = {
-            if (asset != null && lat != null && lng != null && !asset.isRemoved) {
-                BottomActionBar(
-                    ctaText = "Đường đi",
-                    onCtaClick = { onNavigate(lat, lng) },
-                    ctaEnabled = true,
-                )
-            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->

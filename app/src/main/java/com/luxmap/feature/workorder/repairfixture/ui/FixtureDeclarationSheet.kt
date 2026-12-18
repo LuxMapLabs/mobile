@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -44,6 +42,7 @@ import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
@@ -201,7 +200,6 @@ fun FixtureDeclarationSheet(
             PrimaryButton(
                 text = "Lưu khai báo",
                 enabled = current != null,
-                branded = true,
                 onClick = {
                     val toSave = current ?: return@PrimaryButton
                     showErrors = true
@@ -231,7 +229,7 @@ private fun FixtureFields(
         label = { Text("Ngày thay") },
         trailingIcon = {
             IconButton(onClick = { picking = true }) {
-                Icon(Icons.Outlined.CalendarMonth, contentDescription = "Chọn ngày thay")
+                Icon(LuxIcons.CalendarDays, contentDescription = "Chọn ngày thay")
             }
         },
         isError = FixtureField.REPLACED_ON in problems,

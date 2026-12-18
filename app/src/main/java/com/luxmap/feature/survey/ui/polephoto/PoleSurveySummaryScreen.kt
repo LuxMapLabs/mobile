@@ -30,15 +30,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,8 @@ import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.core.ui.components.LuxSnackbarHost
 import com.luxmap.core.ui.components.LuxSubmittedDialog
 import com.luxmap.core.ui.components.LuxTextButton
+import com.luxmap.core.ui.icons.LuxIcons
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
@@ -124,6 +129,10 @@ fun PoleSurveySummaryScreen(
         )
     }
     var showConfirm by rememberSaveable { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    LaunchedEffect(isSubmitted) {
+        if (isSubmitted) isSubmitting = false
+    }
     var showMatching by rememberSaveable { mutableStateOf(false) }
     val disputed = state.needsConfirmation
     var expandedPoleId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -145,7 +154,19 @@ fun PoleSurveySummaryScreen(
             },
         )
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val firstDisputedIndex = 1 + (if (canReopen) 1 else 0) + (if (notes.isNotEmpty()) 1 else 0) + failedLux.size + 1
+    val nextUnconfirmedIndex = disputed.indexOfFirst { it.confirmedStatus == null }
+    val nextUnconfirmedItemIndex =
+        if (nextUnconfirmedIndex >= 0) firstDisputedIndex + nextUnconfirmedIndex else -1
+    val unconfirmedOffScreen by
+        remember(nextUnconfirmedItemIndex) {
+            derivedStateOf {
+                nextUnconfirmedItemIndex >= 0 &&
+                    listState.layoutInfo.visibleItemsInfo.isNotEmpty() &&
+                    listState.layoutInfo.visibleItemsInfo.none { it.index == nextUnconfirmedItemIndex }
+            }
+        }
     var lastUnconfirmed by remember { mutableIntStateOf(state.unconfirmedCount) }
     LaunchedEffect(state.unconfirmedCount) {
         if (state.unconfirmedCount < lastUnconfirmed) {
@@ -163,24 +184,41 @@ fun PoleSurveySummaryScreen(
         }
         lastUnconfirmed = state.unconfirmedCount
     }
+    val showJumpToUnconfirmed =
+        !canReopen && !state.isCompleted && state.unconfirmedCount > 0 && unconfirmedOffScreen
     Scaffold(
         topBar = { LuxChildTopBar(title = "Kiểm tra trước khi gửi", onBack = onBack, titleMaxLines = 1) },
         snackbarHost = { LuxSnackbarHost(snackbarHostState) },
         bottomBar = {
-            SummaryBottomBar(
-                text =
-                    when {
-                        canReopen -> "Về danh sách cột"
-                        state.submissionStatus == SurveySubmissionStatus.PENDING -> "Đang chờ đồng bộ"
-                        state.submissionStatus == SurveySubmissionStatus.SYNCED -> "Đã gửi Quản lý"
-                        else -> "Gửi khảo sát"
+            if (!isSubmitted || canReopen) {
+                SummaryBottomBar(
+                    text =
+                        when {
+                            canReopen -> "Về danh sách cột"
+                            showJumpToUnconfirmed -> "Xem cột cần xác nhận tiếp theo"
+                            else -> "Gửi khảo sát"
+                        },
+                    hint =
+                        "Còn ${state.unconfirmedCount} cột cần xác nhận"
+                            .takeIf { !canReopen && !state.isCompleted && state.unconfirmedCount > 0 },
+                    enabled = state.canComplete || canReopen || showJumpToUnconfirmed,
+                    isLoading = isSubmitting && !isSubmitted,
+                    loadingText = "Đang gửi khảo sát…",
+                    leadingIcon = if (!canReopen && !showJumpToUnconfirmed) LuxIcons.Send else null,
+                    onClick = {
+                        when {
+                            canReopen -> onBack()
+                            showJumpToUnconfirmed && nextUnconfirmedIndex >= 0 -> {
+                                expandedPoleId = disputed[nextUnconfirmedIndex].poleId
+                                scope.launch {
+                                    listState.animateScrollToItem(nextUnconfirmedItemIndex)
+                                }
+                            }
+                            else -> showConfirm = true
+                        }
                     },
-                hint =
-                    "Còn ${state.unconfirmedCount} cột cần xác nhận"
-                        .takeIf { !canReopen && !state.isCompleted && state.unconfirmedCount > 0 },
-                enabled = state.canComplete || canReopen,
-                onClick = if (canReopen) onBack else ({ showConfirm = true }),
-            )
+                )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -242,16 +280,18 @@ fun PoleSurveySummaryScreen(
             }
             if (disputed.isNotEmpty()) {
                 item {
-                    val settled = disputed.size - state.unconfirmedCount
                     Column(Modifier.padding(horizontal = Spacing.lg)) {
-                        LuxSectionHeader(title = "Cần xử lý", count = disputed.size)
-                        Text(
-                            text =
-                                "Đã xác nhận $settled/${disputed.size}. " +
+                        if (state.unconfirmedCount == 0) {
+                            LuxSectionHeader(title = "Đã xác nhận ${disputed.size}/${disputed.size} cột")
+                        } else {
+                            LuxSectionHeader(title = "Cần xác nhận ${state.unconfirmedCount}/${disputed.size} cột")
+                            Text(
+                                text =
                                     "Xem ảnh và kết quả AI, chọn trạng thái đúng của đèn rồi bấm Xác nhận.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 items(disputed, key = { it.poleId }) { row ->
@@ -341,6 +381,7 @@ fun PoleSurveySummaryScreen(
             onDismiss = { showConfirm = false },
             onConfirm = {
                 showConfirm = false
+                isSubmitting = true
                 onSubmit()
             },
         )
@@ -352,10 +393,21 @@ private fun SummaryBottomBar(
     text: String,
     hint: String?,
     enabled: Boolean,
+    isLoading: Boolean,
+    loadingText: String?,
+    leadingIcon: ImageVector?,
     onClick: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        BottomActionBar(ctaText = text, onCtaClick = onClick, ctaEnabled = enabled, progressText = hint)
+        BottomActionBar(
+            ctaText = text,
+            onCtaClick = onClick,
+            ctaEnabled = enabled,
+            isLoading = isLoading,
+            loadingText = loadingText,
+            ctaLeadingIcon = leadingIcon,
+            progressText = hint,
+        )
     }
 }
 

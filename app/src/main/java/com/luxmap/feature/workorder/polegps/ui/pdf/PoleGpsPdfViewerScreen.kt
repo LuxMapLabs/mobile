@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,6 +42,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxEmptyState
 import com.luxmap.core.ui.components.LuxErrorState
+import com.luxmap.core.ui.icons.LuxIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -83,7 +82,7 @@ fun PoleGpsPdfViewerContent(
                         LuxEmptyState(
                             title = "Chưa mở được file",
                             message = state.message,
-                            icon = Icons.Rounded.ErrorOutline,
+                            icon = LuxIcons.CircleAlert,
                         )
                     }
                 is PoleGpsPdfViewerUiState.Ready -> PdfPages(state.filePath)
@@ -128,7 +127,7 @@ private fun PdfPages(filePath: String) {
     }
     when {
         openError != null ->
-            LuxEmptyState(title = "Chưa mở được file", message = openError!!, icon = Icons.Rounded.ErrorOutline)
+            LuxEmptyState(title = "Chưa mở được file", message = openError!!, icon = LuxIcons.CircleAlert)
         renderer == null -> OpeningMessage()
         else -> PdfPagerBody(renderer!!)
     }

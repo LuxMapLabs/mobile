@@ -3,9 +3,13 @@ package com.luxmap.feature.workorder.ui.detail.sections
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,17 +21,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,25 +40,34 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.luxmap.core.common.poleLampLabel
+import com.luxmap.core.common.polePositionLabel
+import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.WorkOrderStatus
 import com.luxmap.core.theme.badgeColors
+import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxCollapsibleSection
 import com.luxmap.core.ui.components.LuxListItem
+import com.luxmap.core.ui.components.LuxOutlineButton
 import com.luxmap.core.ui.components.LuxTextButton
-import com.luxmap.core.ui.components.PoleIdentificationDetails
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.polegps.data.AttachmentStatus
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
@@ -261,6 +272,7 @@ private fun PdfAttachmentItem(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PoleGpsItem(
     reference: PoleReference,
@@ -279,138 +291,253 @@ private fun PoleGpsItem(
         } else {
             "Chưa có"
         }
-    Column(
-        modifier
-            .then(
-                if (highlighted) {
-                    Modifier.border(2.dp, LuxTheme.colors.focusRing, MaterialTheme.shapes.small)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(bottom = Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        LuxListItem(
-            headline = reference.displayCode,
-            leadingIcon = Icons.Rounded.LocationOn,
-            onClick = onOpenMap,
-            showChevron = false,
-            trailing =
-                if (canCapture) {
-                    {
-                        if (measurement == null || missingPhoto) {
-                            FilledTonalButton(
-                                onClick = onMeasure,
-                                contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = 0.dp),
-                                modifier = Modifier.heightIn(min = Dimens.minTouchTarget),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CameraAlt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Spacer(modifier = Modifier.width(Spacing.xs))
-                                Text("Đo GPS", style = MaterialTheme.typography.labelSmall)
-                            }
-                        } else {
-                            IconButton(
-                                onClick = onMeasure,
-                                modifier = Modifier.size(Dimens.minTouchTarget),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Replay,
-                                    contentDescription = "Đo lại GPS cột ${reference.displayCode}",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    null
-                },
-        )
-        val measured = measurement != null && !missingPhoto
-        val badgeText =
-            when {
-                reportStatus != null -> reportStatus.label
-                canCapture && measurement == null -> "Chưa chụp"
-                measurement != null && missingPhoto -> "Thiếu ảnh"
-                measurement?.source == MeasurementSource.DEVICE -> "Đã đo"
-                measurement?.source == MeasurementSource.SERVER -> "Đã báo trước"
-                else -> "Chưa bắt đầu"
-            }
-        val badgeColors =
-            if (reportStatus != null) {
-                if (reportStatus.ready) WorkOrderStatus.VERIFIED.badgeColors() else WorkOrderStatus.OPEN.badgeColors()
-            } else if (canCapture) {
-                if (measured && measurement?.source == MeasurementSource.DEVICE) {
-                    WorkOrderStatus.VERIFIED.badgeColors()
-                } else {
-                    WorkOrderStatus.OPEN.badgeColors()
-                }
-            } else if (measured) {
+    val keeps = measurement?.keepsPosition(reference.mayKeepPosition) == true
+    val measured = measurement != null && !missingPhoto
+    val badgeText =
+        when {
+            reportStatus != null -> reportStatus.label
+            canCapture && measurement == null -> "Chưa chụp"
+            measurement != null && missingPhoto -> "Thiếu ảnh"
+            measurement?.source == MeasurementSource.DEVICE -> "Đã đo"
+            measurement?.source == MeasurementSource.SERVER -> "Đã báo trước"
+            else -> "Chưa bắt đầu"
+        }
+    val badgeColors =
+        if (reportStatus != null) {
+            if (reportStatus.ready) WorkOrderStatus.VERIFIED.badgeColors() else WorkOrderStatus.OPEN.badgeColors()
+        } else if (canCapture) {
+            if (measured && measurement?.source == MeasurementSource.DEVICE) {
                 WorkOrderStatus.VERIFIED.badgeColors()
             } else {
                 WorkOrderStatus.OPEN.badgeColors()
             }
-        StatusBadge(
-            text = badgeText,
-            colors = badgeColors,
-            modifier = Modifier.padding(horizontal = Spacing.lg),
-        )
-        val keeps = measurement?.keepsPosition(reference.mayKeepPosition) == true
-        reference.identification?.let { item ->
-            PoleIdentificationDetails(
-                poleId = reference.poleId,
-                displayCode = reference.displayCode,
-                position = reference.position,
-                segmentId = item.segmentId,
-                segmentLabel = item.segmentLabel,
-                note = item.note,
-                fixtureType = item.fixtureType,
-                lampWatt = item.lampWatt,
-                lampCount = item.lampCount,
-                fixtureCount = item.fixtureCount,
-                nearSensitivePoi = item.nearSensitivePoi,
-                lat = measurement?.lat?.takeUnless { keeps } ?: reference.lat,
-                lng = measurement?.lng?.takeUnless { keeps } ?: reference.lng,
-                onOpenMap = onOpenMap,
-                modifier = Modifier.padding(horizontal = Spacing.lg),
+        } else if (measured) {
+            WorkOrderStatus.VERIFIED.badgeColors()
+        } else {
+            WorkOrderStatus.OPEN.badgeColors()
+        }
+    val ident = reference.identification
+    val metaLine =
+        listOfNotNull(
+            polePositionLabel(reference.position, ident?.segmentLabel ?: ident?.segmentId),
+            ident?.let { poleLampLabel(it.fixtureType, it.lampWatt, it.lampCount, it.fixtureCount) },
+        ).joinToString(" · ")
+    val photoFile = measurement?.photoFilePath?.let(::File)?.takeIf { it.exists() }
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(
+                    if (highlighted) {
+                        Modifier.border(2.dp, LuxTheme.colors.focusRing, MaterialTheme.shapes.small)
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (photoFile != null) {
+                AsyncImage(
+                    model = photoFile,
+                    contentDescription = "Ảnh cột ${reference.displayCode}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(48.dp).clip(MaterialTheme.shapes.small),
+                )
+            } else {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = LuxIcons.MapPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(text = reference.displayCode, style = MaterialTheme.typography.titleMedium)
+                if (metaLine.isNotEmpty()) {
+                    Text(
+                        text = metaLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            StatusBadge(text = badgeText, colors = badgeColors)
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.small)
+                    .padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            GpsCoordRow(label = "GPS cũ", value = oldPosition)
+            if (measurement != null) {
+                val newPosText =
+                    if (keeps || measurement.lat == null || measurement.lng == null) {
+                        "Giữ vị trí cũ (chỉ báo trạng thái đèn)"
+                    } else {
+                        "%.6f, %.6f".format(Locale.ROOT, measurement.lat, measurement.lng)
+                    }
+                GpsCoordRow(label = "GPS mới", value = newPosText, emphasize = true)
+            }
+            if (measurement != null && reference.acceptsLampState) {
+                val lampCondition =
+                    when (measurement.observedLampState) {
+                        ObservedLampState.ON -> AssetCondition.NORMAL
+                        ObservedLampState.OFF -> AssetCondition.OUT
+                        null -> AssetCondition.UNKNOWN
+                    }
+                val lampIcon =
+                    when (measurement.observedLampState) {
+                        ObservedLampState.ON -> LuxIcons.Lightbulb
+                        ObservedLampState.OFF -> LuxIcons.LightbulbOff
+                        null -> LuxIcons.CircleHelp
+                    }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(top = Spacing.xxs),
+                ) {
+                    StatusBadge(
+                        text = "Đèn: ${measurement.observedLampState.label()}",
+                        colors = lampCondition.badgeColors(),
+                        icon = lampIcon,
+                    )
+                    if (ident?.nearSensitivePoi == true) {
+                        StatusBadge(text = "Gần trường/cầu", colors = LuxTheme.status.kind)
+                    }
+                }
+            } else if (ident?.nearSensitivePoi == true) {
+                StatusBadge(text = "Gần trường/cầu", colors = LuxTheme.status.kind)
+            }
+        }
+
+        if (measurement != null && !keeps) {
+            val shift = poleShiftMetres(reference.lat, reference.lng, measurement.lat, measurement.lng)
+            val corridor = corridorListLabel(measurement.corridor)
+            val warnShift = shift != null && shift > POLE_SHIFT_WARNING_METRES
+            val warnCorridor = measurement.corridor is CorridorCheck.Outside
+            if (shift != null || corridor != null) {
+                val hasWarning = warnShift || warnCorridor
+                Surface(
+                    color =
+                        if (hasWarning) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    ) {
+                        if (shift != null) {
+                            CheckLine(poleShiftLabel(shift), warn = warnShift)
+                        }
+                        if (corridor != null) {
+                            CheckLine(corridor, warn = warnCorridor)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (canCapture) {
+            LuxActionPair(
+                secondary = { btnMod ->
+                    LuxOutlineButton(
+                        text = "Xem bản đồ",
+                        leadingIcon = LuxIcons.MapPin,
+                        onClick = onOpenMap,
+                        modifier = btnMod,
+                    )
+                },
+                primary = { btnMod ->
+                    if (measurement == null || missingPhoto) {
+                        FilledTonalButton(
+                            onClick = onMeasure,
+                            shape = MaterialTheme.shapes.medium,
+                            colors =
+                                ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            modifier = btnMod.heightIn(min = Dimens.minTouchTarget),
+                        ) {
+                            Icon(
+                                imageVector = LuxIcons.Camera,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(Spacing.sm))
+                            Text("Đo GPS", style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else {
+                        LuxOutlineButton(
+                            text = "Đo lại",
+                            leadingIcon = LuxIcons.RefreshCw,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            onClick = onMeasure,
+                            modifier =
+                                btnMod.semantics {
+                                    contentDescription = "Đo lại GPS cột ${reference.displayCode}"
+                                },
+                        )
+                    }
+                },
+            )
+        } else {
+            LuxOutlineButton(
+                text = "Xem bản đồ",
+                leadingIcon = LuxIcons.MapPin,
+                onClick = onOpenMap,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+@Composable
+private fun GpsCoordRow(
+    label: String,
+    value: String,
+    emphasize: Boolean = false,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
-            "GPS cũ: $oldPosition",
+            text = label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.lg),
+            modifier = Modifier.width(64.dp),
         )
-        measurement?.let {
-            Text(
-                if (keeps || it.lat == null || it.lng == null) {
-                    "Giữ vị trí cũ, chỉ ghi trạng thái đèn"
-                } else {
-                    "GPS đã ghi nhận: %.6f, %.6f".format(Locale.ROOT, it.lat, it.lng)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = Spacing.lg),
-            )
-            if (reference.acceptsLampState) {
-                Text(
-                    "Trạng thái đèn: ${it.observedLampState.label()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = Spacing.lg),
-                )
-            }
-            if (!keeps) {
-                poleShiftMetres(reference.lat, reference.lng, it.lat, it.lng)?.let { shift ->
-                    CheckLine(poleShiftLabel(shift), warn = shift > POLE_SHIFT_WARNING_METRES)
-                }
-                corridorListLabel(it.corridor)?.let { label ->
-                    CheckLine(label, warn = it.corridor is CorridorCheck.Outside)
-                }
-            }
-        }
+        Text(
+            text = value,
+            style = if (emphasize) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
+            color = if (emphasize) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -420,22 +547,26 @@ private fun CheckLine(
     warn: Boolean,
 ) {
     Row(
-        modifier = Modifier.padding(horizontal = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         if (warn) {
             Icon(
-                imageVector = Icons.Rounded.Warning,
+                imageVector = LuxIcons.TriangleAlert,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(16.dp),
             )
         }
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
-            color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            color =
+                if (warn) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
         )
     }
 }
@@ -553,7 +684,7 @@ internal fun PoleGpsOutsideList(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Warning,
+                    imageVector = LuxIcons.TriangleAlert,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(16.dp),

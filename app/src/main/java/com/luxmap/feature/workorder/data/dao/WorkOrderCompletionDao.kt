@@ -37,6 +37,13 @@ interface WorkOrderCompletionDao {
         insertEvidence(evidence)
     }
 
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM sync_queue WHERE status = 'syncing' AND (" +
+            "clientOpId IN (SELECT clientOpId FROM local_work_order_completion WHERE workOrderId = :workOrderId) OR " +
+            "clientOpId IN (SELECT clientOpId FROM local_work_order_evidence WHERE workOrderId = :workOrderId)))",
+    )
+    fun observeIsSyncing(workOrderId: String): Flow<Boolean>
+
     @Query(EVIDENCE_WITH_UPLOAD_STATUS)
     fun observeEvidenceList(workOrderId: String): Flow<List<LocalWorkOrderEvidenceEntity>>
 

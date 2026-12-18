@@ -8,18 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.LocationOff
-import androidx.compose.material.icons.rounded.Park
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +28,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
+import com.luxmap.core.ui.icons.LuxIcons
 
 @Composable
 internal fun ReportMethodSheet(
@@ -61,8 +50,8 @@ internal fun ReportMethodSheet(
             if (positionLabel != null) {
                 Text(
                     text = positionLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             if (isMissingLocation) {
@@ -70,26 +59,26 @@ internal fun ReportMethodSheet(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     CaptureMethodTile(
-                        icon = Icons.Rounded.PhotoCamera,
+                        icon = LuxIcons.Camera,
                         label = "Chụp ảnh",
                         onClick = onChoosePhoto,
                         modifier = Modifier.weight(1f),
                     )
                     CaptureMethodTile(
-                        icon = Icons.Rounded.Videocam,
+                        icon = LuxIcons.Video,
                         label = "Quay video",
                         onClick = onChooseVideo,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 SheetOptionRow(
-                    icon = Icons.Rounded.PhotoLibrary,
-                    label = "Ảnh từ thư viện",
+                    icon = LuxIcons.Images,
+                    label = "Chọn ảnh từ thư viện",
                     onClick = onChooseGallery,
                 )
                 SheetOptionRow(
-                    icon = Icons.Rounded.VideoLibrary,
-                    label = "Video từ thư viện",
+                    icon = LuxIcons.Images,
+                    label = "Chọn video từ thư viện",
                     onClick = onChooseVideoGallery,
                 )
                 Text(
@@ -100,8 +89,9 @@ internal fun ReportMethodSheet(
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SheetOptionRow(
-                icon = Icons.Rounded.SkipNext,
+                icon = LuxIcons.ArrowRight,
                 label = "Bỏ qua cột này",
+                supporting = "Cần chọn lý do, cột sẽ không có ảnh trong báo cáo.",
                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = onChooseSkip,
             )
@@ -132,14 +122,15 @@ fun SkipReasonSheet(
     }
 }
 
+@Composable
 private fun skipReasonIcon(reason: String): ImageVector =
     when (reason) {
-        MISSING_LOCATION_REASON -> Icons.Rounded.LocationOff
-        "Không tìm thấy cột" -> Icons.Rounded.SearchOff
-        "Bị cây hoặc vật cản che" -> Icons.Rounded.Park
-        "Không tiếp cận được" -> Icons.Rounded.Block
-        "Cột đã bị dỡ bỏ" -> Icons.Rounded.DeleteOutline
-        else -> Icons.Rounded.SkipNext
+        MISSING_LOCATION_REASON -> LuxIcons.MapPin
+        "Không tìm thấy cột" -> LuxIcons.CircleHelp
+        "Bị cây hoặc vật cản che" -> LuxIcons.TriangleAlert
+        "Không tiếp cận được" -> LuxIcons.Lock
+        "Cột đã bị dỡ bỏ" -> LuxIcons.CircleAlert
+        else -> LuxIcons.ArrowRight
     }
 
 @Composable
@@ -175,7 +166,7 @@ private fun SheetOptionRow(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     iconTint: Color = MaterialTheme.colorScheme.primary,
-    trailing: ImageVector? = Icons.Rounded.ChevronRight,
+    trailing: ImageVector? = LuxIcons.ChevronRight,
 ) {
     Row(
         modifier =

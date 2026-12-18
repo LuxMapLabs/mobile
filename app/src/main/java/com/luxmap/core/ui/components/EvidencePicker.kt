@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddAPhoto
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.theme.Success600
+import com.luxmap.core.ui.icons.LuxIcons
 import java.io.File
 
 private val TileSize = 88.dp
@@ -95,7 +93,7 @@ private fun FilledTile(
             )
         }
         Icon(
-            imageVector = Icons.Rounded.CheckCircle,
+            imageVector = LuxIcons.CircleCheck,
             contentDescription = null,
             tint = Success600,
             modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.xs).size(18.dp),
@@ -132,7 +130,7 @@ private fun AddTile(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.AddAPhoto,
+            imageVector = LuxIcons.Camera,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
         )

@@ -56,6 +56,8 @@ class RealWorkOrderCompletionRepository
         override fun observeSubmissionError(workOrderId: String): Flow<String?> =
             dao.observeFailedSubmissionError(workOrderId)
 
+        override fun observeIsSyncing(workOrderId: String): Flow<Boolean> = dao.observeIsSyncing(workOrderId)
+
         override suspend fun captureEvidence(
             workOrderId: String,
             kind: EvidenceKind,

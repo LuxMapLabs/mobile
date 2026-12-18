@@ -69,13 +69,9 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Cột số 2, S1", useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Thông tin cột POLE-1").performClick()
-        composeRule.onNodeWithText("Cột số 2, S1").assertExists()
-        composeRule.onNodeWithText("Đèn LED, 100W × 2").assertExists()
+        composeRule.onNodeWithText("Thông số: Đèn LED, 100W × 2 · Nhạy cảm").assertExists()
         assertTrue(composeRule.onAllNodesWithText("Trước cổng trường").fetchSemanticsNodes().isNotEmpty())
-        composeRule.onNodeWithText("Đường đi").assertExists()
-        composeRule.onNodeWithText("Xem bản đồ").performClick()
+        composeRule.onNodeWithText("Bản đồ").performClick()
         assertEquals("POLE-1", mapped)
     }
 
@@ -276,8 +272,8 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("POLE-1").performClick()
         composeRule.onNodeWithText("Chụp ảnh").assertExists()
         composeRule.onNodeWithText("Quay video").assertExists()
-        composeRule.onNodeWithText("Ảnh từ thư viện").assertExists()
-        composeRule.onNodeWithText("Video từ thư viện").assertExists()
+        composeRule.onNodeWithText("Chọn ảnh từ thư viện").assertExists()
+        composeRule.onNodeWithText("Chọn video từ thư viện").assertExists()
     }
 
     @Test
@@ -337,7 +333,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
-        composeRule.onNodeWithText("Video từ thư viện").performClick()
+        composeRule.onNodeWithText("Chọn video từ thư viện").performClick()
         assertEquals(PoleVideoCaptureSource.GALLERY, capturedSource)
     }
 
@@ -691,7 +687,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-1").performClick()
-        composeRule.onNodeWithText("Ảnh từ thư viện").performClick()
+        composeRule.onNodeWithText("Chọn ảnh từ thư viện").performClick()
         assertEquals(PolePhotoCaptureSource.GALLERY, capturedSource)
     }
 

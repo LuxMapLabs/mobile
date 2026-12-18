@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ElectricBolt
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.map.data.CabinetMarker
 import com.luxmap.feature.map.data.PoleMarker
 import com.luxmap.feature.map.data.RoadSegmentLine
@@ -74,7 +74,7 @@ fun MapSearchResultsList(
             item { ResultGroupHeader(label = "Cột") }
             items(results.poles, key = { it.poleId }) { pole ->
                 ResultRow(
-                    icon = Icons.Rounded.Lightbulb,
+                    icon = LuxIcons.Lightbulb,
                     title = pole.displayCode,
                     subtitle = pole.lampState.label(),
                     onClick = { onPoleClick(pole) },

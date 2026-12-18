@@ -7,11 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +19,7 @@ import com.luxmap.core.theme.Dimens
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import com.luxmap.feature.workorder.repairfixture.data.FixtureField
 import com.luxmap.feature.workorder.ui.detail.sections.CountedSectionHeader
@@ -89,9 +85,9 @@ private fun FixturePoleRow(
         Icon(
             imageVector =
                 when {
-                    warning != null -> Icons.Outlined.ErrorOutline
-                    ready -> Icons.Outlined.TaskAlt
-                    else -> Icons.Outlined.RadioButtonUnchecked
+                    warning != null -> LuxIcons.CircleAlert
+                    ready -> LuxIcons.CircleCheck
+                    else -> LuxIcons.Clock
                 },
             contentDescription = null,
             tint =
@@ -118,7 +114,7 @@ private fun FixturePoleRow(
         }
         if (!locked) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                imageVector = LuxIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val STALE_AFTER: Duration = Duration.ofHours(24)
-private val NOTICE_TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+private val NOTICE_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm, dd/MM/yyyy")
 
 sealed interface GalleryTimeNotice {
     data object Missing : GalleryTimeNotice
@@ -34,7 +34,7 @@ internal fun galleryTimeNoticeMessage(
             "Không đọc được thời điểm chụp của $mediaLabel này. Chỉ dùng nếu $mediaLabel được chụp tại cột " +
                 "trong đợt khảo sát."
         is GalleryTimeNotice.Old ->
-            "$subject này chụp lúc ${NOTICE_TIME_FORMAT.format(notice.takenAt.atZone(zone))}, đã hơn 24 giờ. " +
-                "Chỉ dùng nếu đèn vẫn đang như lúc đó."
+            "$subject chụp lúc ${NOTICE_TIME_FORMAT.format(notice.takenAt.atZone(zone))}. " +
+                "Chỉ dùng nếu trạng thái đèn vẫn như lúc chụp."
     }
 }

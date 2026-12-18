@@ -16,15 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Help
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.WbIncandescent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,16 +41,22 @@ import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxActionPair
 import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxCard
-import com.luxmap.core.ui.components.LuxSecondaryButton
+import com.luxmap.core.ui.components.LuxOutlineButton
 import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.components.StatusBadge
+import com.luxmap.core.ui.icons.LuxIcons
 import java.io.File
 import kotlin.math.roundToInt
 
-private val STATUS_CHOICES = listOf(Observation.ON, Observation.OFF).map { LuxSegment(it, it.label, it.icon) }
+@Composable
+private fun rememberStatusChoices(): List<LuxSegment<Observation>> =
+    listOf(
+        LuxSegment(Observation.ON, Observation.ON.label, LuxIcons.Lightbulb),
+        LuxSegment(Observation.OFF, Observation.OFF.label, LuxIcons.LightbulbOff),
+    )
 
 @Composable
 internal fun SurveyConfirmationCard(
@@ -99,6 +98,7 @@ internal fun SurveyConfirmationCard(
                         StatusChoice(
                             key = row.localMediaId ?: row.poleId,
                             initial = (row.chosenStatus ?: seen).takeIf { it != Observation.UNSURE },
+                            showDiscrepancyHint = row.cvState != null && row.cvState != seen.wireValue,
                             retakeLabel = retakeLabel(row),
                             onConfirm = onConfirm,
                             onRetake = onRetake,
@@ -149,7 +149,7 @@ private fun SurveyPoleHeader(
                 StatusBadge(
                     text = "Lúc chụp: ${seen.label}",
                     colors = seen.condition.badgeColors(),
-                    icon = seen.icon,
+                    icon = seen.luxIcon(),
                 )
                 val (aiCondition, aiIcon) = aiLook(row.cvState)
                 StatusBadge(text = aiLabel(row), colors = aiCondition.badgeColors(), icon = aiIcon)
@@ -162,35 +162,34 @@ private fun SurveyPoleHeader(
 private fun StatusChoice(
     key: String,
     initial: Observation?,
+    showDiscrepancyHint: Boolean,
     retakeLabel: String,
     onConfirm: (status: Observation, note: String?) -> Unit,
     onRetake: () -> Unit,
 ) {
     var selected by rememberSaveable(key) { mutableStateOf(initial) }
-    var note by rememberSaveable(key) { mutableStateOf("") }
-    var writingNote by rememberSaveable(key) { mutableStateOf(false) }
-    Text(text = "Trạng thái đèn", style = MaterialTheme.typography.titleSmall)
-    LuxSegmented(segments = STATUS_CHOICES, selected = selected, onSelect = { selected = it })
-    if (writingNote) {
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Ghi chú (không bắt buộc)") },
-            modifier = Modifier.fillMaxWidth().testTag("confirm_note_$key"),
-        )
-    } else {
-        LuxTextButton(
-            text = "+ Thêm ghi chú",
-            onClick = { writingNote = true },
-            modifier = Modifier.testTag("add_note_$key"),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(text = "Trạng thái đèn", style = MaterialTheme.typography.titleSmall)
+        if (showDiscrepancyHint) {
+            Text(
+                text = "Kết quả lúc chụp và AI khác nhau",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
+    LuxSegmented(
+        segments = rememberStatusChoices(),
+        selected = selected,
+        onSelect = { selected = it },
+        branded = true,
+    )
     LuxActionPair(
-        secondary = { LuxSecondaryButton(text = retakeLabel, onClick = onRetake, modifier = it) },
+        secondary = { LuxOutlineButton(text = retakeLabel, onClick = onRetake, modifier = it) },
         primary = {
             PrimaryButton(
                 text = "Xác nhận",
-                onClick = { selected?.let { onConfirm(it, note.takeIf(String::isNotBlank)) } },
+                onClick = { selected?.let { onConfirm(it, null) } },
                 enabled = selected != null,
                 modifier = it,
             )
@@ -221,15 +220,17 @@ private fun ConfirmedRow(
             StatusBadge(
                 text = "Đã xác nhận: ${status.label}",
                 colors = status.condition.badgeColors(),
-                icon = Icons.Rounded.CheckCircle,
+                icon = LuxIcons.CircleCheck,
             )
         }
-        if (canEdit) LuxTextButton(text = "Đổi", onClick = onChange)
+        if (canEdit) {
+            LuxTextButton(text = "Sửa kết quả", leadingIcon = LuxIcons.Pencil, onClick = onChange)
+        }
     }
 }
 
 @Composable
-private fun MediaThumbnail(
+internal fun MediaThumbnail(
     row: PoleListRowState,
     canPlayVideo: Boolean,
     onRequestAuthorizationHeader: suspend () -> String?,
@@ -279,18 +280,20 @@ internal fun aiLabel(row: PoleListRowState): String {
         row.aiStatus == null -> "AI chưa có kết quả"
         row.cvState == "on" || row.cvState == "off" -> {
             val confidence = row.confidence?.let { " (${(it * 100).roundToInt()}%)" }.orEmpty()
-            "AI: ${cvStateLabel(row.cvState)}$confidence"
+            val shortState = if (row.cvState == "on") "Sáng" else "Tắt"
+            "AI: $shortState$confidence"
         }
         row.cvState == null -> "AI không đọc được $media"
         else -> "AI chưa kết luận được"
     }
 }
 
+@Composable
 private fun aiLook(cvState: String?): Pair<AssetCondition, ImageVector> =
     when (cvState) {
-        "on" -> AssetCondition.NORMAL to Icons.Rounded.WbIncandescent
-        "off" -> AssetCondition.OUT to Icons.Outlined.Lightbulb
-        else -> AssetCondition.UNKNOWN to Icons.Rounded.Help
+        "on" -> AssetCondition.NORMAL to LuxIcons.Lightbulb
+        "off" -> AssetCondition.OUT to LuxIcons.LightbulbOff
+        else -> AssetCondition.UNKNOWN to LuxIcons.CircleHelp
     }
 
 @Composable
@@ -347,8 +350,8 @@ internal fun SurveyEvidencePreview(
                     modifier = Modifier.fillMaxSize(),
                 )
                 Icon(
-                    imageVector = Icons.Rounded.OpenInFull,
-                    contentDescription = null,
+                    imageVector = LuxIcons.Maximize2,
+                    contentDescription = "Mở ảnh toàn màn hình",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier =
                         Modifier
@@ -383,7 +386,7 @@ internal fun SurveyEvidenceSheet(
         contentModifier = Modifier.testTag("survey_evidence_sheet"),
     ) {
         row.observation?.let {
-            StatusBadge(text = "Lúc chụp: ${it.label}", colors = it.condition.badgeColors(), icon = it.icon)
+            StatusBadge(text = "Lúc chụp: ${it.label}", colors = it.condition.badgeColors(), icon = it.luxIcon())
         }
         SurveyEvidencePreview(row, onRequestAuthorizationHeader, photoMaxHeight = SHEET_PHOTO_MAX_HEIGHT)
         row.lux?.let {
@@ -394,7 +397,7 @@ internal fun SurveyEvidenceSheet(
             )
         }
         if (canRetake) {
-            LuxSecondaryButton(text = retakeLabel(row), onClick = onRetake, modifier = Modifier.fillMaxWidth())
+            LuxOutlineButton(text = retakeLabel(row), onClick = onRetake, modifier = Modifier.fillMaxWidth())
         }
     }
 }

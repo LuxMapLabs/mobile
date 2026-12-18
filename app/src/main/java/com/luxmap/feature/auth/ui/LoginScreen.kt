@@ -27,12 +27,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
@@ -83,6 +79,7 @@ import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxHero
 import com.luxmap.core.ui.components.PrimaryButton
+import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.auth.data.LoginFailureReason
 
 // F01 Đăng nhập — chỉ 1 vai trò (Tổ khảo sát/sửa chữa), không có màn chọn vai trò (CLAUDE.md/A2).
@@ -224,7 +221,7 @@ internal fun LoginContent(
                 label = { Text("Tên đăng nhập hoặc email", style = MaterialTheme.typography.labelMedium) },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 placeholder = { Text("Tên đăng nhập hoặc email") },
-                leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                leadingIcon = { Icon(LuxIcons.UserRound, contentDescription = null) },
                 singleLine = true,
                 enabled = !isSubmitting,
                 shape = MaterialTheme.shapes.medium,
@@ -259,7 +256,7 @@ internal fun LoginContent(
                 label = { Text("Mật khẩu", style = MaterialTheme.typography.labelMedium) },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 placeholder = { Text("Nhập mật khẩu") },
-                leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                leadingIcon = { Icon(LuxIcons.Lock, contentDescription = null) },
                 singleLine = true,
                 enabled = !isSubmitting,
                 shape = MaterialTheme.shapes.medium,
@@ -328,7 +325,7 @@ internal fun LoginContent(
                 onClick = onLogin,
                 enabled = !isSubmitting,
                 isLoading = uiState is LoginUiState.LoggingIn,
-                trailingIcon = if (isSubmitting) null else Icons.AutoMirrored.Rounded.ArrowForward,
+                trailingIcon = if (isSubmitting) null else LuxIcons.ArrowRight,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -463,7 +460,7 @@ private fun LoginFieldError(message: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            imageVector = Icons.Outlined.ErrorOutline,
+            imageVector = LuxIcons.CircleAlert,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier.size(24.dp),

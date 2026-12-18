@@ -5,13 +5,12 @@ import android.media.MediaMetadataRetriever
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.icons.LuxIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -116,7 +116,7 @@ internal fun VideoFrameThumbnail(
             remoteFrameUrl = remoteFrameUrl,
             remoteFrameFailed = remoteFrameFailed,
         )
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .then(
@@ -128,14 +128,15 @@ internal fun VideoFrameThumbnail(
                 ).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
+        val isCompactThumbnail = maxWidth < 88.dp
         when (source) {
             VideoFrameSource.LOADING -> Unit
             VideoFrameSource.NONE ->
                 Icon(
-                    imageVector = Icons.Rounded.Videocam,
+                    imageVector = LuxIcons.Video,
                     contentDescription = contentDescription,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("video_frame_fallback"),
+                    modifier = Modifier.size(20.dp).testTag("video_frame_fallback"),
                 )
             VideoFrameSource.LOCAL ->
                 (localFrame as? LocalFrame.Found)?.let {
@@ -168,11 +169,27 @@ internal fun VideoFrameThumbnail(
                         .padding(4.dp)
                         .testTag("video_play_badge"),
             )
+        } else if (showsFrame && isCompactThumbnail) {
+            Icon(
+                imageVector = LuxIcons.Video,
+                contentDescription = null,
+                tint = Color.White,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(Spacing.xs)
+                        .background(LuxTheme.colors.overlayOnMedia, MaterialTheme.shapes.extraSmall)
+                        .padding(3.dp)
+                        .size(14.dp)
+                        .testTag("video_label"),
+            )
         } else if (showsFrame) {
             Text(
                 text = "Video",
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White,
+                maxLines = 1,
+                softWrap = false,
                 modifier =
                     Modifier
                         .align(Alignment.BottomStart)

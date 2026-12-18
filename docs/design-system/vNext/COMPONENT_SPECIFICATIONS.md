@@ -287,10 +287,12 @@ Nhãn loại lệnh **trung tính** (`kind.container` / `kind.content`) + icon t
 ### F3. `LuxLampIllustration`
 - **Mục đích:** minh hoạ phẳng cột đèn cho trạng thái rỗng/lỗi (`StateLayout` trong `LuxDataStates.kt`), kèm huy hiệu icon 40dp ở góc dưới phải. Trang trí thuần (`clearAndSetSemantics`), tiêu đề và nội dung vẫn là phần được TalkBack đọc.
 
-### F4. Trạng thái đang chọn mang thương hiệu (`branded`)
-- **Bottom Nav:** viên thuốc chỉ báo tab đang chọn là **Lumen**, icon trong đó `onLumen`, nhãn giữ `onSurface` (không dùng Lumen làm chữ).
-- **`LuxSegmented` / `LuxFilterChip`:** tham số `branded = true` cho mục đang chọn nền Lumen, chữ và dấu tick `onLumen`, viền `outline` giữ nguyên (3:1). Chỉ bật cho bộ lọc điều hướng (tab Sửa chữa/Kiểm tra ở Home, Tất cả/Chưa đọc ở Thông báo).
-- **Không bật** cho lựa chọn mang ý nghĩa nghiệp vụ (kết quả kiểm tra, Bật/Tắt của ảnh cột) vì nền vàng dễ bị đọc nhầm thành cảnh báo, và chưa bật cho chip bản đồ (T-09/T-10 chưa duyệt).
+### F4. Trạng thái đang chọn & đồng bộ nhận diện với Web (cập nhật 2026-12-18)
+- **Bottom Nav:** viên thuốc chỉ báo tab đang chọn dùng **Navy nhạt** (`primaryContainer = #E8EEF7` light / `Navy750` dark), icon & nhãn dùng `onPrimaryContainer` (`#1F3864` light / `Navy100` dark) để đồng nhất với `luxmap-web`.
+- **`PrimaryButton` & `BottomActionBar`:** toàn bộ nút nghiệp vụ chính dùng **Navy** (`primary`/`onPrimary`), hỗ trợ `leadingIcon` (20dp), `isLoading` (spinner bên trái) và `loadingText`; vàng **Lumen `#FFC44D`** chỉ giữ làm điểm nhấn minh họa (`LuxHero`, `LuxLampIllustration`).
+- **6 họ nút (`LuxButtons.kt`):** `PrimaryButton`, `LuxSecondaryButton` (`#F1F5F9` + viền `#E2E8F0`), `LuxOutlineButton` (trong suốt + viền `#CBD5E1`), `LuxTextButton` (Ghost), `LuxDestructiveButton` (`filled` / `soft` `#FEE2E2`/`#B91C1C` / outline), `LuxSuccessButton`.
+- **`LuxSegmented` / `LuxFilterChip`:** mục đang chọn dùng `primaryContainer` / `onPrimaryContainer` (`#E8EEF7` / `#1F3864`), giữ dấu tick Lucide `Check`.
+- **Bộ icon (`core/ui/icons/LuxIcons.kt`):** 32 icon Lucide v1.30.0 (nét 2dp, bo tròn) dạng VectorDrawable (`res/drawable/ic_lucide_*.xml`), không thêm thư viện ngoài.
 
 ## Mẫu bố cục chung (2026-12-16)
 

@@ -83,9 +83,18 @@ class WorkOrderMessagesTest {
     @Test
     fun `an assigned order past its scheduled date warns but can still be started`() {
         val result = messages(detail(woStatus = "assigned", scheduledDate = "2026-11-15"))
-        assertEquals("Đã quá lịch", result.prominent?.title)
+        assertEquals("Đã qua lịch", result.prominent?.title)
         assertEquals(WorkOrderMessageTone.WARNING, result.prominent?.tone)
-        assertEquals("Bạn vẫn bắt đầu được. Quản lý sẽ thấy phiếu này trễ lịch.", result.prominent?.body)
+        assertEquals("Bạn vẫn có thể bắt đầu.", result.prominent?.body)
+    }
+
+    @Test
+    fun `an assigned survey past its scheduled date uses the survey overdue banner`() {
+        val result =
+            messages(detail(woStatus = "assigned", scheduledDate = "2026-11-15").copy(taskKind = "survey"))
+        assertEquals("Đã qua lịch khảo sát", result.prominent?.title)
+        assertEquals(WorkOrderMessageTone.WARNING, result.prominent?.tone)
+        assertEquals("Bạn vẫn có thể bắt đầu.", result.prominent?.body)
     }
 
     @Test
@@ -134,8 +143,10 @@ class WorkOrderMessagesTest {
     fun `a synced or server done order only says it is waiting for review`() {
         val synced = messages(detail(woStatus = "in_progress"), submitted = true, syncStatus = SyncStatus.DONE)
         val done = messages(detail(woStatus = "done"))
-        assertEquals("Đang chờ Quản lý duyệt.", synced.prominent?.body)
-        assertEquals("Đang chờ Quản lý duyệt.", done.prominent?.body)
+        assertEquals("Đã gửi báo cáo chờ Quản lý duyệt", synced.prominent?.title)
+        assertEquals("Đã gửi báo cáo chờ Quản lý duyệt", done.prominent?.title)
+        assertNull(synced.prominent?.body)
+        assertNull(done.prominent?.body)
     }
 
     @Test
@@ -211,8 +222,8 @@ class WorkOrderMessagesTest {
             mapOf(
                 SyncStatus.QUEUED_OFFLINE to "Báo cáo đang chờ gửi",
                 SyncStatus.QUEUED_ONLINE to "Báo cáo đang chờ gửi",
-                SyncStatus.SYNCING to "Báo cáo đang chờ gửi",
-                SyncStatus.DONE to "Đã gửi báo cáo",
+                SyncStatus.SYNCING to "Đang đồng bộ báo cáo",
+                SyncStatus.DONE to "Đã gửi báo cáo chờ Quản lý duyệt",
                 SyncStatus.FAILED to "Báo cáo chưa gửi được",
                 SyncStatus.CONFLICT to "Báo cáo có xung đột",
             )
@@ -221,7 +232,7 @@ class WorkOrderMessagesTest {
                 val result = messages(detail(woStatus = "in_progress").copy(taskKind = kind), true, status)
                 assertEquals(title, result.prominent?.title)
                 assertEquals(title, submissionStatusText(status))
-                assertEquals(status == SyncStatus.DONE, result.prominent?.body == "Đang chờ Quản lý duyệt.")
+                assertEquals(status == SyncStatus.DONE, result.prominent?.body == null)
             }
         }
     }
@@ -231,7 +242,7 @@ class WorkOrderMessagesTest {
         val pending = messages(detail(woStatus = "in_progress"), submitted = true)
         assertEquals("Báo cáo đang chờ gửi", pending.prominent?.title)
         assertEquals("Báo cáo đang chờ gửi", submissionStatusText(null))
-        assertEquals("Đã gửi báo cáo", messages(detail(woStatus = "done")).prominent?.title)
+        assertEquals("Đã gửi báo cáo chờ Quản lý duyệt", messages(detail(woStatus = "done")).prominent?.title)
     }
 
     @Test
