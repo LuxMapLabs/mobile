@@ -589,7 +589,7 @@ class WorkOrderDetailViewModel
                             it.copy(
                                 justSubmitted = if (changed) false else it.justSubmitted,
                                 evidenceReconciliation = null,
-                                submitError = if (changed) null else "Phiếu đã thay đổi. Hãy tải lại và đối chiếu.",
+                                submitError = if (changed) null else "Lệnh đã thay đổi. Hãy tải lại và đối chiếu.",
                             )
                         }
                         if (changed) {

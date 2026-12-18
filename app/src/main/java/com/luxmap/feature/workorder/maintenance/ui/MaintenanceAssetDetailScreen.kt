@@ -242,7 +242,7 @@ private fun HistorySection(
 private fun RecordRow(record: MaintenanceRecord) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Text(text = DateFormatUtils.formatIsoInstant(record.performedAt), style = MaterialTheme.typography.labelLarge)
-        val meta = listOfNotNull(record.performedByName, record.workOrderId?.let { "Phiếu $it" })
+        val meta = listOfNotNull(record.performedByName, record.workOrderId?.let { "Lệnh $it" })
         if (meta.isNotEmpty()) {
             Text(
                 text = meta.joinToString(", "),

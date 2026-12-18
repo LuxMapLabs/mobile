@@ -60,7 +60,7 @@ class MaintenanceAssetDetailScreenTest {
         rule.onNodeWithText("Chi tiết IoT node").assertExists()
         listOf("Tủ chợ", "6 tháng", "Tình trạng: Sắp tới", "Lịch sử bảo dưỡng", "Vệ sinh node")
             .forEach { rule.onNodeWithText(it).performScrollTo().assertExists() }
-        rule.onNodeWithText("Kỹ sư A, Phiếu WO-0016").performScrollTo().assertExists()
+        rule.onNodeWithText("Kỹ sư A, Lệnh WO-0016").performScrollTo().assertExists()
     }
 
     @Test

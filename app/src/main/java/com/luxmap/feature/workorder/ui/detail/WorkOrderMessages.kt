@@ -72,7 +72,7 @@ fun workOrderMessages(
         candidates +=
             WorkOrderMessage(
                 title = "Đã quá lịch",
-                body = "Bạn vẫn làm và nộp báo cáo được. Quản lý sẽ thấy phiếu này trễ lịch.",
+                body = "Bạn vẫn làm và nộp báo cáo được. Quản lý sẽ thấy lệnh này trễ lịch.",
                 tone = WorkOrderMessageTone.WARNING,
             )
     }

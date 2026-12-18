@@ -28,6 +28,9 @@ class NotificationListViewModel
         private val _uiState = MutableStateFlow<NotificationListUiState>(NotificationListUiState.Loading)
         val uiState: StateFlow<NotificationListUiState> = _uiState.asStateFlow()
 
+        private val _isRefreshing = MutableStateFlow(false)
+        val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
         private val _navigate = MutableSharedFlow<NotificationNavigationEvent>(extraBufferCapacity = 1)
         val navigate: SharedFlow<NotificationNavigationEvent> = _navigate.asSharedFlow()
 
@@ -44,6 +47,11 @@ class NotificationListViewModel
         fun onRetry() {
             _uiState.value = NotificationListUiState.Loading
             load()
+        }
+
+        fun onRefresh() {
+            _isRefreshing.value = true
+            load(keepExistingOnError = true)
         }
 
         fun onMarkRead(notificationId: String) {
@@ -79,29 +87,39 @@ class NotificationListViewModel
             }
         }
 
-        private fun load() {
+        private fun load(keepExistingOnError: Boolean = false) {
             viewModelScope.launch {
-                repository.list().fold(
-                    onSuccess = { page ->
-                        _uiState.value =
-                            if (page.items.isEmpty()) {
-                                NotificationListUiState.Empty
-                            } else {
-                                NotificationListUiState.Success(
-                                    page.items.map { it.toRowState() },
-                                    total = page.total,
-                                    unreadCount = page.unreadCount,
-                                )
+                try {
+                    val previousFilter =
+                        (_uiState.value as? NotificationListUiState.Success)?.filter ?: NotificationFilter.ALL
+                    repository.list().fold(
+                        onSuccess = { page ->
+                            _uiState.value =
+                                if (page.items.isEmpty()) {
+                                    NotificationListUiState.Empty
+                                } else {
+                                    NotificationListUiState.Success(
+                                        page.items.map { it.toRowState() },
+                                        total = page.total,
+                                        unreadCount = page.unreadCount,
+                                        filter = previousFilter,
+                                    )
+                                }
+                        },
+                        onFailure = { e ->
+                            if (keepExistingOnError && _uiState.value is NotificationListUiState.Success) {
+                                return@fold
                             }
-                    },
-                    onFailure = { e ->
-                        _uiState.value =
-                            NotificationListUiState.Error(
-                                message = e.message ?: "Không tải được danh sách thông báo",
-                                isNetworkError = e is IOException,
-                            )
-                    },
-                )
+                            _uiState.value =
+                                NotificationListUiState.Error(
+                                    message = e.message ?: "Không tải được danh sách thông báo",
+                                    isNetworkError = e is IOException,
+                                )
+                        },
+                    )
+                } finally {
+                    _isRefreshing.value = false
+                }
             }
         }
 

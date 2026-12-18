@@ -162,7 +162,7 @@ class RealWorkOrderCompletionRepository
                 } catch (e: HttpException) {
                     return if (e.code() == 403 || e.code() == 404) {
                         EvidenceReconciliation.Blocked(
-                            "Bạn không còn quyền truy cập phiếu này. Bản lưu vẫn ở trên máy.",
+                            "Bạn không còn quyền truy cập lệnh này. Bản lưu vẫn ở trên máy.",
                         )
                     } else {
                         EvidenceReconciliation.Unavailable
@@ -205,7 +205,7 @@ class RealWorkOrderCompletionRepository
             }
             if (remote.woStatus != "in_progress" || "complete" !in remote.allowedActions) {
                 return EvidenceReconciliation.Blocked(
-                    "Phiếu trên máy chủ chưa cho phép nộp lại. Hãy đối chiếu bản lưu với Quản lý.",
+                    "Lệnh trên máy chủ chưa cho phép nộp lại. Hãy đối chiếu bản lưu với Quản lý.",
                     remote.toWorkOrderDetail(),
                 )
             }

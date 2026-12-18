@@ -62,7 +62,7 @@ fun LuxMeasureCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Đo lux (tuỳ chọn)",
+                text = "Đo lux (tùy chọn)",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),

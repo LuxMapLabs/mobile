@@ -223,4 +223,27 @@ class NotificationListViewModelTest {
                 assertEquals(true, (awaitItem() as NotificationListUiState.Error).isNetworkError)
             }
         }
+
+    @Test
+    fun `onRefresh preserves selected filter and keeps existing items if network fails`() =
+        runTest {
+            val repository = mockk<NotificationRepository>()
+            coEvery { repository.list() } returnsMany
+                listOf(
+                    Result.success(NotificationPage(listOf(item("NTF-1")), total = 1, unreadCount = 1)),
+                    Result.failure(java.io.IOException("offline")),
+                )
+            val vm = NotificationListViewModel(repository)
+            dispatcher.scheduler.advanceUntilIdle()
+            vm.onFilterSelected(NotificationFilter.UNREAD)
+
+            vm.onRefresh()
+            assertEquals(true, vm.isRefreshing.value)
+            dispatcher.scheduler.advanceUntilIdle()
+            assertEquals(false, vm.isRefreshing.value)
+
+            val success = vm.uiState.value as NotificationListUiState.Success
+            assertEquals(NotificationFilter.UNREAD, success.filter)
+            assertEquals(listOf("NTF-1"), success.items.map { it.notificationId })
+        }
 }

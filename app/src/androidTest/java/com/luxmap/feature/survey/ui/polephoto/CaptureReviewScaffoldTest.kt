@@ -119,7 +119,7 @@ class CaptureReviewScaffoldTest {
         composeRule.setContent {
             LuxMapTheme(forceDark = true) {
                 CaptureReviewPanel(
-                    luxStep = if (withLux) ({ Text("Đo lux (tuỳ chọn)") }) else null,
+                    luxStep = if (withLux) ({ Text("Đo lux (tùy chọn)") }) else null,
                     notices = if (withLux) null else ({ Text("Ảnh từ thư viện không đo lux được") }),
                     choices = { step -> ObservationActions(isSaving = false, onObserve = {}, stepNumber = step) },
                 )

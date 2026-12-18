@@ -1,14 +1,14 @@
 package com.luxmap.core.theme
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Assignment
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.HomeRepairService
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Schedule
@@ -166,7 +166,7 @@ fun WorkOrderStatus.label(): String =
 
 fun WorkOrderStatus.icon(): ImageVector =
     when (this) {
-        WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED -> Icons.Rounded.Assignment
+        WorkOrderStatus.OPEN, WorkOrderStatus.ASSIGNED -> Icons.AutoMirrored.Rounded.Assignment
         WorkOrderStatus.IN_PROGRESS -> Icons.Rounded.Autorenew
         WorkOrderStatus.DONE -> Icons.Rounded.CheckCircle
         WorkOrderStatus.VERIFIED -> Icons.Rounded.Verified
@@ -211,7 +211,7 @@ fun WorkOrderTaskKind.icon(): ImageVector =
         WorkOrderTaskKind.SURVEY -> Icons.Rounded.Videocam
         WorkOrderTaskKind.POLE_GPS_UPDATE -> Icons.Rounded.LocationOn
         WorkOrderTaskKind.MAINTENANCE -> Icons.Rounded.HomeRepairService
-        WorkOrderTaskKind.UNKNOWN -> Icons.Rounded.HelpOutline
+        WorkOrderTaskKind.UNKNOWN -> Icons.AutoMirrored.Rounded.HelpOutline
     }
 
 @Composable

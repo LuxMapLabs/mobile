@@ -316,8 +316,8 @@ class PoleGpsRepository
                                 kind = "observation",
                                 filePath = path,
                                 capturedAt = measurement.capturedAt,
-                                lat = checkNotNull(measurement.lat) { "Thiếu toạ độ ảnh cột. Hãy chụp lại." },
-                                lng = checkNotNull(measurement.lng) { "Thiếu toạ độ ảnh cột. Hãy chụp lại." },
+                                lat = checkNotNull(measurement.lat) { "Thiếu tọa độ ảnh cột. Hãy chụp lại." },
+                                lng = checkNotNull(measurement.lng) { "Thiếu tọa độ ảnh cột. Hãy chụp lại." },
                                 uploadStatus = "pending",
                                 poleId = measurement.poleId,
                             ).also { completionDao.insertEvidence(it) }

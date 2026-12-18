@@ -44,7 +44,7 @@ class LuxMeasureCardTest {
         var expanded = false
         show(LuxCardUiState.Collapsed, onExpand = { expanded = true })
 
-        composeRule.onNodeWithText("Đo lux (tuỳ chọn)").assertExists()
+        composeRule.onNodeWithText("Đo lux (tùy chọn)").assertExists()
         composeRule.onNodeWithText("Đo").performClick()
         assertTrue(expanded)
     }

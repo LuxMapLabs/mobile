@@ -54,6 +54,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -381,16 +382,20 @@ private fun GoogleSignInButton(
     onClick: () -> Unit,
     enabled: Boolean,
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val containerColor = if (isDark) Color(0xFF131314) else Color.White
+    val contentColor = if (isDark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)
+    val borderColor = if (isDark) Color(0xFF8E918F) else Color(0xFF747775)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.minTouchTarget),
         shape = CircleShape,
-        border = BorderStroke(1.dp, if (enabled) Color(0xFF747775) else MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, if (enabled) borderColor else MaterialTheme.colorScheme.outlineVariant),
         colors =
             ButtonDefaults.outlinedButtonColors(
-                containerColor = Color.White,
-                contentColor = Color(0xFF1F1F1F),
+                containerColor = containerColor,
+                contentColor = contentColor,
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
         contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),

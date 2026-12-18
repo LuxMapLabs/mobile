@@ -16,25 +16,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +45,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -60,6 +53,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -76,6 +70,7 @@ import com.luxmap.core.theme.AssetCondition
 import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
+import com.luxmap.core.ui.components.LuxBottomSheet
 import com.luxmap.core.ui.components.LuxLoadingRegion
 import com.luxmap.core.ui.components.LuxSectionHeader
 import com.luxmap.feature.map.data.GisMapBbox
@@ -176,7 +171,6 @@ private const val CLUSTER_MAX_SEVERITY_PROPERTY = "max_severity"
 private const val CLUSTER_MAX_ZOOM = 14
 private const val CLUSTER_RADIUS = 50
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
     initialFocusPoleId: String? = null,
@@ -763,17 +757,11 @@ fun MapScreen(
             }
 
             if (showLayerFilterSheet) {
-                ModalBottomSheet(
-                    onDismissRequest = { showLayerFilterSheet = false },
-                    sheetState = rememberModalBottomSheetState(),
+                LuxBottomSheet(
+                    title = "Hiển thị trên bản đồ",
+                    onDismiss = { showLayerFilterSheet = false },
                 ) {
-                    // Layer/display management, not a search filter (F12) — wording and layout
-                    // reflect that: a title, then two labeled groups separated by a light divider.
-                    // Plain Column (no LazyColumn/fillMaxHeight) so the sheet stays as short as its
-                    // content, it never forces itself to nearly full screen height.
-                    Column(modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
-                        Text(text = "Hiển thị trên bản đồ", style = MaterialTheme.typography.titleMedium)
-                        Spacer(modifier = Modifier.height(Spacing.md))
+                    Column {
                         LuxSectionHeader(title = "Lớp bản đồ")
                         MapLayerToggle(
                             showFixtures = showFixtures,

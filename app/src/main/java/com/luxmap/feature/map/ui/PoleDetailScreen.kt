@@ -268,7 +268,7 @@ private fun FixtureInfoSection(detail: PoleDetail) {
                 if (detail.lat != null && detail.lng != null) {
                     "%.5f° N\n%.5f° E".format(Locale.US, detail.lat, detail.lng)
                 } else {
-                    "Chưa có toạ độ"
+                    "Chưa có tọa độ"
                 },
         )
         SpecRow(label = "Lắp đặt", value = detail.installDate?.let { DateFormatUtils.formatPlainDate(it) } ?: "—")

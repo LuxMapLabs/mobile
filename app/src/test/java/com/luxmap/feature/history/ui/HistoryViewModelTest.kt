@@ -186,4 +186,25 @@ class HistoryViewModelTest {
         assertEquals(listOf("S1"), items.filteredBy(HistoryFilter.SURVEY).map { it.workOrderId })
         assertEquals(items, items.filteredBy(HistoryFilter.ALL))
     }
+
+    @Test
+    fun `pull refresh updates items and clears isRefreshing even on offline failure`() =
+        runTest {
+            val repository = mockk<HistoryRepository>()
+            every { repository.observeHistory() } returnsMany
+                listOf(
+                    flowOf(HistoryResult(listOf(item("WO-1")), isStale = false)),
+                    flow { throw IOException("offline") },
+                )
+            val viewModel = HistoryViewModel(repository)
+            runCurrent()
+            assertEquals(false, viewModel.isRefreshing.value)
+
+            viewModel.refresh()
+            assertEquals(true, viewModel.isRefreshing.value)
+            runCurrent()
+            assertEquals(false, viewModel.isRefreshing.value)
+            val shown = viewModel.uiState.value as HistoryUiState.Success
+            assertEquals(listOf("WO-1"), shown.items.map { it.workOrderId })
+        }
 }
