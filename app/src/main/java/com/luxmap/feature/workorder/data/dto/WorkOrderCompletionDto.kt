@@ -17,6 +17,8 @@ data class CompleteWorkOrderRequestDto(
 data class FaultOutcomeRequestDto(
     @SerialName("fault_id") val faultId: String,
     val outcome: String,
+    val diagnosis: String? = null,
+    @SerialName("diagnosis_note") val diagnosisNote: String? = null,
 )
 
 @Serializable

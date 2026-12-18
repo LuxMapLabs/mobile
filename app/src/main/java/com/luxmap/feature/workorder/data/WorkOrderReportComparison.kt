@@ -36,8 +36,30 @@ internal fun WorkOrderDetailDto.holdsReportOf(
         } catch (_: SerializationException) {
             return false
         }
-    return expected.size == faults.size && expected.map { it.faultId }.distinct().size == expected.size &&
-        expected.associate { it.faultId to it.outcome } == faults.associate { it.faultId to it.inspectionOutcome }
+    val outcomesMatch =
+        expected.size == faults.size && expected.map { it.faultId }.distinct().size == expected.size &&
+            expected.associate { it.faultId to it.outcome } == faults.associate { it.faultId to it.inspectionOutcome }
+    if (!outcomesMatch) return false
+    val expectedDiagnoses = expected.filter { it.diagnosis != null }
+    val relevantReports =
+        if (woStatus == "in_progress") {
+            val latestSupersededAt = inspectionReports.mapNotNull { it.supersededAt }.maxOrNull()
+            if (latestSupersededAt == null) {
+                emptyList()
+            } else {
+                inspectionReports.filter { it.supersededAt == latestSupersededAt }
+            }
+        } else {
+            inspectionReports.filter { it.status != "superseded" }
+        }
+    val reportsByFault = relevantReports.associateBy { it.faultId }
+    return relevantReports.size == expectedDiagnoses.size && reportsByFault.size == relevantReports.size &&
+        expectedDiagnoses.all { sent ->
+            val received = reportsByFault[sent.faultId]
+            received != null &&
+                received.diagnosis == sent.diagnosis &&
+                received.diagnosisNote.trim() == sent.diagnosisNote.orEmpty().trim()
+        }
 }
 
 internal fun CompletionSyncPayload.hasValidGpsSnapshot(): Boolean {

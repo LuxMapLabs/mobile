@@ -1,6 +1,7 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.core.ui.components.Requirement
+import com.luxmap.feature.workorder.data.MAX_DIAGNOSIS_NOTE_LENGTH
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
 import java.time.LocalDate
 
@@ -30,6 +31,14 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
         "repair" -> repairSubmitRequirements(noteValid)
         "inspection" -> {
             val missing = detail.faults.count { !faultOutcomes.containsKey(it.faultId) }
+            val electricalDecided = detail.faults.filter { faultRequiresDiagnosisNote(it) }
+            val missingDiagnosisNotes =
+                electricalDecided.count { faultDiagnosisNotes[it.faultId].orEmpty().trim().isEmpty() }
+            val tooLongDiagnosisNotes =
+                electricalDecided.count {
+                    faultDiagnosisNotes[it.faultId].orEmpty().trim().length > MAX_DIAGNOSIS_NOTE_LENGTH
+                }
+            val diagnosisNotesValid = missingDiagnosisNotes == 0 && tooLongDiagnosisNotes == 0
             listOfNotNull(
                 SubmitRequirement(
                     label = "Ghi chú kiểm tra tối thiểu 10 ký tự",
@@ -41,6 +50,16 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
                     met = missing == 0,
                     hint = "Còn $missing sự cố chưa có kết quả",
                 ).takeIf { detail.faults.isNotEmpty() },
+                SubmitRequirement(
+                    label = "Đủ ghi chú kết luận lỗi điện IoT",
+                    met = diagnosisNotesValid,
+                    hint =
+                        when {
+                            tooLongDiagnosisNotes > 0 ->
+                                "Ghi chú kết luận tối đa $MAX_DIAGNOSIS_NOTE_LENGTH ký tự"
+                            else -> "Còn $missingDiagnosisNotes lỗi điện IoT thiếu ghi chú kết luận"
+                        },
+                ).takeIf { electricalDecided.isNotEmpty() },
             )
         }
         "maintenance" -> {

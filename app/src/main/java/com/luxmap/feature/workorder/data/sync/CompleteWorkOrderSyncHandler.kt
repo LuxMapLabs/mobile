@@ -150,7 +150,15 @@ class CompleteWorkOrderSyncHandler
                         CompleteWorkOrderRequestDto(
                             reportNote = completion.reportNote,
                             materialsUsed = completion.materialsUsed,
-                            faultOutcomes = outcomes?.map { FaultOutcomeRequestDto(it.faultId, it.outcome) },
+                            faultOutcomes =
+                                outcomes?.map {
+                                    FaultOutcomeRequestDto(
+                                        faultId = it.faultId,
+                                        outcome = it.outcome,
+                                        diagnosis = it.diagnosis,
+                                        diagnosisNote = it.diagnosisNote?.trim()?.takeIf { note -> note.isNotEmpty() },
+                                    )
+                                },
                             poleLocations = payload.poleLocations,
                             performedAt = payload.performedAt,
                             fixtureChanges = payload.fixtureChanges,
@@ -185,6 +193,10 @@ class CompleteWorkOrderSyncHandler
                         repairFixtures.markServerErrors(payload.workOrderId, poleCode, error.poleIds())
                         dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
                         SyncOpResult.Failed(error.code)
+                    }
+                    e.code() == 409 && error?.code == FAULT_ADMIN_NO_RECIPIENT -> {
+                        dao.updateCompletionSubmitStatus(payload.workOrderId, "failed")
+                        SyncOpResult.Failed(FAULT_ADMIN_NO_RECIPIENT)
                     }
                     e.code() == 409 -> resolveConflict(payload, completion, error?.code)
                     e.code() in setOf(400, 403, 404) -> {
@@ -232,6 +244,8 @@ internal const val POLE_EVIDENCE_REQUIRED = "POLE_EVIDENCE_REQUIRED"
 internal const val FIXTURE_LABEL_REQUIRED = "FIXTURE_LABEL_REQUIRED"
 
 internal const val AFTER_EVIDENCE_REQUIRED = "AFTER_EVIDENCE_REQUIRED"
+
+internal const val FAULT_ADMIN_NO_RECIPIENT = "FAULT_ADMIN_NO_RECIPIENT"
 
 internal val FIXTURE_REPORT_ERRORS =
     setOf(

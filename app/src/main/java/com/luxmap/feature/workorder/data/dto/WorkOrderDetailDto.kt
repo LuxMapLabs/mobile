@@ -35,6 +35,7 @@ data class WorkOrderDetailDto(
     @SerialName("maintenance_ids") val maintenanceIds: List<String> = emptyList(),
     @SerialName("assigned_at") val assignedAt: String? = null,
     @SerialName("fixture_changes") val fixtureChanges: List<WorkOrderFixtureChangeDto> = emptyList(),
+    @SerialName("inspection_reports") val inspectionReports: List<IotInspectionReportDto> = emptyList(),
 )
 
 @Serializable
@@ -89,4 +90,28 @@ data class WorkOrderPoleLampReportDto(
 data class PoleCoordinateDto(
     val lat: Double,
     val lng: Double,
+)
+
+@Serializable
+data class IotInspectionReportDto(
+    @SerialName("report_id") val reportId: String,
+    @SerialName("work_order_id") val workOrderId: String,
+    @SerialName("fault_id") val faultId: String,
+    val revision: Int,
+    @SerialName("commune_id") val communeId: String,
+    val diagnosis: String,
+    @SerialName("diagnosis_note") val diagnosisNote: String,
+    val status: String,
+    @SerialName("reported_by") val reportedBy: String,
+    @SerialName("reported_at") val reportedAt: String,
+    @SerialName("server_id") val serverId: String? = null,
+    @SerialName("node_id") val nodeId: String? = null,
+    @SerialName("feeder_id") val feederId: String? = null,
+    @SerialName("cabinet_id") val cabinetId: String? = null,
+    @SerialName("anomaly_code") val anomalyCode: String,
+    @SerialName("superseded_at") val supersededAt: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
+    @SerialName("completed_by") val completedBy: String? = null,
+    @SerialName("completion_note") val completionNote: String? = null,
+    @SerialName("evidence_url") val evidenceUrl: String,
 )

@@ -1,5 +1,8 @@
 package com.luxmap.feature.workorder.ui.detail
 
+import com.luxmap.feature.workorder.data.DIAGNOSIS_CIRCUIT_FAULT
+import com.luxmap.feature.workorder.data.DIAGNOSIS_IOT_MEASUREMENT_FAULT
+
 fun faultTypeLabel(value: String): String =
     when (value) {
         "lamp_out" -> "Đèn tắt"
@@ -9,6 +12,7 @@ fun faultTypeLabel(value: String): String =
         "runtime_decline" -> "Suy giảm thời gian chiếu sáng"
         "no_light_output" -> "Mất tín hiệu ánh sáng"
         "voltage_anomaly" -> "Điện áp bất thường"
+        "current_anomaly" -> "Dòng điện bất thường"
         "iot_hardware_fault" -> "Lỗi phần cứng IoT"
         else -> value
     }
@@ -19,4 +23,23 @@ fun inspectionOutcomeLabel(value: String): String =
         "fault_absent" -> "Không phát hiện sự cố"
         "inconclusive" -> "Chưa xác định"
         else -> value
+    }
+
+fun inspectionDiagnosisLabel(diagnosis: String): String =
+    when (diagnosis) {
+        DIAGNOSIS_CIRCUIT_FAULT -> "Lỗi mạch thực tế"
+        DIAGNOSIS_IOT_MEASUREMENT_FAULT -> "IoT đo sai"
+        else -> diagnosis
+    }
+
+fun inspectionReportStatusLabel(
+    diagnosis: String,
+    status: String,
+): String =
+    when (status) {
+        "completed" -> "Admin đã hoàn thành"
+        "superseded" -> "Đã thay thế"
+        "reported" ->
+            if (diagnosis == DIAGNOSIS_IOT_MEASUREMENT_FAULT) "Đã báo Admin" else "Đã báo Quản lý"
+        else -> status
     }

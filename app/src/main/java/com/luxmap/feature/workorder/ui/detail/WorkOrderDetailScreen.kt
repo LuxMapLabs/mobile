@@ -98,10 +98,14 @@ import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.core.ui.icons.luxIcon
 import com.luxmap.feature.survey.ui.polephoto.SurveyProgress
+import com.luxmap.feature.workorder.data.DIAGNOSIS_CIRCUIT_FAULT
+import com.luxmap.feature.workorder.data.DIAGNOSIS_IOT_MEASUREMENT_FAULT
 import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
+import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
+import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
@@ -220,6 +224,7 @@ fun WorkOrderDetailRoute(
         },
         onReportNoteChanged = viewModel::onReportNoteChanged,
         onFaultOutcomeSelected = viewModel::onFaultOutcomeSelected,
+        onFaultDiagnosisNoteChanged = viewModel::onFaultDiagnosisNoteChanged,
         onSubmit = viewModel::submit,
         submitEvents = viewModel.submitEvents,
         onRequestCancellation = viewModel::requestCancellation,
@@ -339,6 +344,7 @@ fun WorkOrderDetailScreen(
     onReportNoteChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
     onSubmit: () -> Unit,
+    onFaultDiagnosisNoteChanged: (String, String) -> Unit = { _, _ -> },
     submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
     onRequestCancellation: (reason: String) -> Unit = {},
     onCaptureEvidence: () -> Unit,
@@ -496,6 +502,7 @@ fun WorkOrderDetailScreen(
                             onNavigateFault = onNavigateFault,
                             onReportNoteChanged = onReportNoteChanged,
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
+                            onFaultDiagnosisNoteChanged = onFaultDiagnosisNoteChanged,
                             onCaptureEvidence = onCaptureEvidence,
                             onCaptureBeforeEvidence = onCaptureBeforeEvidence,
                             onCaptureEvidenceForPole = onCaptureEvidenceForPole,
@@ -584,7 +591,13 @@ private fun submitSummaryRows(
     val primary = MaterialTheme.colorScheme.primary
     return if (kind == WorkOrderTaskKind.INSPECTION) {
         val outcomes = state.faultOutcomes.values
-        listOf(
+        val electricalDiagnoses =
+            state.detail.faults
+                .filter { it.isElectricalIot() }
+                .mapNotNull { electricalIotDiagnosisFor(state.faultOutcomes[it.faultId]) }
+        val circuitCount = electricalDiagnoses.count { it == DIAGNOSIS_CIRCUIT_FAULT }
+        val measurementCount = electricalDiagnoses.count { it == DIAGNOSIS_IOT_MEASUREMENT_FAULT }
+        listOfNotNull(
             SubmitSummaryRow(
                 LuxIcons.CircleAlert,
                 AssetCondition.OUT.badgeColors().text,
@@ -603,6 +616,18 @@ private fun submitSummaryRows(
                 "Chưa xác định",
                 outcomes.count { it == "inconclusive" }.toString(),
             ),
+            SubmitSummaryRow(
+                LuxIcons.TriangleAlert,
+                AssetCondition.OUT.badgeColors().text,
+                "Lỗi mạch thực tế",
+                circuitCount.toString(),
+            ).takeIf { circuitCount > 0 },
+            SubmitSummaryRow(
+                LuxIcons.Info,
+                AssetCondition.DIM.badgeColors().text,
+                "IoT đo sai (báo Admin)",
+                measurementCount.toString(),
+            ).takeIf { measurementCount > 0 },
             SubmitSummaryRow(
                 LuxIcons.Camera,
                 primary,
@@ -840,6 +865,7 @@ private fun WorkOrderDetailContent(
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onReportNoteChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
+    onFaultDiagnosisNoteChanged: (String, String) -> Unit = { _, _ -> },
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit = {},
     onCaptureEvidenceForPole: (String) -> Unit = {},
@@ -892,6 +918,7 @@ private fun WorkOrderDetailContent(
                         state.localCompletion
                             ?.takeIf { it.submitStatus in setOf("pending", "failed", "conflict") }
                             ?.reportNote,
+                    submissionError = state.submissionError,
                 )
             if (state.hasDraft && !hasActiveLocalCompletion && !state.justSubmitted) {
                 Row(
@@ -1030,6 +1057,8 @@ private fun WorkOrderDetailContent(
                 InspectionSection(
                     faults = detail.faults,
                     selectedOutcomes = state.faultOutcomes,
+                    diagnosisNotes = state.faultDiagnosisNotes,
+                    inspectionReports = detail.inspectionReports,
                     reportNote =
                         if (canComplete) {
                             state.reportNote
@@ -1042,6 +1071,7 @@ private fun WorkOrderDetailContent(
                     locked = state.isSubmitting,
                     onNavigateFault = onNavigateFault,
                     onFaultOutcomeSelected = onFaultOutcomeSelected,
+                    onFaultDiagnosisNoteChanged = onFaultDiagnosisNoteChanged,
                     onReportNoteChanged = onReportNoteChanged,
                     onOpenPoleOnMap = { poleId, lat, lng ->
                         onOpenMap(poleId, lat.takeIf { it != 0.0 }, lng.takeIf { it != 0.0 }, false)
@@ -1177,14 +1207,36 @@ private fun EvidenceReconciliationActions(
                             report.faultOutcomesJson?.let { Json.decodeFromString<List<FaultOutcome>>(it) }.orEmpty()
                         }.getOrDefault(emptyList())
                     }
-                outcomes.forEach { Text("${it.faultId} · ${inspectionOutcomeLabel(it.outcome)}") }
+                outcomes.forEach { outcome ->
+                    val summary =
+                        buildString {
+                            append("${outcome.faultId} · ${inspectionOutcomeLabel(outcome.outcome)}")
+                            outcome.diagnosis?.let { append(" · ${inspectionDiagnosisLabel(it)}") }
+                            outcome.diagnosisNote?.takeIf { it.isNotBlank() }?.let { append(" — $it") }
+                        }
+                    Text(summary)
+                }
             }
             result.remote?.let { remote ->
                 Text("Báo cáo trên máy chủ")
                 Text(remote.reportNote.orEmpty())
                 remote.materialsUsed?.let { Text(it) }
+                val activeByFault =
+                    remote.inspectionReports
+                        .filter { it.status != "superseded" }
+                        .associateBy { it.faultId }
                 remote.faults.forEach { fault ->
-                    fault.inspectionOutcome?.let { Text("${fault.faultId} · ${inspectionOutcomeLabel(it)}") }
+                    fault.inspectionOutcome?.let { outcome ->
+                        val report = activeByFault[fault.faultId]
+                        val summary =
+                            buildString {
+                                append("${fault.faultId} · ${inspectionOutcomeLabel(outcome)}")
+                                report?.let {
+                                    append(" · ${inspectionDiagnosisLabel(it.diagnosis)} — ${it.diagnosisNote}")
+                                }
+                            }
+                        Text(summary)
+                    }
                 }
             }
         }
