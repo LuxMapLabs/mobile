@@ -714,6 +714,7 @@ class WorkOrderDetailViewModel
                         reportNote = draft.reportNote,
                         materialsUsed = draft.materialsUsed,
                         faultOutcomes = draft.faultOutcomes,
+                        faultDiagnoses = draft.faultDiagnoses,
                         faultDiagnosisNotes = draft.faultDiagnosisNotes,
                         hasDraft = true,
                     )
@@ -757,6 +758,7 @@ class WorkOrderDetailViewModel
                             current.materialsUsed,
                             current.faultOutcomes,
                             current.faultDiagnosisNotes,
+                            current.faultDiagnoses,
                         ),
                     )
                     if (revision == draftRevision) draftDirty = false

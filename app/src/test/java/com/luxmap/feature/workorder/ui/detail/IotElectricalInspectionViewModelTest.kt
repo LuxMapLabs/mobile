@@ -1,9 +1,11 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.feature.workorder.data.IotInspectionReport
+import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.slot
@@ -128,6 +130,38 @@ class IotElectricalInspectionViewModelTest {
             assertNull(outcomes.getValue("FAULT-3").diagnosisNote)
             assertNull(outcomes.getValue("FAULT-4").diagnosis)
             assertNull(outcomes.getValue("FAULT-4").diagnosisNote)
+        }
+
+    @Test
+    fun `chosen diagnosis is saved in the draft and restored on reopen`() =
+        runTest {
+            val fixture = DetailViewModelFixture()
+            val detail = fixture.detail("inspection").copy(faults = listOf(electricalCircuitFault))
+            val vm = fixture.create(detail)
+            advanceUntilIdle()
+
+            vm.onFaultOutcomeSelected("FAULT-1", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-1", "iot_measurement_fault")
+            vm.onFaultDiagnosisNoteChanged("FAULT-1", "Đồng hồ đo bình thường")
+            advanceUntilIdle()
+
+            val saved =
+                WorkOrderDraft(
+                    reportNote = "",
+                    materialsUsed = "",
+                    faultOutcomes = mapOf("FAULT-1" to "fault_present"),
+                    faultDiagnosisNotes = mapOf("FAULT-1" to "Đồng hồ đo bình thường"),
+                    faultDiagnoses = mapOf("FAULT-1" to "iot_measurement_fault"),
+                )
+            coVerify { fixture.drafts.save("U", "W", saved) }
+
+            val reopened = DetailViewModelFixture()
+            coEvery { reopened.drafts.load("U", "W") } returns saved
+            val restored = reopened.create(detail)
+            advanceUntilIdle()
+
+            assertEquals(mapOf("FAULT-1" to "iot_measurement_fault"), restored.success.faultDiagnoses)
+            assertEquals("iot_measurement_fault", restored.success.electricalDiagnosisFor(electricalCircuitFault))
         }
 
     @Test
