@@ -405,10 +405,12 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun cancel_request_sits_next_to_start_in_one_bottom_bar_and_opens_the_reason_sheet() {
+    fun cancel_request_lives_in_the_top_bar_menu_and_opens_the_reason_sheet() {
         val detail = repairDetail(woStatus = "assigned", allowedActions = listOf("start", "request_cancellation"))
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
         composeRule.onNodeWithText("Bắt đầu").assertIsEnabled()
+        composeRule.onNodeWithText("Yêu cầu hủy").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Tùy chọn lệnh").performClick()
         composeRule.onNodeWithText("Yêu cầu hủy").performClick()
         composeRule.onNodeWithText("Yêu cầu hủy lệnh").assertExists()
     }
@@ -466,11 +468,11 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun a_done_work_order_with_no_allowed_actions_shows_the_disabled_submitted_hint() {
+    fun a_done_work_order_with_no_allowed_actions_shows_the_submitted_message_and_no_action() {
         val detail = repairDetail(woStatus = "done").copy(allowedActions = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail))
-        composeRule.onAllNodesWithText("Đã gửi báo cáo").onFirst().assertExists()
-        composeRule.onNodeWithText("Chờ Quản lý duyệt").assertExists()
+        composeRule.onNodeWithText("Đã gửi báo cáo chờ Quản lý duyệt").assertExists()
+        composeRule.onNodeWithText("Hoàn thành sửa chữa").assertDoesNotExist()
     }
 
     @Test
@@ -562,7 +564,7 @@ class WorkOrderDetailScreenTest {
         setContent(uiState = state)
 
         composeRule.onNodeWithText("Máy chủ đã có", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Hoàn thành lệnh").assertIsEnabled()
+        composeRule.onNodeWithText("Hoàn thành sửa chữa").assertIsEnabled()
     }
 
     @Test
@@ -587,7 +589,8 @@ class WorkOrderDetailScreenTest {
         val detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList())
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail), onCaptureEvidence = { captured++ })
         composeRule.onNodeWithContentDescription("Ảnh sau sửa chữa, bắt buộc").assertExists()
-        composeRule.onNodeWithText("Có ít nhất 1 ảnh sau sửa chữa").assertExists()
+        composeRule.onNodeWithText("Có ít nhất 1 ảnh sau sửa chữa").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Thêm ảnh sau sửa chữa").onFirst().assertExists()
         composeRule.onNodeWithText("Cần có ít nhất 1 ảnh sau sửa chữa").assertExists()
         composeRule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(1, captured)
@@ -689,7 +692,7 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun a_repair_already_submitted_locally_shows_a_locked_submitted_cta_instead_of_the_submit_button() {
+    fun a_repair_already_submitted_locally_shows_the_pending_message_instead_of_the_submit_button() {
         val detail = repairDetail(allowedActions = listOf("complete"))
         val completion =
             LocalWorkOrderCompletionEntity(
@@ -701,9 +704,9 @@ class WorkOrderDetailScreenTest {
                 submitStatus = "pending",
             )
         setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localCompletion = completion))
-        composeRule.onNodeWithText("Hoàn thành lệnh").assertDoesNotExist()
-        composeRule.onNode(hasText("Báo cáo đang chờ gửi") and hasClickAction()).assertExists().assertIsNotEnabled()
-        composeRule.onAllNodesWithText("Chờ đồng bộ", substring = true).onFirst().assertExists()
+        composeRule.onNodeWithText("Hoàn thành sửa chữa").assertDoesNotExist()
+        composeRule.onNodeWithText("Báo cáo đang chờ gửi").assertExists()
+        composeRule.onNode(hasText("Báo cáo đang chờ gửi") and hasClickAction()).assertDoesNotExist()
     }
 
     @Test
@@ -743,7 +746,10 @@ class WorkOrderDetailScreenTest {
         // A manager returning the order puts "complete" back in allowedActions while the OLD
         // completion row is still "synced" in Room - the CTA must unlock, not stay stuck on
         // "Da nop" forever.
-        val detail = repairDetail(allowedActions = listOf("complete")).copy(reviewNote = "Chụp lại ảnh rõ hơn")
+        val detail =
+            repairDetail(
+                allowedActions = listOf("complete"),
+            ).copy(reviewNote = "Chụp lại ảnh rõ hơn").copy(faults = emptyList())
         val completion =
             LocalWorkOrderCompletionEntity(
                 workOrderId = detail.workOrderId,
@@ -753,9 +759,17 @@ class WorkOrderDetailScreenTest {
                 clientOpId = "CLIENT-OP-1",
                 submitStatus = "synced",
             )
-        setContent(uiState = WorkOrderDetailUiState.Success(detail = detail, localCompletion = completion))
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = detail,
+                    localCompletion = completion,
+                    reportNote = "Đã chụp lại ảnh rõ hơn",
+                    serverAfterEvidenceCount = 1,
+                ),
+        )
         composeRule.onNodeWithText("Đã gửi", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Hoàn thành lệnh").assertExists()
+        composeRule.onNodeWithText("Hoàn thành sửa chữa").assertIsEnabled()
     }
 
     @Test
@@ -909,11 +923,10 @@ class WorkOrderDetailScreenTest {
                 poleReferences = listOf(PoleReference("P-1", 2, 10.0, 106.0, item)),
             ),
         )
-        composeRule.onNodeWithText("Cột số 2, S1", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Cạnh cầu", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("Đèn LED, 100W × 2", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Cột số 2, S1 · Đèn LED, 100W × 2", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Gần trường/cầu", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithText("GPS cũ: 10.000000, 106.000000").assertExists()
+        composeRule.onNodeWithText("GPS cũ", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("10.000000, 106.000000", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -925,7 +938,8 @@ class WorkOrderDetailScreenTest {
                     poleReferences = listOf(PoleReference("P-1", null, null, null)),
                 ),
         )
-        composeRule.onNodeWithText("GPS cũ: Chưa có").assertExists()
+        composeRule.onNodeWithText("GPS cũ", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Chưa có", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -1064,7 +1078,7 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
-    fun tapping_a_pole_row_opens_that_pole_on_the_map_not_the_measure_screen() {
+    fun view_map_on_a_pole_row_opens_that_pole_on_the_map_not_the_measure_screen() {
         var mappedId: String? = null
         var measuredId: String? = null
         setContent(
@@ -1076,7 +1090,10 @@ class WorkOrderDetailScreenTest {
             onOpenMap = { poleId, _, _, _ -> mappedId = poleId },
             onMeasurePole = { measuredId = it },
         )
-        composeRule.onNodeWithText("P-1").performScrollTo().performClick()
+        composeRule
+            .onNode(hasText("Xem bản đồ") and hasAnyAncestor(hasTestTag(poleGpsRowTag("P-1"))))
+            .performScrollTo()
+            .performClick()
         assertEquals("P-1", mappedId)
         assertEquals(null, measuredId)
     }
@@ -1131,7 +1148,7 @@ class WorkOrderDetailScreenTest {
                     poleMeasurements = listOf(measured("P-1"), measured("P-2")),
                 ),
         )
-        composeRule.onNodeWithText("Trạng thái đèn: Đèn tắt").assertExists()
+        composeRule.onAllNodesWithText("Đèn: Đèn tắt", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test
