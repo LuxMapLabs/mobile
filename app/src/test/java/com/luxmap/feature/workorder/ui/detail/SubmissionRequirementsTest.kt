@@ -135,7 +135,7 @@ class SubmissionRequirementsTest {
     }
 
     @Test
-    fun `electrical IoT faults require fault_present or fault_absent with diagnosis_note up to 2000 chars`() {
+    fun `electrical IoT fault_present needs a diagnosis and a note while fault_absent needs neither`() {
         val electrical1 =
             WorkOrderFaultDetail(
                 "F-1",
@@ -183,20 +183,33 @@ class SubmissionRequirementsTest {
                         "F-3" to "inconclusive",
                     ),
             )
-        assertFalse(base.canSubmit())
-        assertFalse(base.copy(faultDiagnosisNotes = mapOf("F-1" to "   ", "F-2" to "IoT đo sai")).canSubmit())
+        assertFalse(base.copy(faultDiagnosisNotes = mapOf("F-1" to "Đứt dây")).canSubmit())
+        val circuit = base.copy(faultDiagnoses = mapOf("F-1" to "circuit_fault"))
+        assertFalse(circuit.canSubmit())
+        assertFalse(circuit.copy(faultDiagnosisNotes = mapOf("F-1" to "   ")).canSubmit())
+        assertFalse(circuit.copy(faultDiagnosisNotes = mapOf("F-1" to "A".repeat(2001))).canSubmit())
         assertFalse(
-            base.copy(faultDiagnosisNotes = mapOf("F-1" to "A".repeat(2001), "F-2" to "IoT đo sai")).canSubmit(),
+            circuit.copy(
+                faultDiagnoses = mapOf("F-1" to "unknown"),
+                faultDiagnosisNotes = mapOf("F-1" to "Đứt dây"),
+            ).canSubmit(),
         )
         assertFalse(
-            base.copy(
+            circuit.copy(
                 faultOutcomes = mapOf("F-1" to "inconclusive", "F-2" to "fault_absent", "F-3" to "inconclusive"),
-                faultDiagnosisNotes = mapOf("F-2" to "IoT đo sai"),
+                faultDiagnosisNotes = mapOf("F-1" to "Đứt dây"),
+            ).canSubmit(),
+        )
+        assertTrue(circuit.copy(faultDiagnosisNotes = mapOf("F-1" to "  " + "A".repeat(2000) + "  ")).canSubmit())
+        assertTrue(
+            base.copy(
+                faultDiagnoses = mapOf("F-1" to "iot_measurement_fault"),
+                faultDiagnosisNotes = mapOf("F-1" to "Đồng hồ đối chiếu bình thường"),
             ).canSubmit(),
         )
         assertTrue(
             base.copy(
-                faultDiagnosisNotes = mapOf("F-1" to "  " + "A".repeat(2000) + "  ", "F-2" to "IoT đo sai"),
+                faultOutcomes = mapOf("F-1" to "fault_absent", "F-2" to "fault_absent", "F-3" to "inconclusive"),
             ).canSubmit(),
         )
     }

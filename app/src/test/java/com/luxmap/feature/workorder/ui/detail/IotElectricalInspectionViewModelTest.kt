@@ -48,6 +48,19 @@ class IotElectricalInspectionViewModelTest {
             iotAnomalyCode = "voltage_loss",
         )
 
+    private val electricalAbsentFault =
+        WorkOrderFaultDetail(
+            faultId = "FAULT-3",
+            poleId = null,
+            lat = 10.97,
+            lng = 106.49,
+            faultType = "current_anomaly",
+            faultStatus = "detected",
+            severity = "high",
+            inspectionOutcome = null,
+            iotAnomalyCode = "current_when_off",
+        )
+
     private val hardwareFault =
         WorkOrderFaultDetail(
             faultId = "FAULT-4",
@@ -62,7 +75,7 @@ class IotElectricalInspectionViewModelTest {
         )
 
     @Test
-    fun `submit maps diagnosis and trimmed diagnosis_note only for decisive electrical IoT faults`() =
+    fun `submit sends the chosen diagnosis only with fault_present for electrical IoT faults`() =
         runTest {
             val fixture = DetailViewModelFixture()
             val detail =
@@ -71,6 +84,7 @@ class IotElectricalInspectionViewModelTest {
                         listOf(
                             electricalCircuitFault,
                             electricalMeasurementFault,
+                            electricalAbsentFault,
                             hardwareFault,
                         ),
                 )
@@ -79,9 +93,15 @@ class IotElectricalInspectionViewModelTest {
 
             vm.onReportNoteChanged("Đã kiểm tra thực tế và đo đối chiếu tại tủ điện.")
             vm.onFaultOutcomeSelected("FAULT-1", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-1", "circuit_fault")
             vm.onFaultDiagnosisNoteChanged("FAULT-1", "  Đứt dây dẫn ngoài tuyến.  ")
-            vm.onFaultOutcomeSelected("FAULT-2", "fault_absent")
+            vm.onFaultOutcomeSelected("FAULT-2", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-2", "iot_measurement_fault")
             vm.onFaultDiagnosisNoteChanged("FAULT-2", "  Đồng hồ đối chiếu bình thường.  ")
+            vm.onFaultOutcomeSelected("FAULT-3", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-3", "circuit_fault")
+            vm.onFaultDiagnosisNoteChanged("FAULT-3", "Ghi chú cũ")
+            vm.onFaultOutcomeSelected("FAULT-3", "fault_absent")
             vm.onFaultOutcomeSelected("FAULT-4", "inconclusive")
 
             val outcomesSlot = slot<List<FaultOutcome>>()
@@ -101,7 +121,11 @@ class IotElectricalInspectionViewModelTest {
             assertEquals("circuit_fault", outcomes.getValue("FAULT-1").diagnosis)
             assertEquals("Đứt dây dẫn ngoài tuyến.", outcomes.getValue("FAULT-1").diagnosisNote)
             assertEquals("iot_measurement_fault", outcomes.getValue("FAULT-2").diagnosis)
+            assertEquals("fault_present", outcomes.getValue("FAULT-2").outcome)
             assertEquals("Đồng hồ đối chiếu bình thường.", outcomes.getValue("FAULT-2").diagnosisNote)
+            assertEquals("fault_absent", outcomes.getValue("FAULT-3").outcome)
+            assertNull(outcomes.getValue("FAULT-3").diagnosis)
+            assertNull(outcomes.getValue("FAULT-3").diagnosisNote)
             assertNull(outcomes.getValue("FAULT-4").diagnosis)
             assertNull(outcomes.getValue("FAULT-4").diagnosisNote)
         }

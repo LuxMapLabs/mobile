@@ -104,7 +104,6 @@ import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
-import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
 import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
@@ -592,10 +591,7 @@ private fun submitSummaryRows(
     return if (kind == WorkOrderTaskKind.INSPECTION) {
         val isElectricalIotOnly = state.detail.faults.isNotEmpty() && state.detail.faults.all { it.isElectricalIot() }
         val outcomes = state.faultOutcomes.values
-        val electricalDiagnoses =
-            state.detail.faults
-                .filter { it.isElectricalIot() }
-                .mapNotNull { electricalIotDiagnosisFor(state.faultOutcomes[it.faultId]) }
+        val electricalDiagnoses = state.detail.faults.mapNotNull { state.electricalDiagnosisFor(it) }
         val circuitCount = electricalDiagnoses.count { it == DIAGNOSIS_CIRCUIT_FAULT }
         val measurementCount = electricalDiagnoses.count { it == DIAGNOSIS_IOT_MEASUREMENT_FAULT }
         listOfNotNull(
@@ -1060,6 +1056,7 @@ private fun WorkOrderDetailContent(
                 InspectionSection(
                     faults = detail.faults,
                     selectedOutcomes = state.faultOutcomes,
+                    diagnoses = state.faultDiagnoses,
                     diagnosisNotes = state.faultDiagnosisNotes,
                     inspectionReports = detail.inspectionReports,
                     reportNote =

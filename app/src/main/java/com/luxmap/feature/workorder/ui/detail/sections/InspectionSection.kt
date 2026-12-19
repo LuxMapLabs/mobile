@@ -34,10 +34,10 @@ import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.data.DIAGNOSIS_CIRCUIT_FAULT
 import com.luxmap.feature.workorder.data.DIAGNOSIS_IOT_MEASUREMENT_FAULT
+import com.luxmap.feature.workorder.data.ELECTRICAL_IOT_DIAGNOSES
 import com.luxmap.feature.workorder.data.IotInspectionReport
 import com.luxmap.feature.workorder.data.MAX_DIAGNOSIS_NOTE_LENGTH
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
-import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.ui.detail.faultTypeLabel
@@ -61,6 +61,7 @@ private val ELECTRICAL_IOT_OUTCOME_SEGMENTS =
 internal fun InspectionSection(
     faults: List<WorkOrderFaultDetail>,
     selectedOutcomes: Map<String, String>,
+    diagnoses: Map<String, String> = emptyMap(),
     diagnosisNotes: Map<String, String> = emptyMap(),
     inspectionReports: List<IotInspectionReport> = emptyList(),
     reportNote: String,
@@ -90,7 +91,8 @@ internal fun InspectionSection(
             if (editable) {
                 val outcome = selectedOutcomes[fault.faultId] ?: return@count false
                 if (fault.isElectricalIot()) {
-                    electricalIotDiagnosisFor(outcome) != null &&
+                    outcome == "fault_absent" ||
+                        outcome == "fault_present" && diagnoses[fault.faultId] in ELECTRICAL_IOT_DIAGNOSES &&
                         diagnosisNotes[fault.faultId].orEmpty().trim().length in 1..MAX_DIAGNOSIS_NOTE_LENGTH
                 } else {
                     true
@@ -123,7 +125,11 @@ internal fun InspectionSection(
                     val isElectrical = fault.isElectricalIot()
                     val selectedOutcome =
                         selectedOutcomes[fault.faultId]?.takeIf {
-                            !isElectrical || electricalIotDiagnosisFor(it) != null
+                            !isElectrical || it == "fault_present" || it == "fault_absent"
+                        }
+                    val diagnosis =
+                        diagnoses[fault.faultId]?.takeIf {
+                            selectedOutcome == "fault_present" && it in ELECTRICAL_IOT_DIAGNOSES
                         }
                     FaultFooter {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -138,9 +144,9 @@ internal fun InspectionSection(
                                             (fault.poleId?.let { poleCodes[it] ?: it }).orEmpty()
                                     },
                             )
-                            if (isElectrical && selectedOutcome != null) {
+                            if (isElectrical && diagnosis != null) {
                                 ElectricalDiagnosisEditor(
-                                    outcome = selectedOutcome,
+                                    diagnosis = diagnosis,
                                     note = diagnosisNotes[fault.faultId].orEmpty(),
                                     onNoteChanged = { onFaultDiagnosisNoteChanged(fault.faultId, it) },
                                     locked = locked,
@@ -223,12 +229,11 @@ internal fun InspectionSection(
 
 @Composable
 private fun ElectricalDiagnosisEditor(
-    outcome: String,
+    diagnosis: String,
     note: String,
     onNoteChanged: (String) -> Unit,
     locked: Boolean,
 ) {
-    val diagnosis = electricalIotDiagnosisFor(outcome) ?: return
     val focusManager = LocalFocusManager.current
     val trimmedLength = note.trim().length
     val isTooLong = trimmedLength > MAX_DIAGNOSIS_NOTE_LENGTH

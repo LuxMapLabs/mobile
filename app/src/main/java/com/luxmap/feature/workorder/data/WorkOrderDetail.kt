@@ -123,16 +123,10 @@ val ELECTRICAL_IOT_ANOMALY_CODES: Set<String> =
 
 const val DIAGNOSIS_CIRCUIT_FAULT = "circuit_fault"
 const val DIAGNOSIS_IOT_MEASUREMENT_FAULT = "iot_measurement_fault"
+val ELECTRICAL_IOT_DIAGNOSES: Set<String> = setOf(DIAGNOSIS_CIRCUIT_FAULT, DIAGNOSIS_IOT_MEASUREMENT_FAULT)
 const val MAX_DIAGNOSIS_NOTE_LENGTH = 2000
 
 fun WorkOrderFaultDetail.isElectricalIot(): Boolean = iotAnomalyCode in ELECTRICAL_IOT_ANOMALY_CODES
-
-fun electricalIotDiagnosisFor(outcome: String?): String? =
-    when (outcome) {
-        "fault_present" -> DIAGNOSIS_CIRCUIT_FAULT
-        "fault_absent" -> DIAGNOSIS_IOT_MEASUREMENT_FAULT
-        else -> null
-    }
 
 fun WorkOrderFaultDetail.hasLocation(): Boolean = lat != 0.0 || lng != 0.0
 

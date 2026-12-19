@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.luxmap.core.network.ConnectivityObserver
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.survey.data.PoleListRepository
+import com.luxmap.feature.workorder.data.ELECTRICAL_IOT_DIAGNOSES
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderCompletionRepository
 import com.luxmap.feature.workorder.data.WorkOrderDetail
@@ -14,8 +15,6 @@ import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
-import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
-import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.observationPoleIds
@@ -379,6 +378,10 @@ class WorkOrderDetailViewModel
                                         reportNote = restoredDraft.reportNote,
                                         materialsUsed = restoredDraft.materialsUsed.orEmpty(),
                                         faultOutcomes = outcomes.associate { it.faultId to it.outcome },
+                                        faultDiagnoses =
+                                            outcomes.mapNotNull { outcome ->
+                                                outcome.diagnosis?.let { outcome.faultId to it }
+                                            }.toMap(),
                                         faultDiagnosisNotes =
                                             outcomes.mapNotNull { outcome ->
                                                 outcome.diagnosisNote?.let { outcome.faultId to it }
@@ -444,6 +447,18 @@ class WorkOrderDetailViewModel
             scheduleDraftSave()
         }
 
+        fun onFaultDiagnosisSelected(
+            faultId: String,
+            diagnosis: String,
+        ) {
+            if ((_uiState.value as? WorkOrderDetailUiState.Success)?.isSubmitting == true) return
+            if (diagnosis !in ELECTRICAL_IOT_DIAGNOSES) return
+            updateSuccess { it.copy(faultDiagnoses = it.faultDiagnoses + (faultId to diagnosis)) }
+            draftDirty = true
+            draftRevision++
+            scheduleDraftSave()
+        }
+
         fun onFaultDiagnosisNoteChanged(
             faultId: String,
             value: String,
@@ -474,8 +489,7 @@ class WorkOrderDetailViewModel
                         if (current.detail.taskKind == "inspection" && current.detail.faults.isNotEmpty()) {
                             current.detail.faults.map { fault ->
                                 val outcome = current.faultOutcomes.getValue(fault.faultId)
-                                val diagnosis =
-                                    if (fault.isElectricalIot()) electricalIotDiagnosisFor(outcome) else null
+                                val diagnosis = current.electricalDiagnosisFor(fault)
                                 val diagnosisNote =
                                     if (diagnosis != null) {
                                         current.faultDiagnosisNotes[fault.faultId].orEmpty().trim()
