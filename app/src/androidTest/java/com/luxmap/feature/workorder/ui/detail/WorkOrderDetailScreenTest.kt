@@ -122,6 +122,19 @@ private fun fault(
     inspectionOutcome = null,
 )
 
+private fun electricalFault() =
+    WorkOrderFaultDetail(
+        faultId = "FAULT-E",
+        poleId = null,
+        lat = 10.0,
+        lng = 106.0,
+        faultType = "current_anomaly",
+        faultStatus = "detected",
+        severity = "high",
+        inspectionOutcome = null,
+        iotAnomalyCode = "current_drop",
+    )
+
 class WorkOrderDetailScreenTest {
     @get:Rule val composeRule = createComposeRule()
 
@@ -138,6 +151,7 @@ class WorkOrderDetailScreenTest {
         onNavigateFault: (Double, Double) -> Unit = { _, _ -> },
         onReportNoteChanged: (String) -> Unit = {},
         onFaultOutcomeSelected: (String, String) -> Unit = { _, _ -> },
+        onFaultDiagnosisSelected: (String, String) -> Unit = { _, _ -> },
         onSubmit: () -> Unit = {},
         submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
         onOpenMap: (String, Double?, Double?, Boolean) -> Unit = { _, _, _, _ -> },
@@ -175,6 +189,7 @@ class WorkOrderDetailScreenTest {
                             onNavigateFault = onNavigateFault,
                             onReportNoteChanged = onReportNoteChanged,
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
+                            onFaultDiagnosisSelected = onFaultDiagnosisSelected,
                             onSubmit = onSubmit,
                             submitEvents = submitEvents,
                             onOpenMap = onOpenMap,
@@ -769,6 +784,55 @@ class WorkOrderDetailScreenTest {
         )
         composeRule.onAllNodesWithText("Không có")[1].performScrollTo().performClick()
         assertEquals("FAULT-2" to "fault_absent", picked)
+    }
+
+    @Test
+    fun an_electrical_iot_fault_present_asks_for_a_diagnosis_before_the_note() {
+        var picked: Pair<String, String>? = null
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = inspectionDetail(listOf(electricalFault())),
+                    faultOutcomes = mapOf("FAULT-E" to "fault_present"),
+                ),
+            onFaultDiagnosisSelected = { faultId, diagnosis -> picked = faultId to diagnosis },
+        )
+        composeRule.onNodeWithText("Nguyên nhân", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Lỗi mạch").assertExists()
+        composeRule.onNodeWithText("Ghi chú kết luận", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("IoT đo sai").performScrollTo().performClick()
+        assertEquals("FAULT-E" to "iot_measurement_fault", picked)
+    }
+
+    @Test
+    fun a_chosen_diagnosis_shows_the_shared_note_field_with_its_recipients() {
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = inspectionDetail(listOf(electricalFault())),
+                    faultOutcomes = mapOf("FAULT-E" to "fault_present"),
+                    faultDiagnoses = mapOf("FAULT-E" to "iot_measurement_fault"),
+                ),
+        )
+        composeRule.onNodeWithText("Ghi chú kết luận", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Báo cáo gửi Quản lý và Admin").assertExists()
+        composeRule.onNodeWithText("0/2000 ký tự").assertExists()
+    }
+
+    @Test
+    fun an_electrical_iot_fault_marked_absent_needs_no_diagnosis_or_note() {
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = inspectionDetail(listOf(electricalFault())),
+                    faultOutcomes = mapOf("FAULT-E" to "fault_absent"),
+                    faultDiagnoses = mapOf("FAULT-E" to "circuit_fault"),
+                    faultDiagnosisNotes = mapOf("FAULT-E" to "Ghi chú cũ"),
+                ),
+        )
+        composeRule.onNodeWithText("Nguyên nhân", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Ghi chú kết luận", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Chưa rõ").assertDoesNotExist()
     }
 
     @Test

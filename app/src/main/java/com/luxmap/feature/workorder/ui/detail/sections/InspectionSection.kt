@@ -8,18 +8,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.AssetCondition
@@ -51,6 +46,12 @@ private val OUTCOME_SEGMENTS =
         LuxSegment("inconclusive", "Chưa rõ"),
     )
 
+private val DIAGNOSIS_SEGMENTS =
+    listOf(
+        LuxSegment(DIAGNOSIS_CIRCUIT_FAULT, "Lỗi mạch"),
+        LuxSegment(DIAGNOSIS_IOT_MEASUREMENT_FAULT, "IoT đo sai"),
+    )
+
 private val ELECTRICAL_IOT_OUTCOME_SEGMENTS =
     listOf(
         LuxSegment("fault_present", "Có sự cố"),
@@ -69,6 +70,7 @@ internal fun InspectionSection(
     locked: Boolean,
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onFaultOutcomeSelected: (faultId: String, outcome: String) -> Unit,
+    onFaultDiagnosisSelected: (faultId: String, diagnosis: String) -> Unit = { _, _ -> },
     onFaultDiagnosisNoteChanged: (faultId: String, value: String) -> Unit = { _, _ -> },
     onReportNoteChanged: (String) -> Unit,
     onOpenPoleOnMap: ((poleId: String, lat: Double, lng: Double) -> Unit)? = null,
@@ -131,23 +133,23 @@ internal fun InspectionSection(
                         diagnoses[fault.faultId]?.takeIf {
                             selectedOutcome == "fault_present" && it in ELECTRICAL_IOT_DIAGNOSES
                         }
+                    val faultLabel =
+                        "${faultTypeLabel(fault.faultType)} " + (fault.poleId?.let { poleCodes[it] ?: it }).orEmpty()
                     FaultFooter {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             LuxSegmented(
                                 segments = if (isElectrical) ELECTRICAL_IOT_OUTCOME_SEGMENTS else OUTCOME_SEGMENTS,
                                 selected = selectedOutcome,
                                 onSelect = { outcome -> onFaultOutcomeSelected(fault.faultId, outcome) },
                                 enabled = !locked,
-                                modifier =
-                                    Modifier.semantics {
-                                        contentDescription = "Kết quả kiểm tra ${faultTypeLabel(fault.faultType)} " +
-                                            (fault.poleId?.let { poleCodes[it] ?: it }).orEmpty()
-                                    },
+                                modifier = Modifier.semantics { contentDescription = "Kết quả kiểm tra $faultLabel" },
                             )
-                            if (isElectrical && diagnosis != null) {
+                            if (isElectrical && selectedOutcome == "fault_present") {
                                 ElectricalDiagnosisEditor(
+                                    faultLabel = faultLabel,
                                     diagnosis = diagnosis,
                                     note = diagnosisNotes[fault.faultId].orEmpty(),
+                                    onDiagnosisSelected = { onFaultDiagnosisSelected(fault.faultId, it) },
                                     onNoteChanged = { onFaultDiagnosisNoteChanged(fault.faultId, it) },
                                     locked = locked,
                                 )
@@ -229,54 +231,46 @@ internal fun InspectionSection(
 
 @Composable
 private fun ElectricalDiagnosisEditor(
-    diagnosis: String,
+    faultLabel: String,
+    diagnosis: String?,
     note: String,
+    onDiagnosisSelected: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
     locked: Boolean,
 ) {
-    val focusManager = LocalFocusManager.current
-    val trimmedLength = note.trim().length
-    val isTooLong = trimmedLength > MAX_DIAGNOSIS_NOTE_LENGTH
-    val caption =
-        if (diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
-            "Kết luận: Lỗi mạch thực tế — gửi báo cáo Quản lý"
-        } else {
-            "Kết luận: IoT đo sai — gửi báo cáo Quản lý và Admin"
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            CompletionFieldHeader(title = "Nguyên nhân", required = true)
+            LuxSegmented(
+                segments = DIAGNOSIS_SEGMENTS,
+                selected = diagnosis,
+                onSelect = onDiagnosisSelected,
+                enabled = !locked,
+                modifier = Modifier.semantics { contentDescription = "Nguyên nhân $faultLabel" },
+            )
         }
-    val placeholder =
-        if (diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
-            "VD: Đường dây bị đứt tại tủ điện, cần sửa chữa"
-        } else {
-            "VD: Đồng hồ đối chiếu đo bình thường nhưng cảm biến báo lệch"
-        }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(
-            text = caption,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        OutlinedTextField(
-            value = note,
-            onValueChange = onNoteChanged,
-            label = { Text("Ghi chú kết luận *") },
-            placeholder = { Text(placeholder) },
-            enabled = !locked,
-            isError = isTooLong,
-            minLines = 2,
-            maxLines = 4,
-            supportingText = {
-                val hint =
-                    if (isTooLong) {
-                        "Vượt quá $MAX_DIAGNOSIS_NOTE_LENGTH ký tự ($trimmedLength/$MAX_DIAGNOSIS_NOTE_LENGTH)"
+        if (diagnosis != null) {
+            ReportNoteField(
+                title = "Ghi chú kết luận",
+                value = note,
+                onValueChange = onNoteChanged,
+                placeholder =
+                    if (diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
+                        "VD: Đường dây bị đứt tại tủ điện, cần sửa chữa"
                     } else {
-                        "Bắt buộc · $trimmedLength/$MAX_DIAGNOSIS_NOTE_LENGTH ký tự"
-                    }
-                Text(hint)
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
+                        "VD: Đồng hồ đối chiếu đo bình thường nhưng cảm biến báo lệch"
+                    },
+                locked = locked,
+                maxLength = MAX_DIAGNOSIS_NOTE_LENGTH,
+                minLength = 1,
+                description =
+                    if (diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
+                        "Báo cáo gửi Quản lý"
+                    } else {
+                        "Báo cáo gửi Quản lý và Admin"
+                    },
+            )
+        }
     }
 }
 
