@@ -1,5 +1,6 @@
 package com.luxmap.feature.workorder.data.sync
 
+import com.luxmap.feature.workorder.data.DIAGNOSIS_IOT_MEASUREMENT_FAULT
 import com.luxmap.feature.workorder.data.dto.FixtureChangeRequestDto
 import com.luxmap.feature.workorder.data.dto.PoleLocationRequestDto
 import kotlinx.serialization.SerialName
@@ -12,6 +13,14 @@ data class FaultOutcome(
     val diagnosis: String? = null,
     @SerialName("diagnosis_note") val diagnosisNote: String? = null,
 )
+
+internal fun FaultOutcome.forCurrentContract(): FaultOutcome =
+    when {
+        outcome == "fault_absent" && diagnosis == DIAGNOSIS_IOT_MEASUREMENT_FAULT -> copy(outcome = "fault_present")
+        outcome != "fault_present" && (diagnosis != null || diagnosisNote != null) ->
+            copy(diagnosis = null, diagnosisNote = null)
+        else -> this
+    }
 
 @Serializable
 data class EvidenceSyncPayload(

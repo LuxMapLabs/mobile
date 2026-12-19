@@ -16,6 +16,7 @@ import com.luxmap.feature.workorder.data.WorkOrderDraftRepository
 import com.luxmap.feature.workorder.data.WorkOrderEvidenceRepository
 import com.luxmap.feature.workorder.data.dto.EvidenceItemDto
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import com.luxmap.feature.workorder.data.sync.forCurrentContract
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.polegps.data.observationPoleIds
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
@@ -373,7 +374,7 @@ class WorkOrderDetailViewModel
                                     val outcomes =
                                         restoredDraft.faultOutcomesJson?.let {
                                             Json.decodeFromString<List<FaultOutcome>>(it)
-                                        }.orEmpty()
+                                        }.orEmpty().map { it.forCurrentContract() }
                                     next.copy(
                                         reportNote = restoredDraft.reportNote,
                                         materialsUsed = restoredDraft.materialsUsed.orEmpty(),

@@ -777,7 +777,7 @@ class CompleteWorkOrderSyncHandlerTest {
         }
 
     @Test
-    fun `electrical IoT completion sends diagnosis and diagnosis_note per fault`() =
+    fun `electrical IoT completion sends diagnosis only with fault_present and upgrades the legacy pair`() =
         runTest {
             val api = mockk<WorkOrdersApi>()
             coEvery { api.detail("WO-1") } returns detailDto().copy(taskKind = "inspection", woStatus = "in_progress")
@@ -787,8 +787,10 @@ class CompleteWorkOrderSyncHandlerTest {
             val outcomes =
                 listOf(
                     FaultOutcome("F-1", "fault_present", "circuit_fault", "  Đứt dây nguồn.  "),
-                    FaultOutcome("F-2", "fault_absent", "iot_measurement_fault", "INA226 đo lệch."),
+                    FaultOutcome("F-2", "fault_present", "iot_measurement_fault", "INA226 đo lệch."),
                     FaultOutcome("F-3", "inconclusive"),
+                    FaultOutcome("F-4", "fault_absent", "iot_measurement_fault", "Bản cũ: IoT đo sai."),
+                    FaultOutcome("F-5", "fault_absent", null, "Ghi chú thừa"),
                 )
             coEvery { dao.completionByWorkOrderId("WO-1") } returns
                 completion().copy(faultOutcomesJson = Json.encodeToString(outcomes))
@@ -799,13 +801,72 @@ class CompleteWorkOrderSyncHandlerTest {
 
             assertEquals(SyncOpResult.Done, result)
             val sent = bodySlot.captured.faultOutcomes.orEmpty()
-            assertEquals(3, sent.size)
+            assertEquals(5, sent.size)
             assertEquals("circuit_fault", sent[0].diagnosis)
             assertEquals("Đứt dây nguồn.", sent[0].diagnosisNote)
             assertEquals("iot_measurement_fault", sent[1].diagnosis)
             assertEquals("INA226 đo lệch.", sent[1].diagnosisNote)
             assertNull(sent[2].diagnosis)
             assertNull(sent[2].diagnosisNote)
+            assertEquals("fault_present", sent[3].outcome)
+            assertEquals("iot_measurement_fault", sent[3].diagnosis)
+            assertEquals("Bản cũ: IoT đo sai.", sent[3].diagnosisNote)
+            assertEquals("fault_absent", sent[4].outcome)
+            assertNull(sent[4].diagnosis)
+            assertNull(sent[4].diagnosisNote)
+        }
+
+    @Test
+    fun `a legacy IoT measurement report the server already holds is recognised without posting again`() =
+        runTest {
+            val api = mockk<WorkOrdersApi>()
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val outcomes = listOf(FaultOutcome("F-1", "fault_absent", "iot_measurement_fault", "INA226 đo lệch"))
+            coEvery { dao.completionByWorkOrderId("WO-1") } returns
+                completion().copy(faultOutcomesJson = Json.encodeToString(outcomes))
+            val held =
+                detailDto().copy(
+                    taskKind = "inspection",
+                    woStatus = "done",
+                    reportNote = "Đã thay bóng đèn",
+                    faults =
+                        listOf(
+                            com.luxmap.feature.workorder.data.dto.WorkOrderFaultDetailDto(
+                                faultId = "F-1",
+                                location = com.luxmap.feature.workorder.data.dto.WorkOrderFaultLocationDto(10.0, 106.0),
+                                faultType = "current_anomaly",
+                                faultStatus = "detected",
+                                severity = "high",
+                                inspectionOutcome = "fault_present",
+                                iotAnomalyCode = "current_drop",
+                            ),
+                        ),
+                    inspectionReports =
+                        listOf(
+                            com.luxmap.feature.workorder.data.dto.IotInspectionReportDto(
+                                reportId = "R-1",
+                                workOrderId = "WO-1",
+                                faultId = "F-1",
+                                revision = 1,
+                                communeId = "COM-1",
+                                diagnosis = "iot_measurement_fault",
+                                diagnosisNote = "INA226 đo lệch",
+                                status = "reported",
+                                reportedBy = "U-1",
+                                reportedAt = "2026-12-18T08:00:00Z",
+                                anomalyCode = "current_drop",
+                                evidenceUrl = "/api/v1/work-orders/WO-1/evidence",
+                            ),
+                        ),
+                )
+            coEvery { api.detail("WO-1") } returns held
+
+            val result =
+                CompleteWorkOrderSyncHandler(api, dao, legacyGps(), mockk(relaxed = true), mockk(relaxed = true))
+                    .handle(Json.encodeToString(CompletionSyncPayload("WO-1", postStarted = true)))
+
+            assertEquals(SyncOpResult.Done, result)
+            coVerify(exactly = 0) { api.complete(any(), any()) }
         }
 
     @Test

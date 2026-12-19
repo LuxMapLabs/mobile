@@ -110,7 +110,10 @@ class CompleteWorkOrderSyncHandler
                 }
                 return SyncOpResult.WaitingForDependency
             }
-            val outcomes = completion.faultOutcomesJson?.let { Json.decodeFromString<List<FaultOutcome>>(it) }
+            val outcomes =
+                completion.faultOutcomesJson
+                    ?.let { Json.decodeFromString<List<FaultOutcome>>(it) }
+                    ?.map { it.forCurrentContract() }
 
             return try {
                 // GET also resolves an interrupted POST whose server transaction already committed.
