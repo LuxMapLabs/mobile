@@ -209,6 +209,19 @@ Nguồn: `luxmap_backend` `dev`, PR #357, drift REPAIR-FIXTURE-CHANGES (RFC-1…
 - Bản nháp có cờ `submitted`: chỉ khi mọi dòng đã nộp và không còn lỗi thì bản trên server mới thay bản trên máy (nộp lại từ máy khác vẫn đúng); báo cáo đang chờ/lỗi thì giữ bản trên máy. Đóng sheet tự lưu nháp. Server từ chối `performed_at` (đồng hồ máy sai) thì gửi lại không kèm giờ máy. Lỗi chỉ sửa được bằng cách mở lại báo cáo thì không hiện "Gửi lại", kể cả khi không gắn được vào cột nào.
 - **Giới hạn đã biết:** sự cố cũ trên cột thuộc xã khác (ngoài phạm vi `/poles`) thì app vẫn đòi khai nhưng server sẽ từ chối.
 
+### Kết luận kiểm tra lỗi điện IoT (IOT-ELECTRICAL-INSPECTION) — THÊM 2026-12-19, đã code ở mobile
+
+Nguồn: `luxmap_backend` `dev`, PR #389 + #394, `docs/IOT-ELECTRICAL-INSPECTION-WEB-MOBILE.md`, `IotInspectionReports.cs`. BE tự ký **SELF-SIGNED**, chờ review tích hợp web/mobile. Dòng tương ứng ở `docs/contract-drift.md`.
+
+- Áp dụng cho sự cố có `iot_anomaly_code` thuộc `current_drop`, `current_when_off`, `voltage_loss`, `voltage_deviation` trong lệnh kiểm tra.
+- Kỹ sư chọn **Có sự cố / Không có** (không có "Chưa rõ" — quyết định của chủ dự án). Chọn Có sự cố thì bắt buộc chọn **Nguyên nhân: Lỗi mạch** (`circuit_fault`) hoặc **IoT đo sai** (`iot_measurement_fault`) và ghi chú kết luận 1–2000 ký tự. Gửi `fault_present` + `diagnosis` + `diagnosis_note`.
+- "Không có" gửi `fault_absent` và **không** kèm `diagnosis`/`diagnosis_note` (kể cả `null` → 400). JSON của Retrofit đã bỏ trường null nên không gửi thừa.
+- **Quy tắc cũ của BE (PR #389: "Không có" = `iot_measurement_fault`) đã bị thay.** Báo cáo cũ trong `sync_queue` có cặp `fault_absent` + `iot_measurement_fault` được chuyển thành `fault_present` lúc gửi (`FaultOutcome.forCurrentContract()`); server đã giữ cặp cũ thì vẫn coi là đã nhận.
+- IoT đo sai: server báo Quản lý + Admin (email Admin ngay lúc hoàn thành), khi duyệt sự cố chuyển `rejected` và không vào lệnh sửa chữa tiếp theo. Lỗi mạch: báo Quản lý, khi duyệt chuyển `confirmed`.
+- Mobile đọc `inspection_reports[]` trong chi tiết lệnh để hiện lịch sử kết luận. **Không** dùng `GET /iot/inspection-reports*` và API Admin hoàn thành báo cáo.
+- Nguyên nhân lưu trong nháp (khoá `diagnoses` trong JSON `faultOutcomesJson`, không đổi Room).
+- **Chưa thử trên máy với BE thật.** 10 test có sẵn trong `WorkOrderDetailScreenTest` (lệnh sửa chữa, đo GPS, nút Yêu cầu hủy) đang fail cả trước thay đổi này.
+
 ### Bắt đầu/kết thúc sửa mạch trên lệnh sửa chữa (IOT-FEEDER-REPAIR) — THÊM 2026-12-01, đã code ở mobile
 
 Xác nhận bằng cách đọc source `luxmap_backend` (`dev`, commit `27a8067`, `WorkOrderFeederRepair.cs`, `docs/IOT-FEEDER-REPAIR.md`, drift IOT-FEEDER-REPAIR-1) và chạy thật trên máy SM-A075F với BE local. BE tự ghi là **SELF-SIGNED**, chờ maintainer review. Quyết định của chủ dự án (2026-12-01): **làm đúng theo BE đang có**, không thêm nghiệp vụ ở mobile.
