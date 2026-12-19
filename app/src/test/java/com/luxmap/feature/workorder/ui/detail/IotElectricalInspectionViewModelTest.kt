@@ -1,9 +1,11 @@
 package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.feature.workorder.data.IotInspectionReport
+import com.luxmap.feature.workorder.data.WorkOrderDraft
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.slot
@@ -48,6 +50,19 @@ class IotElectricalInspectionViewModelTest {
             iotAnomalyCode = "voltage_loss",
         )
 
+    private val electricalAbsentFault =
+        WorkOrderFaultDetail(
+            faultId = "FAULT-3",
+            poleId = null,
+            lat = 10.97,
+            lng = 106.49,
+            faultType = "current_anomaly",
+            faultStatus = "detected",
+            severity = "high",
+            inspectionOutcome = null,
+            iotAnomalyCode = "current_when_off",
+        )
+
     private val hardwareFault =
         WorkOrderFaultDetail(
             faultId = "FAULT-4",
@@ -62,7 +77,7 @@ class IotElectricalInspectionViewModelTest {
         )
 
     @Test
-    fun `submit maps diagnosis and trimmed diagnosis_note only for decisive electrical IoT faults`() =
+    fun `submit sends the chosen diagnosis only with fault_present for electrical IoT faults`() =
         runTest {
             val fixture = DetailViewModelFixture()
             val detail =
@@ -71,6 +86,7 @@ class IotElectricalInspectionViewModelTest {
                         listOf(
                             electricalCircuitFault,
                             electricalMeasurementFault,
+                            electricalAbsentFault,
                             hardwareFault,
                         ),
                 )
@@ -79,10 +95,16 @@ class IotElectricalInspectionViewModelTest {
 
             vm.onReportNoteChanged("Đã kiểm tra thực tế và đo đối chiếu tại tủ điện.")
             vm.onFaultOutcomeSelected("FAULT-1", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-1", "circuit_fault")
             vm.onFaultDiagnosisNoteChanged("FAULT-1", "  Đứt dây dẫn ngoài tuyến.  ")
-            vm.onFaultOutcomeSelected("FAULT-2", "fault_absent")
+            vm.onFaultOutcomeSelected("FAULT-2", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-2", "iot_measurement_fault")
             vm.onFaultDiagnosisNoteChanged("FAULT-2", "  Đồng hồ đối chiếu bình thường.  ")
-            vm.onFaultOutcomeSelected("FAULT-4", "inconclusive")
+            vm.onFaultOutcomeSelected("FAULT-3", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-3", "circuit_fault")
+            vm.onFaultDiagnosisNoteChanged("FAULT-3", "Ghi chú cũ")
+            vm.onFaultOutcomeSelected("FAULT-3", "fault_absent")
+            vm.onFaultOutcomeSelected("FAULT-4", "fault_present")
 
             val outcomesSlot = slot<List<FaultOutcome>>()
             vm.submit()
@@ -101,9 +123,45 @@ class IotElectricalInspectionViewModelTest {
             assertEquals("circuit_fault", outcomes.getValue("FAULT-1").diagnosis)
             assertEquals("Đứt dây dẫn ngoài tuyến.", outcomes.getValue("FAULT-1").diagnosisNote)
             assertEquals("iot_measurement_fault", outcomes.getValue("FAULT-2").diagnosis)
+            assertEquals("fault_present", outcomes.getValue("FAULT-2").outcome)
             assertEquals("Đồng hồ đối chiếu bình thường.", outcomes.getValue("FAULT-2").diagnosisNote)
+            assertEquals("fault_absent", outcomes.getValue("FAULT-3").outcome)
+            assertNull(outcomes.getValue("FAULT-3").diagnosis)
+            assertNull(outcomes.getValue("FAULT-3").diagnosisNote)
             assertNull(outcomes.getValue("FAULT-4").diagnosis)
             assertNull(outcomes.getValue("FAULT-4").diagnosisNote)
+        }
+
+    @Test
+    fun `chosen diagnosis is saved in the draft and restored on reopen`() =
+        runTest {
+            val fixture = DetailViewModelFixture()
+            val detail = fixture.detail("inspection").copy(faults = listOf(electricalCircuitFault))
+            val vm = fixture.create(detail)
+            advanceUntilIdle()
+
+            vm.onFaultOutcomeSelected("FAULT-1", "fault_present")
+            vm.onFaultDiagnosisSelected("FAULT-1", "iot_measurement_fault")
+            vm.onFaultDiagnosisNoteChanged("FAULT-1", "Đồng hồ đo bình thường")
+            advanceUntilIdle()
+
+            val saved =
+                WorkOrderDraft(
+                    reportNote = "",
+                    materialsUsed = "",
+                    faultOutcomes = mapOf("FAULT-1" to "fault_present"),
+                    faultDiagnosisNotes = mapOf("FAULT-1" to "Đồng hồ đo bình thường"),
+                    faultDiagnoses = mapOf("FAULT-1" to "iot_measurement_fault"),
+                )
+            coVerify { fixture.drafts.save("U", "W", saved) }
+
+            val reopened = DetailViewModelFixture()
+            coEvery { reopened.drafts.load("U", "W") } returns saved
+            val restored = reopened.create(detail)
+            advanceUntilIdle()
+
+            assertEquals(mapOf("FAULT-1" to "iot_measurement_fault"), restored.success.faultDiagnoses)
+            assertEquals("iot_measurement_fault", restored.success.electricalDiagnosisFor(electricalCircuitFault))
         }
 
     @Test

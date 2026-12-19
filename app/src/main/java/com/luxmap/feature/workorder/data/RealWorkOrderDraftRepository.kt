@@ -15,6 +15,7 @@ import javax.inject.Singleton
 private data class DraftFaultOutcomesEnvelope(
     val outcomes: Map<String, String> = emptyMap(),
     @SerialName("diagnosis_notes") val diagnosisNotes: Map<String, String> = emptyMap(),
+    val diagnoses: Map<String, String> = emptyMap(),
 )
 
 @Singleton
@@ -33,8 +34,14 @@ class RealWorkOrderDraftRepository
             checkOwner(ownerUserId)
             val row = dao.get(ownerUserId, workOrderId) ?: return null
             checkOwner(ownerUserId)
-            val (outcomes, diagnosisNotes) = decodeFaultOutcomes(row.faultOutcomesJson)
-            return WorkOrderDraft(row.reportNote, row.materialsUsed, outcomes, diagnosisNotes)
+            val fault = decodeFaultOutcomes(row.faultOutcomesJson)
+            return WorkOrderDraft(
+                row.reportNote,
+                row.materialsUsed,
+                fault.outcomes,
+                fault.diagnosisNotes,
+                fault.diagnoses,
+            )
         }
 
         override suspend fun save(
@@ -44,13 +51,14 @@ class RealWorkOrderDraftRepository
         ) {
             checkOwner(ownerUserId)
             val encoded =
-                if (draft.faultDiagnosisNotes.isEmpty()) {
+                if (draft.faultDiagnosisNotes.isEmpty() && draft.faultDiagnoses.isEmpty()) {
                     json.encodeToString(draft.faultOutcomes)
                 } else {
                     json.encodeToString(
                         DraftFaultOutcomesEnvelope(
                             outcomes = draft.faultOutcomes,
                             diagnosisNotes = draft.faultDiagnosisNotes,
+                            diagnoses = draft.faultDiagnoses,
                         ),
                     )
                 }
@@ -77,13 +85,12 @@ class RealWorkOrderDraftRepository
             check(tokenStore.cachedUserId() == ownerUserId) { "Phiên đăng nhập đã thay đổi" }
         }
 
-        private fun decodeFaultOutcomes(raw: String): Pair<Map<String, String>, Map<String, String>> {
+        private fun decodeFaultOutcomes(raw: String): DraftFaultOutcomesEnvelope {
             val element = json.parseToJsonElement(raw)
             if (element is JsonObject && element["outcomes"] is JsonObject) {
-                val envelope = json.decodeFromString<DraftFaultOutcomesEnvelope>(raw)
-                return envelope.outcomes to envelope.diagnosisNotes
+                return json.decodeFromString<DraftFaultOutcomesEnvelope>(raw)
             }
-            return json.decodeFromString<Map<String, String>>(raw) to emptyMap()
+            return DraftFaultOutcomesEnvelope(outcomes = json.decodeFromString<Map<String, String>>(raw))
         }
 
         private companion object {

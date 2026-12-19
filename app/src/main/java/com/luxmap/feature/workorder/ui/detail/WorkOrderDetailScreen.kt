@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -104,7 +105,6 @@ import com.luxmap.feature.workorder.data.EvidenceKind
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
-import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
 import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
@@ -224,6 +224,7 @@ fun WorkOrderDetailRoute(
         },
         onReportNoteChanged = viewModel::onReportNoteChanged,
         onFaultOutcomeSelected = viewModel::onFaultOutcomeSelected,
+        onFaultDiagnosisSelected = viewModel::onFaultDiagnosisSelected,
         onFaultDiagnosisNoteChanged = viewModel::onFaultDiagnosisNoteChanged,
         onSubmit = viewModel::submit,
         submitEvents = viewModel.submitEvents,
@@ -344,6 +345,7 @@ fun WorkOrderDetailScreen(
     onReportNoteChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
     onSubmit: () -> Unit,
+    onFaultDiagnosisSelected: (String, String) -> Unit = { _, _ -> },
     onFaultDiagnosisNoteChanged: (String, String) -> Unit = { _, _ -> },
     submitEvents: Flow<ReportSubmitEvent> = emptyFlow(),
     onRequestCancellation: (reason: String) -> Unit = {},
@@ -486,7 +488,14 @@ fun WorkOrderDetailScreen(
             }
         },
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(contentPadding).imePadding()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding)
+                    .consumeWindowInsets(contentPadding)
+                    .imePadding(),
+        ) {
             when (uiState) {
                 is WorkOrderDetailUiState.Loading -> WorkOrderDetailLoading()
                 is WorkOrderDetailUiState.Success ->
@@ -502,6 +511,7 @@ fun WorkOrderDetailScreen(
                             onNavigateFault = onNavigateFault,
                             onReportNoteChanged = onReportNoteChanged,
                             onFaultOutcomeSelected = onFaultOutcomeSelected,
+                            onFaultDiagnosisSelected = onFaultDiagnosisSelected,
                             onFaultDiagnosisNoteChanged = onFaultDiagnosisNoteChanged,
                             onCaptureEvidence = onCaptureEvidence,
                             onCaptureBeforeEvidence = onCaptureBeforeEvidence,
@@ -592,10 +602,7 @@ private fun submitSummaryRows(
     return if (kind == WorkOrderTaskKind.INSPECTION) {
         val isElectricalIotOnly = state.detail.faults.isNotEmpty() && state.detail.faults.all { it.isElectricalIot() }
         val outcomes = state.faultOutcomes.values
-        val electricalDiagnoses =
-            state.detail.faults
-                .filter { it.isElectricalIot() }
-                .mapNotNull { electricalIotDiagnosisFor(state.faultOutcomes[it.faultId]) }
+        val electricalDiagnoses = state.detail.faults.mapNotNull { state.electricalDiagnosisFor(it) }
         val circuitCount = electricalDiagnoses.count { it == DIAGNOSIS_CIRCUIT_FAULT }
         val measurementCount = electricalDiagnoses.count { it == DIAGNOSIS_IOT_MEASUREMENT_FAULT }
         listOfNotNull(
@@ -611,12 +618,6 @@ private fun submitSummaryRows(
                 "Không có sự cố",
                 outcomes.count { it == "fault_absent" }.toString(),
             ),
-            SubmitSummaryRow(
-                LuxIcons.CircleHelp,
-                AssetCondition.DIM.badgeColors().text,
-                "Chưa xác định",
-                outcomes.count { it == "inconclusive" }.toString(),
-            ).takeUnless { isElectricalIotOnly },
             SubmitSummaryRow(
                 LuxIcons.TriangleAlert,
                 AssetCondition.OUT.badgeColors().text,
@@ -866,6 +867,7 @@ private fun WorkOrderDetailContent(
     onNavigateFault: (lat: Double, lng: Double) -> Unit,
     onReportNoteChanged: (String) -> Unit,
     onFaultOutcomeSelected: (String, String) -> Unit,
+    onFaultDiagnosisSelected: (String, String) -> Unit = { _, _ -> },
     onFaultDiagnosisNoteChanged: (String, String) -> Unit = { _, _ -> },
     onCaptureEvidence: () -> Unit,
     onCaptureBeforeEvidence: () -> Unit = {},
@@ -1060,6 +1062,7 @@ private fun WorkOrderDetailContent(
                 InspectionSection(
                     faults = detail.faults,
                     selectedOutcomes = state.faultOutcomes,
+                    diagnoses = state.faultDiagnoses,
                     diagnosisNotes = state.faultDiagnosisNotes,
                     inspectionReports = detail.inspectionReports,
                     reportNote =
@@ -1074,6 +1077,7 @@ private fun WorkOrderDetailContent(
                     locked = state.isSubmitting,
                     onNavigateFault = onNavigateFault,
                     onFaultOutcomeSelected = onFaultOutcomeSelected,
+                    onFaultDiagnosisSelected = onFaultDiagnosisSelected,
                     onFaultDiagnosisNoteChanged = onFaultDiagnosisNoteChanged,
                     onReportNoteChanged = onReportNoteChanged,
                     onOpenPoleOnMap = { poleId, lat, lng ->
@@ -1432,11 +1436,7 @@ private fun preStartItems(
                 PreStartItem(
                     LuxIcons.CircleCheck,
                     "Kết quả từng sự cố",
-                    if (isElectricalIotOnly) {
-                        "Có sự cố / Không có cho từng sự cố"
-                    } else {
-                        "Có sự cố / Không có / Chưa rõ cho từng sự cố"
-                    },
+                    "Có sự cố / Không có cho từng sự cố",
                     true,
                 ),
                 PreStartItem(LuxIcons.Camera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false)

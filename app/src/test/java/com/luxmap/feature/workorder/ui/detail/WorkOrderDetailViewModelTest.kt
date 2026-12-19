@@ -554,15 +554,16 @@ class WorkOrderDetailViewModelTest {
         }
 
     @Test
-    fun `inspection submission requires a trimmed note and accepts each backend outcome without photos`() {
+    fun `inspection submission requires a trimmed note and accepts only fault_present or fault_absent`() {
         val detail = inspectionDetail(listOf(fault("FAULT-1")))
         val state = WorkOrderDetailUiState.Success(detail = detail, reportNote = "  short  ")
         assertFalse(state.copy(faultOutcomes = mapOf("FAULT-1" to "fault_present")).canSubmit())
         val validNote = state.copy(reportNote = "Đã kiểm tra hiện trường")
         assertFalse(validNote.canSubmit())
-        for (outcome in listOf("fault_present", "fault_absent", "inconclusive")) {
+        for (outcome in listOf("fault_present", "fault_absent")) {
             assertTrue(validNote.copy(faultOutcomes = mapOf("FAULT-1" to outcome)).canSubmit())
         }
+        assertFalse(validNote.copy(faultOutcomes = mapOf("FAULT-1" to "inconclusive")).canSubmit())
     }
 
     @Test

@@ -2,11 +2,11 @@ package com.luxmap.feature.workorder.ui.detail
 
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.feature.survey.data.PoleListItem
+import com.luxmap.feature.workorder.data.ELECTRICAL_IOT_DIAGNOSES
 import com.luxmap.feature.workorder.data.EvidenceReconciliation
 import com.luxmap.feature.workorder.data.MAX_DIAGNOSIS_NOTE_LENGTH
 import com.luxmap.feature.workorder.data.WorkOrderDetail
 import com.luxmap.feature.workorder.data.WorkOrderFaultDetail
-import com.luxmap.feature.workorder.data.electricalIotDiagnosisFor
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.isElectricalIot
@@ -37,6 +37,7 @@ sealed interface WorkOrderDetailUiState {
         val reportNote: String = detail.reportNote.orEmpty(),
         val materialsUsed: String = detail.materialsUsed.orEmpty(),
         val faultOutcomes: Map<String, String> = emptyMap(),
+        val faultDiagnoses: Map<String, String> = emptyMap(),
         val faultDiagnosisNotes: Map<String, String> = emptyMap(),
         val isStarting: Boolean = false,
         val startError: String? = null,
@@ -70,8 +71,21 @@ sealed interface WorkOrderDetailUiState {
 
 internal const val MAX_REPORT_NOTE_LENGTH = 2000
 
+fun WorkOrderDetailUiState.Success.faultRequiresDiagnosis(fault: WorkOrderFaultDetail): Boolean =
+    fault.isElectricalIot() && faultOutcomes[fault.faultId] == "fault_present"
+
+fun WorkOrderDetailUiState.Success.electricalDiagnosisFor(fault: WorkOrderFaultDetail): String? =
+    if (faultRequiresDiagnosis(
+            fault,
+        )
+    ) {
+        faultDiagnoses[fault.faultId]?.takeIf { it in ELECTRICAL_IOT_DIAGNOSES }
+    } else {
+        null
+    }
+
 fun WorkOrderDetailUiState.Success.faultRequiresDiagnosisNote(fault: WorkOrderFaultDetail): Boolean =
-    fault.isElectricalIot() && electricalIotDiagnosisFor(faultOutcomes[fault.faultId]) != null
+    electricalDiagnosisFor(fault) != null
 
 fun WorkOrderDetailUiState.Success.diagnosisNoteError(fault: WorkOrderFaultDetail): String? {
     if (!faultRequiresDiagnosisNote(fault)) return null
@@ -84,8 +98,11 @@ fun WorkOrderDetailUiState.Success.diagnosisNoteError(fault: WorkOrderFaultDetai
 }
 
 fun WorkOrderDetailUiState.Success.isFaultOutcomeSelected(fault: WorkOrderFaultDetail): Boolean {
-    val outcome = faultOutcomes[fault.faultId] ?: return false
-    return !fault.isElectricalIot() || electricalIotDiagnosisFor(outcome) != null
+    return when (faultOutcomes[fault.faultId]) {
+        "fault_absent" -> true
+        "fault_present" -> !fault.isElectricalIot() || electricalDiagnosisFor(fault) != null
+        else -> false
+    }
 }
 
 fun WorkOrderDetailUiState.Success.isFaultOutcomeComplete(fault: WorkOrderFaultDetail): Boolean =

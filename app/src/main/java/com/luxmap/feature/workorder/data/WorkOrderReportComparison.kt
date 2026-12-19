@@ -7,6 +7,7 @@ import com.luxmap.feature.workorder.data.dto.asRequest
 import com.luxmap.feature.workorder.data.entity.LocalWorkOrderCompletionEntity
 import com.luxmap.feature.workorder.data.sync.CompletionSyncPayload
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
+import com.luxmap.feature.workorder.data.sync.forCurrentContract
 import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -38,7 +39,10 @@ internal fun WorkOrderDetailDto.holdsReportOf(
         }
     val outcomesMatch =
         expected.size == faults.size && expected.map { it.faultId }.distinct().size == expected.size &&
-            expected.associate { it.faultId to it.outcome } == faults.associate { it.faultId to it.inspectionOutcome }
+            faults.all { fault ->
+                val sent = expected.firstOrNull { it.faultId == fault.faultId }
+                sent != null && fault.inspectionOutcome in setOf(sent.outcome, sent.forCurrentContract().outcome)
+            }
     if (!outcomesMatch) return false
     val expectedDiagnoses = expected.filter { it.diagnosis != null }
     val relevantReports =

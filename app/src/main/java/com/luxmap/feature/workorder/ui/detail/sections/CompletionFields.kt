@@ -73,25 +73,39 @@ internal fun ReportNoteField(
     placeholder: String,
     locked: Boolean,
     maxLength: Int? = null,
+    minLength: Int = MIN_REPORT_NOTE_LENGTH,
+    description: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
     val trimmedLength = value.trim().length
+    val tooLong = maxLength != null && trimmedLength > maxLength
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        CompletionFieldHeader(title = title, required = true)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            CompletionFieldHeader(title = title, required = true)
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             placeholder = { Text(placeholder) },
             enabled = !locked,
+            isError = tooLong,
             minLines = 3,
             maxLines = 6,
             supportingText = {
                 val hint =
-                    if (maxLength != null) {
-                        "$trimmedLength/$MIN_REPORT_NOTE_LENGTH ký tự tối thiểu (tối đa $maxLength)"
-                    } else {
-                        "$trimmedLength/$MIN_REPORT_NOTE_LENGTH ký tự tối thiểu"
+                    when {
+                        minLength <= 1 && maxLength != null -> "$trimmedLength/$maxLength ký tự"
+                        maxLength != null ->
+                            "$trimmedLength/$minLength ký tự tối thiểu (tối đa $maxLength)"
+                        else -> "$trimmedLength/$minLength ký tự tối thiểu"
                     }
                 Text(hint)
             },
