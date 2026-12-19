@@ -770,6 +770,7 @@ class WorkOrderDetailScreenTest {
         composeRule.onAllNodesWithText("FAULT-1", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("FAULT-2", substring = true).assertCountEquals(1)
         composeRule.onAllNodesWithText("Có sự cố").assertCountEquals(2)
+        composeRule.onNodeWithText("Chưa rõ").assertDoesNotExist()
         composeRule.onNodeWithText("1/2 sự cố đã có kết quả").assertExists()
         composeRule.onNodeWithText("0/10 ký tự tối thiểu").assertExists()
     }

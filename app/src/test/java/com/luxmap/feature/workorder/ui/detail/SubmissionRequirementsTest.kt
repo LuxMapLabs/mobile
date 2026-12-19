@@ -180,7 +180,7 @@ class SubmissionRequirementsTest {
                     mapOf(
                         "F-1" to "fault_present",
                         "F-2" to "fault_absent",
-                        "F-3" to "inconclusive",
+                        "F-3" to "fault_absent",
                     ),
             )
         assertFalse(base.copy(faultDiagnosisNotes = mapOf("F-1" to "Đứt dây")).canSubmit())
@@ -196,7 +196,7 @@ class SubmissionRequirementsTest {
         )
         assertFalse(
             circuit.copy(
-                faultOutcomes = mapOf("F-1" to "inconclusive", "F-2" to "fault_absent", "F-3" to "inconclusive"),
+                faultOutcomes = mapOf("F-1" to "inconclusive", "F-2" to "fault_absent", "F-3" to "fault_absent"),
                 faultDiagnosisNotes = mapOf("F-1" to "Đứt dây"),
             ).canSubmit(),
         )
@@ -209,7 +209,7 @@ class SubmissionRequirementsTest {
         )
         assertTrue(
             base.copy(
-                faultOutcomes = mapOf("F-1" to "fault_absent", "F-2" to "fault_absent", "F-3" to "inconclusive"),
+                faultOutcomes = mapOf("F-1" to "fault_absent", "F-2" to "fault_absent", "F-3" to "fault_absent"),
             ).canSubmit(),
         )
     }

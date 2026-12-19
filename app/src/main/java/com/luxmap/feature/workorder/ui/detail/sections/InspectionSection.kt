@@ -43,19 +43,12 @@ private val OUTCOME_SEGMENTS =
     listOf(
         LuxSegment("fault_present", "Có sự cố"),
         LuxSegment("fault_absent", "Không có"),
-        LuxSegment("inconclusive", "Chưa rõ"),
     )
 
 private val DIAGNOSIS_SEGMENTS =
     listOf(
         LuxSegment(DIAGNOSIS_CIRCUIT_FAULT, "Lỗi mạch"),
         LuxSegment(DIAGNOSIS_IOT_MEASUREMENT_FAULT, "IoT đo sai"),
-    )
-
-private val ELECTRICAL_IOT_OUTCOME_SEGMENTS =
-    listOf(
-        LuxSegment("fault_present", "Có sự cố"),
-        LuxSegment("fault_absent", "Không có"),
     )
 
 @Composable
@@ -97,7 +90,7 @@ internal fun InspectionSection(
                         outcome == "fault_present" && diagnoses[fault.faultId] in ELECTRICAL_IOT_DIAGNOSES &&
                         diagnosisNotes[fault.faultId].orEmpty().trim().length in 1..MAX_DIAGNOSIS_NOTE_LENGTH
                 } else {
-                    true
+                    outcome == "fault_present" || outcome == "fault_absent"
                 }
             } else {
                 selectedOutcomes[fault.faultId] != null || fault.inspectionOutcome != null
@@ -126,9 +119,7 @@ internal fun InspectionSection(
                 if (editable) {
                     val isElectrical = fault.isElectricalIot()
                     val selectedOutcome =
-                        selectedOutcomes[fault.faultId]?.takeIf {
-                            !isElectrical || it == "fault_present" || it == "fault_absent"
-                        }
+                        selectedOutcomes[fault.faultId]?.takeIf { it == "fault_present" || it == "fault_absent" }
                     val diagnosis =
                         diagnoses[fault.faultId]?.takeIf {
                             selectedOutcome == "fault_present" && it in ELECTRICAL_IOT_DIAGNOSES
@@ -138,7 +129,7 @@ internal fun InspectionSection(
                     FaultFooter {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             LuxSegmented(
-                                segments = if (isElectrical) ELECTRICAL_IOT_OUTCOME_SEGMENTS else OUTCOME_SEGMENTS,
+                                segments = OUTCOME_SEGMENTS,
                                 selected = selectedOutcome,
                                 onSelect = { outcome -> onFaultOutcomeSelected(fault.faultId, outcome) },
                                 enabled = !locked,

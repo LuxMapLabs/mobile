@@ -104,7 +104,7 @@ class IotElectricalInspectionViewModelTest {
             vm.onFaultDiagnosisSelected("FAULT-3", "circuit_fault")
             vm.onFaultDiagnosisNoteChanged("FAULT-3", "Ghi chú cũ")
             vm.onFaultOutcomeSelected("FAULT-3", "fault_absent")
-            vm.onFaultOutcomeSelected("FAULT-4", "inconclusive")
+            vm.onFaultOutcomeSelected("FAULT-4", "fault_present")
 
             val outcomesSlot = slot<List<FaultOutcome>>()
             vm.submit()

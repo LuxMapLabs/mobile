@@ -611,12 +611,6 @@ private fun submitSummaryRows(
                 outcomes.count { it == "fault_absent" }.toString(),
             ),
             SubmitSummaryRow(
-                LuxIcons.CircleHelp,
-                AssetCondition.DIM.badgeColors().text,
-                "Chưa xác định",
-                outcomes.count { it == "inconclusive" }.toString(),
-            ).takeUnless { isElectricalIotOnly },
-            SubmitSummaryRow(
                 LuxIcons.TriangleAlert,
                 AssetCondition.OUT.badgeColors().text,
                 "Lỗi mạch thực tế",
@@ -1434,11 +1428,7 @@ private fun preStartItems(
                 PreStartItem(
                     LuxIcons.CircleCheck,
                     "Kết quả từng sự cố",
-                    if (isElectricalIotOnly) {
-                        "Có sự cố / Không có cho từng sự cố"
-                    } else {
-                        "Có sự cố / Không có / Chưa rõ cho từng sự cố"
-                    },
+                    "Có sự cố / Không có cho từng sự cố",
                     true,
                 ),
                 PreStartItem(LuxIcons.Camera, "Ảnh hiện trường", "Thêm ảnh nếu cần minh họa", false)

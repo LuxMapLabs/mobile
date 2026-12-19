@@ -123,7 +123,7 @@ class WorkOrderDetailLargeFontTest {
     @Test
     fun inspection_outcome_choices_keep_a_48dp_target_at_large_font_on_a_narrow_screen() {
         screen(detail(taskKind = "inspection", woStatus = "in_progress", allowedActions = listOf("complete")))
-        listOf("Có sự cố", "Không có", "Chưa rõ").forEach { label ->
+        listOf("Có sự cố", "Không có").forEach { label ->
             composeRule.onAllNodesWithText(label).onFirst().performScrollTo().assertTouchTargetIsAtLeast(48.dp)
         }
     }

@@ -98,11 +98,9 @@ fun WorkOrderDetailUiState.Success.diagnosisNoteError(fault: WorkOrderFaultDetai
 }
 
 fun WorkOrderDetailUiState.Success.isFaultOutcomeSelected(fault: WorkOrderFaultDetail): Boolean {
-    val outcome = faultOutcomes[fault.faultId] ?: return false
-    if (!fault.isElectricalIot()) return true
-    return when (outcome) {
+    return when (faultOutcomes[fault.faultId]) {
         "fault_absent" -> true
-        "fault_present" -> electricalDiagnosisFor(fault) != null
+        "fault_present" -> !fault.isElectricalIot() || electricalDiagnosisFor(fault) != null
         else -> false
     }
 }
