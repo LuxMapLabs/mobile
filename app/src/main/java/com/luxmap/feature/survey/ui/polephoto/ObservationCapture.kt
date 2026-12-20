@@ -67,8 +67,7 @@ fun countedObservations(countOf: (Observation) -> Int): List<Observation> =
     Observation.entries.filter { it != Observation.UNSURE || countOf(it) > 0 }
 
 const val MISSING_LOCATION_REASON = "Cột chưa có vị trí"
-const val MISSING_LOCATION_MESSAGE =
-    "Cột chưa có vị trí nên máy chủ không nhận ảnh. Hãy bỏ qua cột này và báo Quản lý giao đo GPS."
+const val MISSING_LOCATION_MESSAGE = "Cột chưa có vị trí GPS. Hãy bỏ qua cột này."
 
 val SKIP_REASONS =
     listOf(

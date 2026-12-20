@@ -812,6 +812,7 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Cột chưa có vị trí").assertExists().performClick()
+        composeRule.onNodeWithText("Cột chưa có vị trí GPS. Hãy bỏ qua cột này.").assertExists()
         composeRule.onNodeWithText("Chụp ảnh").assertDoesNotExist()
         composeRule.onNodeWithText("Bỏ qua cột này").performClick()
         composeRule.onAllNodesWithText("Cột chưa có vị trí").onLast().performClick()
