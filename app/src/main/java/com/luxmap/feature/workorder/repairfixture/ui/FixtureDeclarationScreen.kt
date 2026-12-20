@@ -62,7 +62,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FixtureDeclarationSheet(
+fun FixtureDeclarationScreen(
     poleId: String,
     poleLabel: String,
     initial: FixtureDeclaration?,

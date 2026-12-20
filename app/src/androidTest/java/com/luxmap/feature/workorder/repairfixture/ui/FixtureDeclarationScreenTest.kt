@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-class FixtureDeclarationSheetTest {
+class FixtureDeclarationScreenTest {
     @get:Rule
     val rule = createComposeRule()
 
@@ -31,7 +31,7 @@ class FixtureDeclarationSheetTest {
     private fun show(pole: PoleListItem? = PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1)) {
         rule.setContent {
             LuxMapTheme {
-                FixtureDeclarationSheet(
+                FixtureDeclarationScreen(
                     poleId = "P-1",
                     poleLabel = "Cột 01",
                     initial = null,

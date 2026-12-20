@@ -150,6 +150,7 @@ fun WorkOrderDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var measureSheetPoleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingFixturePoleId by rememberSaveable { mutableStateOf<String?>(null) }
     val maintenanceAssetsState by maintenanceAssetsViewModel.uiState.collectAsState()
     val isMaintenance = (uiState as? WorkOrderDetailUiState.Success)?.detail?.taskKind == "maintenance"
     LaunchedEffect(isMaintenance) {
@@ -205,130 +206,140 @@ fun WorkOrderDetailRoute(
         viewModel.startedSurveyWorkOrderId.collect { workOrderId -> onStartSurvey(workOrderId) }
     }
 
-    WorkOrderDetailScreen(
-        initialTaskKind = initialTaskKind,
-        uiState = uiState,
-        onBack = leave,
-        onStart = viewModel::start,
-        onNavigateFault = { lat, lng ->
-            scope.launch {
-                viewModel.flushDraft()
-                openInMaps(context, lat, lng)
-            }
-        },
-        onOpenMap = { poleId, lat, lng, proposed ->
-            scope.launch {
-                viewModel.flushDraft()
-                onOpenMap(poleId, lat, lng, proposed)
-            }
-        },
-        onReportNoteChanged = viewModel::onReportNoteChanged,
-        onFaultOutcomeSelected = viewModel::onFaultOutcomeSelected,
-        onFaultDiagnosisSelected = viewModel::onFaultDiagnosisSelected,
-        onFaultDiagnosisNoteChanged = viewModel::onFaultDiagnosisNoteChanged,
-        onSubmit = viewModel::submit,
-        submitEvents = viewModel.submitEvents,
-        onRequestCancellation = viewModel::requestCancellation,
-        onCaptureEvidence = {
-            val state = uiState as? WorkOrderDetailUiState.Success
-            when (state?.detail?.taskKind) {
-                "inspection" ->
-                    viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION) }
-                "repair" -> viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.AFTER) }
-                else -> Unit
-            }
-        },
-        onCaptureBeforeEvidence = {
-            viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.BEFORE) }
-        },
-        onCaptureEvidenceForPole = { poleId ->
-            viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION, poleId) }
-        },
-        onRemoveEvidence = viewModel::removeEvidence,
-        onRecoverEvidence = viewModel::recoverEvidenceSubmission,
-        onOpenPdf = { attachmentId ->
-            scope.launch {
-                viewModel.flushDraft()
-                onOpenPdf(attachmentId)
-            }
-        },
-        onMeasurePole = { poleId -> measureSheetPoleId = poleId },
-        onRetryAttachment = viewModel::retryAttachment,
-        onRetry = viewModel::retry,
-        onOpenSurvey = onStartSurvey,
-        surveyProgress = surveyProgress,
-        repairFixtures = {
-            (uiState as? WorkOrderDetailUiState.Success)?.let { state ->
-                RepairFixtureBlock(
-                    state = state,
-                    onSave = viewModel::saveFixtureDeclaration,
-                    onCapture = { kind, poleId, declaration ->
-                        viewModel.captureFixturePhoto(declaration) {
-                            evidenceRequest = EvidenceRequest(kind, poleId)
+    Box(modifier = modifier.fillMaxSize()) {
+        WorkOrderDetailScreen(
+            initialTaskKind = initialTaskKind,
+            uiState = uiState,
+            onBack = leave,
+            onStart = viewModel::start,
+            onNavigateFault = { lat, lng ->
+                scope.launch {
+                    viewModel.flushDraft()
+                    openInMaps(context, lat, lng)
+                }
+            },
+            onOpenMap = { poleId, lat, lng, proposed ->
+                scope.launch {
+                    viewModel.flushDraft()
+                    onOpenMap(poleId, lat, lng, proposed)
+                }
+            },
+            onReportNoteChanged = viewModel::onReportNoteChanged,
+            onFaultOutcomeSelected = viewModel::onFaultOutcomeSelected,
+            onFaultDiagnosisSelected = viewModel::onFaultDiagnosisSelected,
+            onFaultDiagnosisNoteChanged = viewModel::onFaultDiagnosisNoteChanged,
+            onSubmit = viewModel::submit,
+            submitEvents = viewModel.submitEvents,
+            onRequestCancellation = viewModel::requestCancellation,
+            onCaptureEvidence = {
+                val state = uiState as? WorkOrderDetailUiState.Success
+                when (state?.detail?.taskKind) {
+                    "inspection" ->
+                        viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION) }
+                    "repair" ->
+                        viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.AFTER) }
+                    else -> Unit
+                }
+            },
+            onCaptureBeforeEvidence = {
+                viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.BEFORE) }
+            },
+            onCaptureEvidenceForPole = { poleId ->
+                viewModel.prepareEvidenceCapture { evidenceRequest = EvidenceRequest(EvidenceKind.OBSERVATION, poleId) }
+            },
+            onRemoveEvidence = viewModel::removeEvidence,
+            onRecoverEvidence = viewModel::recoverEvidenceSubmission,
+            onOpenPdf = { attachmentId ->
+                scope.launch {
+                    viewModel.flushDraft()
+                    onOpenPdf(attachmentId)
+                }
+            },
+            onMeasurePole = { poleId -> measureSheetPoleId = poleId },
+            onRetryAttachment = viewModel::retryAttachment,
+            onRetry = viewModel::retry,
+            onOpenSurvey = onStartSurvey,
+            surveyProgress = surveyProgress,
+            onOpenFixturePole = { editingFixturePoleId = it },
+            repairFixtures = {
+                (uiState as? WorkOrderDetailUiState.Success)?.let { state ->
+                    RepairFixtureBlock(state = state, onEdit = { editingFixturePoleId = it })
+                }
+            },
+            feederRepair = {
+                FeederRepairSection(
+                    state = feederRepairState,
+                    availability = feederAvailability,
+                    onStart = feederRepairViewModel::start,
+                    onStartAnother = feederRepairViewModel::startAnother,
+                    onFeederChosen = feederRepairViewModel::onFeederChosen,
+                    onDismissChoice = feederRepairViewModel::dismissChoice,
+                )
+            },
+            maintenanceAssets = {
+                MaintenanceAssetsSection(
+                    state = maintenanceAssetsState,
+                    targets = (uiState as? WorkOrderDetailUiState.Success)?.detail?.assetTargets.orEmpty(),
+                    onNavigate = { lat, lng ->
+                        scope.launch {
+                            viewModel.flushDraft()
+                            openInMaps(context, lat, lng)
+                        }
+                    },
+                    onOpenMap = { lat, lng ->
+                        scope.launch {
+                            viewModel.flushDraft()
+                            onOpenMap("", lat, lng, false)
+                        }
+                    },
+                    onRetry = maintenanceAssetsViewModel::refresh,
+                    onOpenAsset = { assetKind, assetId ->
+                        scope.launch {
+                            viewModel.flushDraft()
+                            onOpenMaintenanceAsset(assetKind, assetId)
+                        }
+                    },
+                    photosOf = { assetId ->
+                        (uiState as? WorkOrderDetailUiState.Success)?.localEvidence.orEmpty().filter {
+                            it.kind == "observation" && it.assetId == assetId
+                        }
+                    },
+                    photosEditable =
+                        (uiState as? WorkOrderDetailUiState.Success)?.let {
+                            "complete" in it.detail.allowedActions && !it.hasActiveLocalCompletion() && !it.isSubmitting
+                        } == true,
+                    onCapturePhoto = { assetKind, assetId ->
+                        viewModel.prepareEvidenceCapture {
+                            evidenceRequest =
+                                EvidenceRequest(EvidenceKind.OBSERVATION, assetKind = assetKind, assetId = assetId)
                         }
                     },
                     onRemovePhoto = viewModel::removeEvidence,
                 )
-            }
-        },
-        feederRepair = {
-            FeederRepairSection(
-                state = feederRepairState,
-                availability = feederAvailability,
-                onStart = feederRepairViewModel::start,
-                onStartAnother = feederRepairViewModel::startAnother,
-                onFeederChosen = feederRepairViewModel::onFeederChosen,
-                onDismissChoice = feederRepairViewModel::dismissChoice,
-            )
-        },
-        maintenanceAssets = {
-            MaintenanceAssetsSection(
-                state = maintenanceAssetsState,
-                targets = (uiState as? WorkOrderDetailUiState.Success)?.detail?.assetTargets.orEmpty(),
-                onNavigate = { lat, lng ->
-                    scope.launch {
-                        viewModel.flushDraft()
-                        openInMaps(context, lat, lng)
-                    }
-                },
-                onOpenMap = { lat, lng ->
-                    scope.launch {
-                        viewModel.flushDraft()
-                        onOpenMap("", lat, lng, false)
-                    }
-                },
-                onRetry = maintenanceAssetsViewModel::refresh,
-                onOpenAsset = { assetKind, assetId ->
-                    scope.launch {
-                        viewModel.flushDraft()
-                        onOpenMaintenanceAsset(assetKind, assetId)
-                    }
-                },
-                photosOf = { assetId ->
-                    (uiState as? WorkOrderDetailUiState.Success)?.localEvidence.orEmpty().filter {
-                        it.kind == "observation" && it.assetId == assetId
-                    }
-                },
-                photosEditable =
-                    (uiState as? WorkOrderDetailUiState.Success)?.let {
-                        "complete" in it.detail.allowedActions && !it.hasActiveLocalCompletion() && !it.isSubmitting
-                    } == true,
-                onCapturePhoto = { assetKind, assetId ->
-                    viewModel.prepareEvidenceCapture {
-                        evidenceRequest =
-                            EvidenceRequest(EvidenceKind.OBSERVATION, assetKind = assetKind, assetId = assetId)
+            },
+            isRefreshing = isRefreshing,
+            onPullRefresh = {
+                viewModel.onPullRefresh()
+                maintenanceAssetsViewModel.refresh()
+            },
+        )
+        val editingState = uiState as? WorkOrderDetailUiState.Success
+        val editingPoleId = editingFixturePoleId
+        if (editingState != null && editingPoleId != null) {
+            RepairFixtureEditor(
+                state = editingState,
+                poleId = editingPoleId,
+                onSave = viewModel::saveFixtureDeclaration,
+                onCapture = { kind, poleId, declaration ->
+                    viewModel.captureFixturePhoto(declaration) {
+                        evidenceRequest = EvidenceRequest(kind, poleId)
                     }
                 },
                 onRemovePhoto = viewModel::removeEvidence,
+                onClose = { editingFixturePoleId = null },
             )
-        },
-        modifier = modifier,
-        isRefreshing = isRefreshing,
-        onPullRefresh = {
-            viewModel.onPullRefresh()
-            maintenanceAssetsViewModel.refresh()
-        },
-    )
+        }
+    }
 }
 
 internal const val WORK_ORDER_DETAIL_PULL_REFRESH_TAG = "work_order_detail_pull_refresh"
