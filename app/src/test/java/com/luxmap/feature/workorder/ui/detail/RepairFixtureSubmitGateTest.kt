@@ -152,7 +152,13 @@ class RepairFixtureSubmitGateTest {
     @Test
     fun `the lock hint names the missing fixture declarations`() {
         val requirements = state(listOf(p1)).submissionRequirements().orEmpty()
-        assertEquals("Cần khai báo bộ đèn đủ mọi cột", submitHint(null, requirements, emptyList(), null))
+        assertEquals("Còn 1 cột chưa khai báo xong", submitHint(null, requirements, emptyList(), null))
+    }
+
+    @Test
+    fun `per-pole photos fold the photo and declaration items into one pole item`() {
+        val labels = state(listOf(p1)).submissionRequirements().orEmpty().map { it.label }
+        assertEquals(listOf("Hoàn tất từng cột (1/2)", "Đã ghi chú kết quả (≥ 10 ký tự)"), labels)
     }
 
     @Test

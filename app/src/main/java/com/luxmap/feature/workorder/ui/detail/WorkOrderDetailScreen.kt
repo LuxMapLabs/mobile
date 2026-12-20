@@ -363,6 +363,7 @@ fun WorkOrderDetailScreen(
     onOpenMap: (poleId: String, lat: Double?, lng: Double?, isProposed: Boolean) -> Unit = { _, _, _, _ -> },
     feederRepair: @Composable () -> Unit = {},
     repairFixtures: @Composable () -> Unit = {},
+    onOpenFixturePole: (String) -> Unit = {},
     maintenanceAssets: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     isRefreshing: Boolean = false,
@@ -403,14 +404,11 @@ fun WorkOrderDetailScreen(
         val success = uiState as? WorkOrderDetailUiState.Success
         scope.launch {
             when (target) {
-                RequirementTarget.REPAIR_AFTER_PHOTO ->
-                    if (success?.repairPhotosPerPole() == true) {
-                        repairFixtureRequester.bringIntoView()
-                    } else {
-                        repairEvidenceRequester.bringIntoView()
-                    }
+                RequirementTarget.REPAIR_AFTER_PHOTO -> onCaptureEvidence()
                 RequirementTarget.REPAIR_NOTE -> repairNoteRequester.bringIntoView()
-                RequirementTarget.REPAIR_FIXTURE -> repairFixtureRequester.bringIntoView()
+                RequirementTarget.REPAIR_FIXTURE ->
+                    success?.firstIncompleteFixturePole()?.let(onOpenFixturePole)
+                        ?: repairFixtureRequester.bringIntoView()
             }
         }
     }
@@ -465,7 +463,6 @@ fun WorkOrderDetailScreen(
                         state = uiState,
                         onStart = onStart,
                         onSubmit = onSubmit,
-                        onJumpToRequirement = jumpToRequirement,
                         today = uiState.today,
                     )
                 if (cta != null) {

@@ -142,12 +142,16 @@ fun WorkOrderDetailUiState.Success.fixtureContext(poleId: String): FixtureContex
     )
 }
 
-fun WorkOrderDetailUiState.Success.fixtureDeclarationsReady(): Boolean =
-    fixturePoleIds().all { poleId ->
-        val declaration = fixtureDeclarations.firstOrNull { it.poleId == poleId }
-        declaration != null && declaration.serverErrorCode == null &&
-            declaration.problems(fixtureContext(poleId)).isEmpty()
-    }
+fun WorkOrderDetailUiState.Success.isFixturePoleDone(poleId: String): Boolean {
+    val declaration = fixtureDeclarations.firstOrNull { it.poleId == poleId }
+    return declaration != null && declaration.serverErrorCode == null &&
+        declaration.problems(fixtureContext(poleId)).isEmpty()
+}
+
+fun WorkOrderDetailUiState.Success.fixtureDeclarationsReady(): Boolean = fixturePoleIds().all(::isFixturePoleDone)
+
+fun WorkOrderDetailUiState.Success.firstIncompleteFixturePole(): String? =
+    fixturePoleIds().firstOrNull { !isFixturePoleDone(it) }
 
 fun WorkOrderDetailUiState.Success.repairPhotosPerPole(): Boolean {
     val poleIds = fixturePoleIds()
