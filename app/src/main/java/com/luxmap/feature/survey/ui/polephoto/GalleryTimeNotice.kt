@@ -30,11 +30,7 @@ internal fun galleryTimeNoticeMessage(
 ): String {
     val subject = mediaLabel.replaceFirstChar { it.uppercase() }
     return when (notice) {
-        GalleryTimeNotice.Missing ->
-            "Không đọc được thời điểm chụp của $mediaLabel này. Chỉ dùng nếu $mediaLabel được chụp tại cột " +
-                "trong đợt khảo sát."
-        is GalleryTimeNotice.Old ->
-            "$subject chụp lúc ${NOTICE_TIME_FORMAT.format(notice.takenAt.atZone(zone))}. " +
-                "Chỉ dùng nếu trạng thái đèn vẫn như lúc chụp."
+        GalleryTimeNotice.Missing -> "$subject này chưa có thời điểm chụp."
+        is GalleryTimeNotice.Old -> "$subject chụp lúc ${NOTICE_TIME_FORMAT.format(notice.takenAt.atZone(zone))}."
     }
 }

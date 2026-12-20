@@ -15,31 +15,22 @@ internal fun GalleryOriginNotices(
     locationMissing: Boolean,
     timeNotice: GalleryTimeNotice?,
 ) {
+    val subject = mediaLabel.replaceFirstChar { it.uppercase() }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (locationMissing && timeNotice == GalleryTimeNotice.Missing) {
             LuxBanner(
-                message =
-                    "Không đọc được vị trí & thời điểm chụp của $mediaLabel này. " +
-                        "Chỉ dùng nếu bạn đang đứng đúng cột trong đợt khảo sát.",
+                message = "$subject này chưa có vị trí GPS và thời điểm chụp.",
                 tone = LuxBannerTone.WARNING,
             )
         } else {
-            if (locationMissing) GalleryLocationNotice(mediaLabel)
+            if (locationMissing) {
+                LuxBanner(message = "$subject này chưa có vị trí GPS.", tone = LuxBannerTone.WARNING)
+            }
             if (timeNotice != null) {
                 LuxBanner(message = galleryTimeNoticeMessage(timeNotice, mediaLabel), tone = LuxBannerTone.WARNING)
             }
         }
     }
-}
-
-@Composable
-private fun GalleryLocationNotice(mediaLabel: String) {
-    LuxBanner(
-        message =
-            "Không đọc được vị trí chụp của $mediaLabel này. Vị trí lưu sẽ là vị trí hiện tại của bạn, " +
-                "không phải nơi chụp. Chỉ dùng nếu bạn đang đứng đúng cột.",
-        tone = LuxBannerTone.WARNING,
-    )
 }
 
 // Reading where a gallery photo or clip was taken needs ACCESS_MEDIA_LOCATION on Android 10+,
