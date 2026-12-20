@@ -30,7 +30,8 @@ class WorkOrderFaultLabelsTest {
         assertEquals("Lỗi mạch thực tế", inspectionDiagnosisLabel("circuit_fault"))
         assertEquals("IoT đo sai", inspectionDiagnosisLabel("iot_measurement_fault"))
         assertEquals("Đã báo Quản lý", inspectionReportStatusLabel("circuit_fault", "reported"))
-        assertEquals("Đã báo Admin", inspectionReportStatusLabel("iot_measurement_fault", "reported"))
+        assertEquals("Đã chuyển Admin", inspectionReportStatusLabel("iot_measurement_fault", "reported"))
+        assertEquals("Chờ Quản lý xem xét", inspectionReportStatusLabel("iot_measurement_fault", "pending_review"))
         assertEquals("Admin đã hoàn thành", inspectionReportStatusLabel("iot_measurement_fault", "completed"))
         assertEquals("Đã thay thế", inspectionReportStatusLabel("iot_measurement_fault", "superseded"))
     }

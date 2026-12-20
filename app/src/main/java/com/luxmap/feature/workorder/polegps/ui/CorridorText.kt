@@ -1,15 +1,14 @@
 package com.luxmap.feature.workorder.polegps.ui
 
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
-import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import java.util.Locale
 
 fun corridorListLabel(check: CorridorCheck): String? =
     when (check) {
-        is CorridorCheck.Inside -> "Cách tuyến ${metres(check.distanceM)} / ${metres(ROUTE_CORRIDOR_METRES)}"
+        is CorridorCheck.Inside -> "Cách tuyến ${metres(check.distanceM)}, giới hạn ${limit(ROUTE_CORRIDOR_METRES)}"
         is CorridorCheck.Outside ->
-            "Ngoài hành lang tuyến, cách tuyến ${metres(check.distanceM)} / ${metres(ROUTE_CORRIDOR_METRES)}"
+            "Ngoài hành lang tuyến: cách tuyến ${metres(check.distanceM)}, giới hạn ${limit(ROUTE_CORRIDOR_METRES)}"
         CorridorCheck.Unknown -> null
     }
 
@@ -23,10 +22,10 @@ fun outsideCorridorLabel(
 
 fun previousDistanceLabel(distanceM: Double?): String? = distanceM?.let { "Lệch vị trí cũ ${metres(it)}" }
 
-fun poleShiftLabel(shiftM: Double): String = "Dời ${metres(shiftM)} so với vị trí hiện có"
+fun poleShiftLabel(shiftM: Double): String = "Cách vị trí cũ ${metres(shiftM)}"
 
-fun poleShiftWarning(shiftM: Double): String =
-    "Cột dời ${metres(shiftM)} so với vị trí hiện có, quá ${metres(POLE_SHIFT_WARNING_METRES)}. " +
-        "Kiểm tra đã chụp đúng cột chưa."
+fun poleShiftWarning(shiftM: Double): String = "Cách vị trí cũ của cột ${metres(shiftM)}."
 
 private fun metres(value: Double): String = "%.1f m".format(Locale.ROOT, value)
+
+private fun limit(value: Double): String = "%.0f m".format(Locale.ROOT, value)

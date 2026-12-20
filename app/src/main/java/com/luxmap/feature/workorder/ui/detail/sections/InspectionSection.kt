@@ -254,12 +254,7 @@ private fun ElectricalDiagnosisEditor(
                 locked = locked,
                 maxLength = MAX_DIAGNOSIS_NOTE_LENGTH,
                 minLength = 1,
-                description =
-                    if (diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
-                        "Báo cáo gửi Quản lý"
-                    } else {
-                        "Báo cáo gửi Quản lý và Admin"
-                    },
+                description = "Báo cáo gửi Quản lý",
             )
         }
     }
@@ -290,7 +285,7 @@ private fun InspectionReportHistoryList(reports: List<IotInspectionReport>) {
             val statusIcon =
                 when (report.status) {
                     "completed" -> LuxIcons.CircleCheck
-                    "superseded" -> LuxIcons.Clock
+                    "superseded", "pending_review" -> LuxIcons.Clock
                     else -> LuxIcons.Info
                 }
             Column(

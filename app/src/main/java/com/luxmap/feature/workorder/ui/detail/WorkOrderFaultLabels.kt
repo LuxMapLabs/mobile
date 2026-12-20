@@ -17,6 +17,15 @@ fun faultTypeLabel(value: String): String =
         else -> value
     }
 
+fun iotAnomalyLabel(code: String): String =
+    when (code) {
+        "current_drop" -> "Dòng điện sụt giảm"
+        "current_when_off" -> "Có dòng khi đèn tắt"
+        "voltage_loss" -> "Mất điện áp"
+        "voltage_deviation" -> "Điện áp lệch chuẩn"
+        else -> code
+    }
+
 fun inspectionOutcomeLabel(value: String): String =
     when (value) {
         "fault_present" -> "Xác nhận có sự cố"
@@ -39,7 +48,8 @@ fun inspectionReportStatusLabel(
     when (status) {
         "completed" -> "Admin đã hoàn thành"
         "superseded" -> "Đã thay thế"
+        "pending_review" -> "Chờ Quản lý xem xét"
         "reported" ->
-            if (diagnosis == DIAGNOSIS_IOT_MEASUREMENT_FAULT) "Đã báo Admin" else "Đã báo Quản lý"
+            if (diagnosis == DIAGNOSIS_IOT_MEASUREMENT_FAULT) "Đã chuyển Admin" else "Đã báo Quản lý"
         else -> status
     }

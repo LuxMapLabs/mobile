@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +59,7 @@ fun PoleMediaPreviewFrame(
     keepRetakeLabelOnOneLine: Boolean = false,
     footer: (@Composable () -> Unit)? = null,
     onExpand: (() -> Unit)? = null,
+    mediaAspectRatio: Float? = null,
     media: @Composable BoxScope.() -> Unit,
 ) {
     PoleMediaPreviewScaffold(
@@ -67,6 +69,7 @@ fun PoleMediaPreviewFrame(
         warning = warning,
         footer = footer,
         onExpand = onExpand,
+        mediaAspectRatio = mediaAspectRatio,
         media = media,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(Spacing.lg)) {
@@ -100,6 +103,7 @@ fun PoleMediaPreviewScaffold(
     warning: String? = null,
     footer: (@Composable () -> Unit)? = null,
     onExpand: (() -> Unit)? = null,
+    mediaAspectRatio: Float? = null,
     media: @Composable BoxScope.() -> Unit,
     actions: @Composable () -> Unit,
 ) {
@@ -122,34 +126,41 @@ fun PoleMediaPreviewScaffold(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.lg),
             ) {
-                val stageHeight =
+                val maxStageHeight =
                     minOf(maxWidth / MEDIA_ASPECT_RATIO, LocalConfiguration.current.screenHeightDp.dp * stageShare)
+                val stageHeight = mediaAspectRatio?.let { minOf(maxStageHeight, maxWidth / it) } ?: maxStageHeight
+                val stageWidth = mediaAspectRatio?.let { stageHeight * it } ?: maxWidth
                 Box(
                     modifier =
                         Modifier
-                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .width(stageWidth)
                             .height(stageHeight)
                             .clip(MaterialTheme.shapes.large)
                             .background(Color.Black)
                             .testTag("pole_media_stage"),
                     contentAlignment = Alignment.Center,
-                    content = media,
-                )
-                if (onExpand != null) {
-                    IconButton(
-                        onClick = onExpand,
-                        colors =
-                            IconButtonDefaults.iconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm),
-                    ) {
-                        Icon(
-                            imageVector = LuxIcons.Maximize2,
-                            contentDescription = "Mở ảnh toàn màn hình",
-                            modifier = Modifier.size(20.dp),
-                        )
+                ) {
+                    media()
+                    if (onExpand != null) {
+                        IconButton(
+                            onClick = onExpand,
+                            colors =
+                                IconButtonDefaults.iconButtonColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                            alpha = 0.85f,
+                                        ),
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm),
+                        ) {
+                            Icon(
+                                imageVector = LuxIcons.Maximize2,
+                                contentDescription = "Mở ảnh toàn màn hình",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }

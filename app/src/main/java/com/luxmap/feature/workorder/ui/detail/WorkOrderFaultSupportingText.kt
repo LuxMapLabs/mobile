@@ -11,7 +11,7 @@ internal fun faultSupportingText(
             "Tủ điện" to fault.cabinetId,
             "Node" to fault.originNodeId,
             "Mạch" to fault.feederId,
-            "Mã lỗi" to fault.iotAnomalyCode,
+            "Lỗi IoT" to fault.iotAnomalyCode?.trim()?.let(::iotAnomalyLabel),
         ).forEach { (label, value) ->
             value?.trim()?.takeIf { it.isNotEmpty() }?.let { add("$label: $it") }
         }
