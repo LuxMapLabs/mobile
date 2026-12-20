@@ -37,6 +37,7 @@ internal fun RepairFixtureBlock(
         poleLabel = poleLabel,
         declarations = declarations,
         problemsOf = { it.problems(state.fixtureContext(it.poleId)) },
+        hasAfterPhoto = { state.fixtureContext(it).hasAfterPhoto },
         locked = !canComplete || state.isSubmitting,
         onOpen = { editing = it },
     )
