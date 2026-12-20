@@ -40,16 +40,3 @@ fun inspectionDiagnosisLabel(diagnosis: String): String =
         DIAGNOSIS_IOT_MEASUREMENT_FAULT -> "IoT đo sai"
         else -> diagnosis
     }
-
-fun inspectionReportStatusLabel(
-    diagnosis: String,
-    status: String,
-): String =
-    when (status) {
-        "completed" -> "Admin đã hoàn thành"
-        "superseded" -> "Đã thay thế"
-        "pending_review" -> "Chờ Quản lý xem xét"
-        "reported" ->
-            if (diagnosis == DIAGNOSIS_IOT_MEASUREMENT_FAULT) "Đã chuyển Admin" else "Đã báo Quản lý"
-        else -> status
-    }

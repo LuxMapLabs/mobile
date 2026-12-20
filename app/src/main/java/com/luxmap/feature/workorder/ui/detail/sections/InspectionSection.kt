@@ -1,25 +1,28 @@
 package com.luxmap.feature.workorder.ui.detail.sections
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.theme.AssetCondition
+import com.luxmap.core.theme.LuxTheme
 import com.luxmap.core.theme.Spacing
-import com.luxmap.core.theme.WorkOrderStatus
 import com.luxmap.core.theme.badgeColors
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSectionHeader
@@ -37,7 +40,6 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.isElectricalIot
 import com.luxmap.feature.workorder.ui.detail.faultTypeLabel
 import com.luxmap.feature.workorder.ui.detail.inspectionDiagnosisLabel
-import com.luxmap.feature.workorder.ui.detail.inspectionReportStatusLabel
 
 private val OUTCOME_SEGMENTS =
     listOf(
@@ -148,13 +150,13 @@ internal fun InspectionSection(
                         }
                     }
                 } else {
-                    fault.inspectionOutcome?.let { outcome ->
-                        FaultFooter { InspectionOutcomeBadge(outcome) }
-                    }
-                }
-                if (faultReports.isNotEmpty()) {
-                    FaultFooter {
-                        InspectionReportHistoryList(reports = faultReports)
+                    val report = faultReports.firstOrNull { it.status != "superseded" }
+                    if (report != null) {
+                        FaultFooter { IotConclusionPanel(outcome = fault.inspectionOutcome, report = report) }
+                    } else {
+                        fault.inspectionOutcome?.let { outcome ->
+                            FaultFooter { InspectionOutcomeBadge(outcome) }
+                        }
                     }
                 }
                 val poleId = fault.poleId
@@ -262,104 +264,76 @@ private fun ElectricalDiagnosisEditor(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InspectionReportHistoryList(reports: List<IotInspectionReport>) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+private fun IotConclusionPanel(
+    outcome: String?,
+    report: IotInspectionReport,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.medium)
+                .padding(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
         Text(
-            text = "Báo cáo kết luận lỗi điện IoT",
+            text = "Kết luận kiểm tra",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        reports.forEach { report ->
-            val superseded = report.status == "superseded"
-            val statusColors =
-                when (report.status) {
-                    "completed" -> AssetCondition.NORMAL.badgeColors()
-                    "superseded" -> WorkOrderStatus.OPEN.badgeColors()
-                    else ->
-                        if (report.diagnosis == DIAGNOSIS_IOT_MEASUREMENT_FAULT) {
-                            AssetCondition.DIM.badgeColors()
-                        } else {
-                            AssetCondition.OUT.badgeColors()
-                        }
-                }
-            val statusIcon =
-                when (report.status) {
-                    "completed" -> LuxIcons.CircleCheck
-                    "superseded", "pending_review" -> LuxIcons.Clock
-                    else -> LuxIcons.Info
-                }
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerLow,
-                            MaterialTheme.shapes.medium,
-                        )
-                        .border(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant,
-                            MaterialTheme.shapes.medium,
-                        )
-                        .padding(Spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            outcome?.let { InspectionOutcomeBadge(it) }
+            StatusBadge(
+                text = inspectionDiagnosisLabel(report.diagnosis),
+                colors =
+                    if (report.diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
+                        AssetCondition.OUT.badgeColors()
+                    } else {
+                        AssetCondition.DIM.badgeColors()
+                    },
+                icon = if (report.diagnosis == DIAGNOSIS_CIRCUIT_FAULT) LuxIcons.TriangleAlert else LuxIcons.Info,
+            )
+        }
+        Text(
+            text = report.diagnosisNote,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = DateFormatUtils.formatInstant(report.reportedAt),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (report.completedAt != null || !report.completionNote.isNullOrBlank()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.Top,
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    StatusBadge(
-                        text = inspectionDiagnosisLabel(report.diagnosis),
-                        colors =
-                            if (superseded) {
-                                WorkOrderStatus.OPEN.badgeColors()
-                            } else if (report.diagnosis == DIAGNOSIS_CIRCUIT_FAULT) {
-                                AssetCondition.OUT.badgeColors()
-                            } else {
-                                AssetCondition.DIM.badgeColors()
-                            },
-                    )
-                    StatusBadge(
-                        text = inspectionReportStatusLabel(report.diagnosis, report.status),
-                        colors = statusColors,
-                        icon = statusIcon,
-                    )
-                }
-                Text(
-                    text = "Phiên bản ${report.revision}, ${DateFormatUtils.formatInstant(report.reportedAt)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    imageVector = LuxIcons.CircleCheck,
+                    contentDescription = null,
+                    tint = LuxTheme.colors.success,
+                    modifier = Modifier.size(20.dp),
                 )
-                Text(
-                    text = report.diagnosisNote,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color =
-                        if (superseded) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                )
-                if (report.completedAt != null || !report.completionNote.isNullOrBlank()) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = Spacing.xs),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(
                         text =
                             buildString {
-                                append("Admin hoàn thành")
+                                append("Admin đã hoàn thành")
                                 report.completedAt?.let { append(", ${DateFormatUtils.formatInstant(it)}") }
-                                report.completedBy?.takeIf { it.isNotBlank() }?.let { append(", $it") }
                             },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     report.completionNote?.takeIf { it.isNotBlank() }?.let { completionNote ->
                         Text(
                             text = completionNote,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

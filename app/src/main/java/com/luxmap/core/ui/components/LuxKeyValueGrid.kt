@@ -73,12 +73,13 @@ internal fun keyValueRows(
 fun LuxKeyValueGrid(
     items: List<LuxKeyValue>,
     modifier: Modifier = Modifier,
+    wrapValues: Boolean = false,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns =
             keyValueColumns(LocalDensity.current.fontScale, maxWidth)
                 .coerceAtMost(items.count { !it.wide }.coerceAtLeast(1))
-        val singleColumn = columns == 1
+        val singleColumn = columns == 1 || wrapValues
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             keyValueRows(items, columns).forEach { row ->
                 if (row.size == 1 && row.single().wide) {
