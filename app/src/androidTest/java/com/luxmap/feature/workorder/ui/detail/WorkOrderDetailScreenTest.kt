@@ -1198,7 +1198,7 @@ class WorkOrderDetailScreenTest {
     @Test
     fun pole_row_shows_the_corridor_line_and_no_gps_accuracy() {
         setContent(uiState = corridorState(CorridorCheck.Inside(12.3)))
-        composeRule.onNodeWithText("Cách tuyến 12.3 m / 25.0 m").assertExists()
+        composeRule.onNodeWithText("Cách tuyến 12.3 m, giới hạn 25 m").assertExists()
         composeRule.onNodeWithText("Sai số GPS", substring = true).assertDoesNotExist()
     }
 

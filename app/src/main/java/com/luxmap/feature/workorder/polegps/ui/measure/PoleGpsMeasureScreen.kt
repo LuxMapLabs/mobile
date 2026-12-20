@@ -50,6 +50,7 @@ import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.feature.survey.ui.polephoto.PhotoViewerDialog
 import com.luxmap.feature.survey.ui.polephoto.PoleMediaPreviewFrame
 import com.luxmap.feature.survey.ui.polephoto.galleryTimeNoticeMessage
+import com.luxmap.feature.survey.ui.polephoto.rememberImageAspectRatio
 import com.luxmap.feature.workorder.polegps.data.CorridorCheck
 import com.luxmap.feature.workorder.polegps.data.GpsFix
 import com.luxmap.feature.workorder.polegps.data.ObservedLampState
@@ -588,6 +589,7 @@ internal fun PhotoPreview(
     val keepsPosition = mayKeepPosition && keepPosition
     var viewing by remember { mutableStateOf(false) }
     if (viewing) PhotoViewerDialog(filePath = file.path, onDismiss = { viewing = false })
+    val aspectRatio by rememberImageAspectRatio(file)
     PoleMediaPreviewFrame(
         poleId = poleLabel,
         isSaving = isSaving,
@@ -598,6 +600,7 @@ internal fun PhotoPreview(
         onRetake = onRetake,
         onConfirm = onConfirm,
         onExpand = { viewing = true },
+        mediaAspectRatio = aspectRatio,
         footer = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (contextError != null) {
@@ -644,20 +647,22 @@ private fun MeasurementSummary(
         LuxCard(contentPadding = PaddingValues(Spacing.md)) {
             val (storedLat, storedLng) = stored ?: (null to null)
             if (storedLat != null && storedLng != null) {
-                MeasurementRow("Vị trí hiện có", "%.6f, %.6f".format(Locale.ROOT, storedLat, storedLng))
+                MeasurementRow("Vị trí cũ", "%.6f, %.6f".format(Locale.ROOT, storedLat, storedLng))
+            }
+            if (keepsPosition) {
+                if (fromGallery) {
+                    fix?.let { MeasurementRow("Thời gian chụp", SAMPLE_TIME_FORMAT.format(it.capturedAt)) }
+                }
+                return@LuxCard
             }
             fix?.let {
                 MeasurementRow("Vị trí mới (ảnh)", "%.6f, %.6f".format(Locale.ROOT, it.lat, it.lng))
             }
-            shiftM?.let { MeasurementRow("Độ dời", "%.1f m".format(Locale.ROOT, it)) }
+            shiftM?.let { MeasurementRow("Cách vị trí cũ", "%.1f m".format(Locale.ROOT, it)) }
             fix?.let {
                 if (fromGallery) {
-                    MeasurementRow("Nguồn vị trí", "GPS trong ảnh")
                     MeasurementRow("Thời gian chụp", SAMPLE_TIME_FORMAT.format(it.capturedAt))
                 } else {
-                    it.accuracyM?.let { accuracy ->
-                        MeasurementRow("Sai số GPS", "±%.1f m".format(Locale.ROOT, accuracy))
-                    }
                     MeasurementRow("Thời gian mẫu", SAMPLE_TIME_FORMAT.format(it.capturedAt))
                 }
             }
