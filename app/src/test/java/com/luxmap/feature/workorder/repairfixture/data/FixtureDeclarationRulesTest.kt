@@ -37,15 +37,13 @@ class FixtureDeclarationRulesTest {
     }
 
     @Test
-    fun `an installing action needs date, manufacturer, watt, count and a label`() {
+    fun `an installing action only needs date, watt and count`() {
         val blank = FixtureDeclaration("P-1", FixtureChangeAction.INSTALLED_NEW)
         assertEquals(
             setOf(
                 FixtureField.REPLACED_ON,
-                FixtureField.MANUFACTURER,
                 FixtureField.LAMP_WATT,
                 FixtureField.LAMP_COUNT,
-                FixtureField.LABEL,
                 FixtureField.ACTION,
             ),
             blank.problems(context.copy(hasLabelPhoto = false)),
@@ -86,13 +84,25 @@ class FixtureDeclarationRulesTest {
     }
 
     @Test
-    fun `a missing label photo is fine with a reason`() {
+    fun `a missing label photo is not a problem`() {
         val noPhoto = context.copy(hasLabelPhoto = false)
-        assertTrue(FixtureField.LABEL in replaced().problems(noPhoto))
-        assertFalse(FixtureField.LABEL in replaced().copy(labelPhotoMissingReason = "Tem bị bong").problems(noPhoto))
+        assertFalse(FixtureField.LABEL in replaced().problems(noPhoto))
+        assertFalse(FixtureField.MANUFACTURER in replaced().copy(manufacturer = "").problems(noPhoto))
         assertTrue(
             FixtureField.LABEL in replaced().copy(labelPhotoMissingReason = "x".repeat(501)).problems(noPhoto),
         )
+    }
+
+    @Test
+    fun `without a label photo the default reason is sent`() {
+        assertEquals(NO_LABEL_PHOTO_REASON, replaced().withLabelFallback(hasLabelPhoto = false).labelPhotoMissingReason)
+        assertEquals("", replaced().withLabelFallback(hasLabelPhoto = true).labelPhotoMissingReason)
+        assertEquals(
+            "Tem bị bong",
+            replaced().copy(labelPhotoMissingReason = "Tem bị bong").withLabelFallback(false).labelPhotoMissingReason,
+        )
+        val repaired = replaced().copy(action = FixtureChangeAction.REPAIRED_IN_PLACE)
+        assertEquals("", repaired.withLabelFallback(hasLabelPhoto = false).labelPhotoMissingReason)
     }
 
     @Test

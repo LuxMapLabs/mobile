@@ -13,6 +13,7 @@ import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.polegps.data.PoleGpsRepository
 import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import com.luxmap.feature.workorder.repairfixture.data.toRequestDto
+import com.luxmap.feature.workorder.repairfixture.data.withLabelFallback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -378,13 +379,26 @@ class RealWorkOrderCompletionRepository
                 val performedAt = if (taskKind == "maintenance" || taskKind == "repair") nowMillis() else null
                 val declarations =
                     if (taskKind == "repair") repairFixtureRepository.declarations(workOrderId) else emptyList()
+                val labelledPoleIds =
+                    if (declarations.any { it.action.installsFixture }) {
+                        dao.evidenceForCompletion(workOrderId, EvidenceKind.FIXTURE_LABEL.wireValue)
+                            .mapNotNull { it.poleId }
+                            .toSet() +
+                            evidenceRepository.cached(workOrderId)
+                                .filter { it.kind == EvidenceKind.FIXTURE_LABEL.wireValue }
+                                .mapNotNull { it.poleId }
+                    } else {
+                        emptySet()
+                    }
                 val staged =
                     dao.stageEvidenceCompletion(
                         completion,
                         evidenceKind.wireValue,
                         hasServerAfterEvidence,
                         performedAt,
-                        declarations.map { it.toRequestDto() }.ifEmpty { null },
+                        declarations
+                            .map { it.withLabelFallback(it.poleId in labelledPoleIds).toRequestDto() }
+                            .ifEmpty { null },
                         declarations.filter { it.action.installsFixture }.map { it.poleId }.toSet(),
                     )
                 if (staged) {
