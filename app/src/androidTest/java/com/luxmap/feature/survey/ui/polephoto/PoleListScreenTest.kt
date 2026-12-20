@@ -29,7 +29,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextInput
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.SyncStatus
 import org.junit.Assert.assertEquals
@@ -820,6 +822,29 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("Bỏ qua cột này").performClick()
         composeRule.onAllNodesWithText("Cột chưa có vị trí").onLast().performClick()
         assertEquals("Cột chưa có vị trí", skipped)
+    }
+
+    @Test
+    fun a_pole_can_be_skipped_with_a_typed_reason() {
+        var skipped: String? = null
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole())),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onSkipPole = { _, reason -> skipped = reason },
+                )
+            }
+        }
+        composeRule.onNodeWithText("POLE-1").performClick()
+        composeRule.onNodeWithText("Bỏ qua cột này").performScrollTo().performClick()
+        composeRule.onNodeWithTag("skip_reason_other").performScrollTo().performClick()
+        composeRule.onNodeWithTag("skip_reason_other_confirm").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("skip_reason_other_input").performTextInput("  Đèn bị dây điện che  ")
+        composeRule.onNodeWithTag("skip_reason_other_confirm").performScrollTo().assertIsEnabled().performClick()
+        assertEquals("Đèn bị dây điện che", skipped)
     }
 
     @Test

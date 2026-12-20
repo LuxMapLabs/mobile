@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,12 +26,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.Spacing
+import com.luxmap.core.ui.clearFocusOnTapOutside
 import com.luxmap.core.ui.components.LuxBanner
 import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxBottomSheet
+import com.luxmap.core.ui.components.PrimaryButton
 import com.luxmap.core.ui.icons.LuxIcons
 
 @Composable
@@ -107,7 +114,13 @@ fun SkipReasonSheet(
     isMissingLocation: Boolean = false,
 ) {
     val reasons = if (isMissingLocation) listOf(MISSING_LOCATION_REASON) + SKIP_REASONS else SKIP_REASONS
-    LuxBottomSheet(title = "Vì sao bỏ qua $poleLabel?", onDismiss = onDismiss) {
+    var writingOther by rememberSaveable { mutableStateOf(false) }
+    var otherReason by rememberSaveable { mutableStateOf("") }
+    LuxBottomSheet(
+        title = "Vì sao bỏ qua $poleLabel?",
+        onDismiss = onDismiss,
+        contentModifier = Modifier.clearFocusOnTapOutside(),
+    ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             reasons.forEach { reason ->
                 SheetOptionRow(
@@ -118,9 +131,37 @@ fun SkipReasonSheet(
                     onClick = { onPick(reason) },
                 )
             }
+            SheetOptionRow(
+                icon = LuxIcons.Pencil,
+                label = OTHER_SKIP_REASON_LABEL,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                trailing = null,
+                onClick = { writingOther = true },
+                modifier = Modifier.testTag("skip_reason_other"),
+            )
+        }
+        if (writingOther) {
+            OutlinedTextField(
+                value = otherReason,
+                onValueChange = { otherReason = it.take(OTHER_SKIP_REASON_MAX_LENGTH) },
+                label = { Text("Lý do bỏ qua") },
+                supportingText = { Text("${otherReason.length}/$OTHER_SKIP_REASON_MAX_LENGTH") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().testTag("skip_reason_other_input"),
+            )
+            PrimaryButton(
+                text = "Bỏ qua cột",
+                onClick = { onPick(otherReason.trim()) },
+                enabled = otherReason.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().testTag("skip_reason_other_confirm"),
+            )
         }
     }
 }
+
+const val OTHER_SKIP_REASON_LABEL = "Khác"
+const val OTHER_SKIP_REASON_MAX_LENGTH = 100
 
 @Composable
 private fun skipReasonIcon(reason: String): ImageVector =
