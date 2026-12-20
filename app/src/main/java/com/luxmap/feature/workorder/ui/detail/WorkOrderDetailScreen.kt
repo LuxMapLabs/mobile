@@ -635,7 +635,7 @@ private fun submitSummaryRows(
             SubmitSummaryRow(
                 LuxIcons.Info,
                 AssetCondition.DIM.badgeColors().text,
-                "IoT đo sai (báo Admin)",
+                "IoT đo sai",
                 measurementCount.toString(),
             ).takeIf { measurementCount > 0 },
             SubmitSummaryRow(

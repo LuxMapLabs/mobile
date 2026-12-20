@@ -99,7 +99,7 @@ private fun FaultItem(
             } else {
                 null
             },
-        showChevron = !showLocation && canOpenMap && onOpenPoleOnMap != null,
+        showChevron = false,
         trailing = {
             if (showLocation) {
                 Row(

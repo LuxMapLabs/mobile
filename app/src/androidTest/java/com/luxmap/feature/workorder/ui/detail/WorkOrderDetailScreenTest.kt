@@ -830,7 +830,7 @@ class WorkOrderDetailScreenTest {
                 ),
         )
         composeRule.onNodeWithText("Ghi chú kết luận", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Báo cáo gửi Quản lý và Admin").assertExists()
+        composeRule.onNodeWithText("Báo cáo gửi Quản lý").assertExists()
         composeRule.onNodeWithText("0/2000 ký tự").assertExists()
     }
 

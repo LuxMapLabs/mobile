@@ -20,7 +20,7 @@ class WorkOrderFaultSupportingTextTest {
     @Test
     fun `device details identify the target before the fault identifier`() {
         assertEquals(
-            "Tủ điện: CAB-001\nNode: NODE-004\nMạch: FDR-001\nMã lỗi: voltage_loss\nFAULT-1",
+            "Tủ điện: CAB-001\nNode: NODE-004\nMạch: FDR-001\nLỗi IoT: Mất điện áp\nFAULT-1",
             faultSupportingText(
                 fault.copy(
                     cabinetId = "CAB-001",
