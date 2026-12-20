@@ -57,7 +57,7 @@ class SurveyReportNoteTest {
                 ZoneOffset.UTC,
             )
 
-        assertEquals("Đã khảo sát 2/2 cột: sáng 1, tắt 1, không rõ 0.", note)
+        assertEquals("Đã khảo sát 2/2 cột: sáng 1, tắt 1.", note)
     }
 
     @Test
@@ -65,7 +65,7 @@ class SurveyReportNoteTest {
         val note = surveyReportNote(listOf(row("P1", Observation.ON), row("P2", skipReason = "Bị che")), ZoneOffset.UTC)
 
         assertEquals(
-            "Đã khảo sát 1/2 cột: sáng 1, tắt 0, không rõ 0. Bỏ qua 1 cột: P2 (Bị che).",
+            "Đã khảo sát 1/2 cột: sáng 1, tắt 0. Bỏ qua 1 cột: P2 (Bị che).",
             note,
         )
     }
@@ -83,7 +83,7 @@ class SurveyReportNoteTest {
             )
 
         assertEquals(
-            "Đã khảo sát 3/3 cột: sáng 2, tắt 1, không rõ 0. " +
+            "Đã khảo sát 3/3 cột: sáng 2, tắt 1. " +
                 "Chốt lại ở bước kiểm tra 2 cột: P1 (Tắt → Sáng), P2 (Không rõ → Tắt).",
             note,
         )
@@ -102,7 +102,7 @@ class SurveyReportNoteTest {
             )
 
         assertEquals(
-            "Đã khảo sát 3/3 cột: sáng 2, tắt 1, không rõ 0. " +
+            "Đã khảo sát 3/3 cột: sáng 2, tắt 1. " +
                 "Chốt lại ở bước kiểm tra 1 cột: P3 (Không rõ → Sáng). Chưa đối chiếu AI 1 cột: P1.",
             note,
         )
@@ -134,7 +134,7 @@ class SurveyReportNoteTest {
             )
 
         assertEquals(
-            "Đã khảo sát 4/4 cột: sáng 3, tắt 1, không rõ 0. Dùng file từ thư viện 3 cột: " +
+            "Đã khảo sát 4/4 cột: sáng 3, tắt 1. Dùng file từ thư viện 3 cột: " +
                 "P1 (chụp 28/11/2026 13:15); P2 (chụp 28/11/2026 13:15, không có vị trí); " +
                 "P3 (không có thời điểm chụp, không có vị trí).",
             note,
@@ -150,7 +150,7 @@ class SurveyReportNoteTest {
             )
 
         assertEquals(
-            "Đã khảo sát 2/2 cột: sáng 1, tắt 1, không rõ 0. Chọn lại sau khi xem kết quả AI 1 cột: P1.",
+            "Đã khảo sát 2/2 cột: sáng 1, tắt 1. Chọn lại sau khi xem kết quả AI 1 cột: P1.",
             note,
         )
     }
@@ -195,6 +195,6 @@ class SurveyReportNoteTest {
                 ZoneOffset.UTC,
             )
 
-        assertEquals("Đã khảo sát 0/1 cột: sáng 0, tắt 0, không rõ 0. Bỏ qua 1 cột: P1 (Bị che).", note)
+        assertEquals("Đã khảo sát 0/1 cột: sáng 0, tắt 0. Bỏ qua 1 cột: P1 (Bị che).", note)
     }
 }

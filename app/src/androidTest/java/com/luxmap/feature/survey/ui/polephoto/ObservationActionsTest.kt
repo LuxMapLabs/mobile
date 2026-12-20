@@ -30,13 +30,13 @@ class ObservationActionsTest {
     }
 
     @Test
-    fun the_question_and_the_three_answers_are_shown() {
+    fun the_question_and_the_two_answers_are_shown() {
         show()
 
         composeRule.onNodeWithText("Đèn đang thế nào?").assertExists()
         composeRule.onNodeWithTag("observe_on").assertExists()
         composeRule.onNodeWithTag("observe_off").assertExists()
-        composeRule.onNodeWithTag("observe_unsure").assertExists()
+        composeRule.onNodeWithTag("observe_unsure").assertDoesNotExist()
     }
 
     @Test
@@ -46,9 +46,8 @@ class ObservationActionsTest {
 
         composeRule.onNodeWithTag("observe_on").performClick()
         composeRule.onNodeWithTag("observe_off").performClick()
-        composeRule.onNodeWithTag("observe_unsure").performClick()
 
-        assertEquals(listOf(Observation.ON, Observation.OFF, Observation.UNSURE), picked)
+        assertEquals(listOf(Observation.ON, Observation.OFF), picked)
     }
 
     @Test
@@ -58,7 +57,6 @@ class ObservationActionsTest {
         composeRule.onNodeWithText("Đang lưu…").assertExists()
         composeRule.onNodeWithTag("observe_on").assertIsNotEnabled()
         composeRule.onNodeWithTag("observe_off").assertIsNotEnabled()
-        composeRule.onNodeWithTag("observe_unsure").assertIsNotEnabled()
     }
 
     @Test
@@ -66,6 +64,6 @@ class ObservationActionsTest {
         show(observeEnabled = false)
 
         composeRule.onNodeWithTag("observe_on").assertIsNotEnabled()
-        composeRule.onNodeWithTag("observe_unsure").assertIsNotEnabled()
+        composeRule.onNodeWithTag("observe_off").assertIsNotEnabled()
     }
 }

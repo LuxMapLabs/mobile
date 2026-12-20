@@ -17,7 +17,8 @@ internal fun surveyReportNote(
     val sections =
         mutableListOf(
             "Đã khảo sát ${poles.size - skipped.size}/${poles.size} cột: " +
-                Observation.entries.joinToString(", ") { "${it.label.lowercase()} ${counts[it] ?: 0}" } + ".",
+                countedObservations { counts[it] ?: 0 }
+                    .joinToString(", ") { "${it.label.lowercase()} ${counts[it] ?: 0}" } + ".",
         )
     if (skipped.isNotEmpty()) {
         sections +=

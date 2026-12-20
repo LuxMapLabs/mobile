@@ -274,7 +274,7 @@ class PoleListViewModelTest {
                     workOrderId = WORK_ORDER_ID,
                     taskKind = "survey",
                     reportNote =
-                        "Đã khảo sát 1/2 cột: sáng 0, tắt 0, không rõ 0. Bỏ qua 1 cột: POLE-2 (Bị che).",
+                        "Đã khảo sát 1/2 cột: sáng 0, tắt 0. Bỏ qua 1 cột: POLE-2 (Bị che).",
                     materialsUsed = null,
                     faultOutcomes = null,
                 )

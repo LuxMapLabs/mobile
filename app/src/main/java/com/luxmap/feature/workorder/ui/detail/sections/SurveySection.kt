@@ -80,7 +80,9 @@ private fun SurveyProgressSummary(progress: SurveyProgress) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         LabelCount(Observation.ON, progress.onCount, Modifier.weight(1f))
         LabelCount(Observation.OFF, progress.offCount, Modifier.weight(1f))
-        LabelCount(Observation.UNSURE, progress.unsureCount, Modifier.weight(1f))
+        if (progress.unsureCount > 0) {
+            LabelCount(Observation.UNSURE, progress.unsureCount, Modifier.weight(1f))
+        }
     }
     if (progress.skippedCount > 0) {
         Text(

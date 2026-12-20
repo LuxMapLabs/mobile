@@ -124,7 +124,7 @@ Quyết định trực tiếp với chủ dự án (2026-11-23). Spec kỹ thu�
 
 Quyết định trực tiếp với chủ dự án (2026-12-03). Spec: `docs/superpowers/specs/2026-12-03-pole-survey-ai-confirmation-design.md`. Không đổi backend, không đổi Room schema.
 
-- Lúc chụp/quay vẫn chọn **Sáng / Tắt / Không rõ** (giữ "Không rõ" có chủ đích: ép đoán làm bẩn dữ liệu đối chứng RQ1).
+- Lúc chụp/quay chỉ chọn **Sáng / Tắt**. **Bỏ "Không rõ" (2026-12-20, quyết định của chủ dự án)**, đảo lại quyết định giữ nó ngày 2026-12-03. Giá trị `UNSURE`/`"unsure"` vẫn còn trong enum `Observation` để đọc ảnh cũ đã lưu; số đếm "Không rõ" chỉ hiện khi có ảnh cũ mang nhãn này. Warning ảnh thư viện chỉ còn "Ảnh này chưa có vị trí GPS." / "… chưa có thời điểm chụp." / "Ảnh chụp lúc …".
 - Màn kiểm tra (`PoleSurveySummaryScreen`) chia cột có ảnh/video theo **nhãn lúc chụp** (`reviewGroup()`): **Cần đối chiếu** (AI khác nhãn, AI không kết luận/lỗi, hoặc nhãn "Không rõ" kể cả khi AI chưa đọc), **Khớp AI**, **Chờ AI** (không chặn gửi, offline-first).
 - Mỗi cột "Cần đối chiếu" phải chốt **Sáng/Tắt** trên thẻ (`SurveyConfirmationCard`) rồi bấm Xác nhận mới bật "Gửi khảo sát". Status chốt là `final_cv_state` gửi qua `PATCH .../review`. Nhãn lúc chụp (`engineerObservation`) không bao giờ bị ghi đè; `aiComparisonAcknowledged` đánh dấu đã chốt.
 - `review_note` tự soạn khi status chốt khác AI ("Kỹ sư đã xem lại ảnh và chốt trạng thái ở bước kiểm tra trước khi gửi."), kỹ sư gõ thêm tuỳ chọn. Ghi chú báo cáo có thêm dòng "Chốt lại ở bước kiểm tra" và "Chưa đối chiếu AI".

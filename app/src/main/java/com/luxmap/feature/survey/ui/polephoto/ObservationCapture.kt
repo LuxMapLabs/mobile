@@ -61,6 +61,11 @@ fun Observation.luxIcon(): ImageVector =
         Observation.UNSURE -> LuxIcons.CircleHelp
     }
 
+val PICKABLE_OBSERVATIONS = listOf(Observation.ON, Observation.OFF)
+
+fun countedObservations(countOf: (Observation) -> Int): List<Observation> =
+    Observation.entries.filter { it != Observation.UNSURE || countOf(it) > 0 }
+
 const val MISSING_LOCATION_REASON = "Cột chưa có vị trí"
 const val MISSING_LOCATION_MESSAGE =
     "Cột chưa có vị trí nên máy chủ không nhận ảnh. Hãy bỏ qua cột này và báo Quản lý giao đo GPS."
@@ -74,7 +79,7 @@ val SKIP_REASONS =
     )
 
 // Bottom of the photo preview: saving the photo IS picking what the engineer saw, so there is
-// no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt/Không rõ sit in one
+// no separate "Dùng ảnh này" step and no AI result to wait for. Sáng/Tắt sit in one
 // row of filled answers that stay well above the 48dp target (gloves, one hand, at night).
 @Composable
 fun ObservationActions(
@@ -94,7 +99,7 @@ fun ObservationActions(
     val enabled = !isSaving && observeEnabled
     CaptureStep(number = stepNumber, title = if (isSaving) "Đang lưu…" else "Đèn đang thế nào?") {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Observation.entries.forEach { observation ->
+            PICKABLE_OBSERVATIONS.forEach { observation ->
                 ObservationTile(
                     observation = observation,
                     enabled = enabled,
