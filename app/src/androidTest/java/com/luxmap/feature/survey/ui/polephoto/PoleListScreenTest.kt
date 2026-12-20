@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasTestTag
@@ -527,7 +529,8 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Bỏ qua: Bị cây che").assertExists()
-        assertEquals(1, composeRule.onAllNodesWithText("Sáng").fetchSemanticsNodes().size)
+        val rowLabels = hasText("Sáng") and !hasAnyAncestor(hasTestTag("overview_on"))
+        assertEquals(1, composeRule.onAllNodes(rowLabels, useUnmergedTree = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("open_survey_summary").performClick()
         assertEquals(true, summaryOpened)
     }
@@ -867,7 +870,9 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("1 bỏ qua").assertExists()
         composeRule.onNodeWithText("1 gửi lỗi").assertExists()
         composeRule.onNodeWithText("1 chờ gửi").assertExists()
-        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assert(hasAnyDescendant(hasText("1")))
+        composeRule.onNodeWithTag("overview_off", useUnmergedTree = true).assert(hasAnyDescendant(hasText("2")))
+        composeRule.onNodeWithTag("overview_unsure", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -982,7 +987,9 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-120").assertDoesNotExist()
-        composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("POLE-120")
+        composeRule
+            .onNode(hasScrollToKeyAction() and !hasTestTag("pole_filter_chips"))
+            .performScrollToKey("POLE-120")
         composeRule.onNodeWithText("POLE-120").assertExists()
     }
 
