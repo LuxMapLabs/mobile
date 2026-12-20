@@ -18,25 +18,33 @@ class WorkOrderFaultSupportingTextTest {
         )
 
     @Test
-    fun `device details identify the target before the fault identifier`() {
+    fun `device details are listed apart from the supporting text`() {
+        val device =
+            fault.copy(
+                cabinetId = "CAB-001",
+                originNodeId = "NODE-004",
+                feederId = "FDR-001",
+                iotAnomalyCode = "voltage_loss",
+            )
         assertEquals(
-            "Tủ điện: CAB-001\nNode: NODE-004\nMạch: FDR-001\nLỗi IoT: Mất điện áp\nFAULT-1",
-            faultSupportingText(
-                fault.copy(
-                    cabinetId = "CAB-001",
-                    originNodeId = "NODE-004",
-                    feederId = "FDR-001",
-                    iotAnomalyCode = "voltage_loss",
-                ),
-            ),
+            listOf("Tủ điện" to "CAB-001", "Node" to "NODE-004", "Mạch" to "FDR-001"),
+            faultDeviceDetails(device),
         )
+        assertEquals("FAULT-1", faultSupportingText(device))
     }
 
     @Test
-    fun `partial metadata is trimmed and blank values are hidden`() {
+    fun `an electrical fault is headed by its anomaly and other faults by their type`() {
+        assertEquals("Mất điện áp", faultHeadline(fault.copy(iotAnomalyCode = "voltage_loss")))
+        assertEquals("Điện áp bất thường", faultHeadline(fault))
+        assertEquals("Lỗi IoT: future_code\nFAULT-1", faultSupportingText(fault.copy(iotAnomalyCode = "future_code")))
+    }
+
+    @Test
+    fun `blank device values are trimmed or hidden`() {
         assertEquals(
-            "Node: NODE-004\nFAULT-1",
-            faultSupportingText(fault.copy(cabinetId = " ", originNodeId = " NODE-004 ", feederId = "")),
+            listOf("Node" to "NODE-004"),
+            faultDeviceDetails(fault.copy(cabinetId = " ", originNodeId = " NODE-004 ", feederId = "")),
         )
     }
 
@@ -44,15 +52,5 @@ class WorkOrderFaultSupportingTextTest {
     fun `pole faults retain the existing pole and fault identifiers`() {
         assertEquals("POLE-1\nFAULT-1", faultSupportingText(fault.copy(poleId = "POLE-1")))
         assertEquals("FAULT-1", faultSupportingText(fault))
-    }
-
-    @Test
-    fun `separate faults keep their own device metadata`() {
-        val first = fault.copy(cabinetId = "CAB-001")
-        val second = fault.copy(faultId = "FAULT-2", cabinetId = "CAB-002")
-        assertEquals(
-            listOf("Tủ điện: CAB-001\nFAULT-1", "Tủ điện: CAB-002\nFAULT-2"),
-            listOf(first, second).map(::faultSupportingText),
-        )
     }
 }

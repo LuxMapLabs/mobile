@@ -95,8 +95,9 @@ class WorkOrderIotDeviceTest {
                 }
             }
         }
-        composeRule.onNodeWithText("Điện áp bất thường").assertIsDisplayed()
-        val metadata = composeRule.onNodeWithText(faultSupportingText(fault), useUnmergedTree = true)
+        composeRule.onNodeWithText("Mất điện áp").assertIsDisplayed()
+        composeRule.onNodeWithText("CAB-001", useUnmergedTree = true).assertIsDisplayed()
+        val metadata = composeRule.onNodeWithText("NODE-004-LONG-DEVICE-IDENTIFIER", useUnmergedTree = true)
         metadata.assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         metadata.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
