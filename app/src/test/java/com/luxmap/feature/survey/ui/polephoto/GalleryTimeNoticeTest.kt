@@ -44,7 +44,7 @@ class GalleryTimeNoticeTest {
             )
 
         assertEquals(
-            "Ảnh chụp lúc 13:15, 28/11/2026. Chỉ dùng nếu trạng thái đèn vẫn như lúc chụp.",
+            "Ảnh chụp lúc 13:15, 28/11/2026.",
             message,
         )
     }
@@ -52,7 +52,7 @@ class GalleryTimeNoticeTest {
     @Test
     fun `the missing notice names the media kind`() {
         assertEquals(
-            "Không đọc được thời điểm chụp của video này. Chỉ dùng nếu video được chụp tại cột trong đợt khảo sát.",
+            "Video này chưa có thời điểm chụp.",
             galleryTimeNoticeMessage(GalleryTimeNotice.Missing, "video"),
         )
     }

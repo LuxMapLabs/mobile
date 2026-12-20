@@ -51,7 +51,7 @@ internal fun PoleListOverview(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Observation.entries.forEach { observation ->
+                    countedObservations(state::countOf).forEach { observation ->
                         LabelCount(observation, state.countOf(observation), Modifier.weight(1f))
                     }
                 }
@@ -96,7 +96,7 @@ internal fun RouteProgressStrip(
         )
         if (state.poles.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Observation.entries.forEach { observation ->
+                countedObservations(state::countOf).forEach { observation ->
                     LabelCount(observation, state.countOf(observation), Modifier.weight(1f))
                 }
             }

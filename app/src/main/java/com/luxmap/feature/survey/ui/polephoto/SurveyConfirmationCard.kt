@@ -222,9 +222,9 @@ private fun ConfirmedRow(
                 colors = status.condition.badgeColors(),
                 icon = LuxIcons.CircleCheck,
             )
-        }
-        if (canEdit) {
-            LuxTextButton(text = "Sửa kết quả", leadingIcon = LuxIcons.Pencil, onClick = onChange)
+            if (canEdit) {
+                LuxTextButton(text = "Sửa kết quả", leadingIcon = LuxIcons.Pencil, onClick = onChange)
+            }
         }
     }
 }

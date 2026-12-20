@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasTestTag
@@ -27,7 +29,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextInput
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.SyncStatus
 import org.junit.Assert.assertEquals
@@ -527,7 +531,8 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Bỏ qua: Bị cây che").assertExists()
-        assertEquals(1, composeRule.onAllNodesWithText("Sáng").fetchSemanticsNodes().size)
+        val rowLabels = hasText("Sáng") and !hasAnyAncestor(hasTestTag("overview_on"))
+        assertEquals(1, composeRule.onAllNodes(rowLabels, useUnmergedTree = true).fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("open_survey_summary").performClick()
         assertEquals(true, summaryOpened)
     }
@@ -812,10 +817,34 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("Cột chưa có vị trí").assertExists().performClick()
+        composeRule.onNodeWithText("Cột chưa có vị trí GPS. Hãy bỏ qua cột này.").assertExists()
         composeRule.onNodeWithText("Chụp ảnh").assertDoesNotExist()
         composeRule.onNodeWithText("Bỏ qua cột này").performClick()
         composeRule.onAllNodesWithText("Cột chưa có vị trí").onLast().performClick()
         assertEquals("Cột chưa có vị trí", skipped)
+    }
+
+    @Test
+    fun a_pole_can_be_skipped_with_a_typed_reason() {
+        var skipped: String? = null
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleListScreen(
+                    workOrderId = "WO-1",
+                    state = PoleListUiState.Success(listOf(pole())),
+                    onCapturePole = { _, _ -> },
+                    onBack = {},
+                    onSkipPole = { _, reason -> skipped = reason },
+                )
+            }
+        }
+        composeRule.onNodeWithText("POLE-1").performClick()
+        composeRule.onNodeWithText("Bỏ qua cột này").performScrollTo().performClick()
+        composeRule.onNodeWithTag("skip_reason_other").performScrollTo().performClick()
+        composeRule.onNodeWithTag("skip_reason_other_confirm").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag("skip_reason_other_input").performTextInput("  Đèn bị dây điện che  ")
+        composeRule.onNodeWithTag("skip_reason_other_confirm").performScrollTo().assertIsEnabled().performClick()
+        assertEquals("Đèn bị dây điện che", skipped)
     }
 
     @Test
@@ -866,7 +895,9 @@ class PoleListScreenTest {
         composeRule.onNodeWithText("1 bỏ qua").assertExists()
         composeRule.onNodeWithText("1 gửi lỗi").assertExists()
         composeRule.onNodeWithText("1 chờ gửi").assertExists()
-        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("overview_on", useUnmergedTree = true).assert(hasAnyDescendant(hasText("1")))
+        composeRule.onNodeWithTag("overview_off", useUnmergedTree = true).assert(hasAnyDescendant(hasText("2")))
+        composeRule.onNodeWithTag("overview_unsure", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -981,7 +1012,9 @@ class PoleListScreenTest {
             }
         }
         composeRule.onNodeWithText("POLE-120").assertDoesNotExist()
-        composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("POLE-120")
+        composeRule
+            .onNode(hasScrollToKeyAction() and !hasTestTag("pole_filter_chips"))
+            .performScrollToKey("POLE-120")
         composeRule.onNodeWithText("POLE-120").assertExists()
     }
 

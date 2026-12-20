@@ -26,17 +26,23 @@ class GalleryOriginNoticesTest {
     fun an_old_file_without_a_location_shows_both_warnings() {
         show(locationMissing = true, timeNotice = GalleryTimeNotice.Old(Instant.parse("2026-11-28T13:15:00Z")))
 
-        composeRule.onNodeWithText("Không đọc được vị trí chụp của ảnh này", substring = true).assertIsDisplayed()
-        composeRule
-            .onNodeWithText("Chỉ dùng nếu trạng thái đèn vẫn như lúc chụp.", substring = true)
-            .assertIsDisplayed()
+        composeRule.onNodeWithText("Ảnh này chưa có vị trí GPS.").assertIsDisplayed()
+        composeRule.onNodeWithText("Ảnh chụp lúc", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun a_file_without_a_capture_time_shows_the_missing_time_warning_only() {
         show(locationMissing = false, timeNotice = GalleryTimeNotice.Missing)
 
-        composeRule.onNodeWithText("Không đọc được thời điểm chụp của ảnh này", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Không đọc được vị trí chụp", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Ảnh này chưa có thời điểm chụp.").assertIsDisplayed()
+        composeRule.onNodeWithText("vị trí GPS", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun a_file_without_a_location_or_a_capture_time_shows_one_combined_warning() {
+        show(locationMissing = true, timeNotice = GalleryTimeNotice.Missing)
+
+        composeRule.onNodeWithText("Ảnh này chưa có vị trí GPS và thời điểm chụp.").assertIsDisplayed()
+        composeRule.onNodeWithText("Ảnh này chưa có thời điểm chụp.").assertDoesNotExist()
     }
 }

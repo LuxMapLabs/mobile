@@ -176,7 +176,7 @@ class CaptureReviewScaffoldTest {
             }
         }
         assertTrue(composeRule.onNodeWithTag("capture_stage").fetchSemanticsNode().size.height > 0)
-        composeRule.onNodeWithTag("observe_unsure").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("observe_off").performScrollTo().assertExists()
         assertTrue(composeRule.onNodeWithTag("capture_stage").fetchSemanticsNode().size.height > 0)
     }
 }
