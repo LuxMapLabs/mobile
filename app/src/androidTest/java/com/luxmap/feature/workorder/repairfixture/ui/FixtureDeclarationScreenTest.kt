@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-class FixtureDeclarationSheetTest {
+class FixtureDeclarationScreenTest {
     @get:Rule
     val rule = createComposeRule()
 
@@ -31,7 +31,7 @@ class FixtureDeclarationSheetTest {
     private fun show(pole: PoleListItem? = PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1)) {
         rule.setContent {
             LuxMapTheme {
-                FixtureDeclarationSheet(
+                FixtureDeclarationScreen(
                     poleId = "P-1",
                     poleLabel = "Cột 01",
                     initial = null,
@@ -62,28 +62,37 @@ class FixtureDeclarationSheetTest {
     fun choosingReplacedShowsTheDateAndPrefillsTheWatt() {
         show()
         rule.onNodeWithText("Thay bộ đèn").performClick()
-        rule.onNodeWithText("Ngày thay").assertIsDisplayed()
+        rule.onNodeWithText("Ngày thay *").assertIsDisplayed()
+        rule.onNodeWithText("Hôm nay, 11/12/2026").assertIsDisplayed()
         rule.onNode(hasSetTextAction() and hasText("100")).assertExists()
     }
 
     @Test
-    fun savingWithoutAManufacturerShowsTheErrorAndKeepsTheSheetOpen() {
+    fun aReplacementSavesWithOnlyTheRequiredFields() {
         show()
         rule.onNodeWithText("Thay bộ đèn").performClick()
-        rule.onNodeWithText("Lưu khai báo").performScrollTo().performClick()
-        rule.onNodeWithText("Nhập hãng, hoặc chọn \"Không rõ\"").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Lưu khai báo").performClick()
+        assertEquals("", saved.single().manufacturer)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun savingWithoutAWattShowsTheErrorAndKeepsTheScreenOpen() {
+        show(PoleListItem("P-1", 1, null, null, "out"))
+        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText("Lưu khai báo").performClick()
+        rule.onNodeWithText("Công suất từ 1 đến 10000 W").performScrollTo().assertIsDisplayed()
         assertEquals(1, saved.size)
         assertEquals(0, dismissed)
     }
 
     @Test
-    fun theUnknownChipFillsTheManufacturer() {
+    fun theOptionalFieldsStayFoldedUntilOpened() {
         show()
         rule.onNodeWithText("Thay bộ đèn").performClick()
-        rule.onNodeWithText("Không rõ").performScrollTo().performClick()
-        rule.onNodeWithText("Lưu khai báo").performScrollTo().performClick()
-        assertEquals("Không rõ", saved.single().manufacturer)
-        assertEquals(1, dismissed)
+        rule.onNodeWithText("Hãng sản xuất").assertDoesNotExist()
+        rule.onNodeWithText("Thông tin thêm").performScrollTo().performClick()
+        rule.onNodeWithText("Hãng sản xuất").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -94,21 +103,21 @@ class FixtureDeclarationSheetTest {
     }
 
     @Test
-    fun closingTheSheetKeepsTheDraft() {
+    fun leavingTheScreenKeepsTheDraft() {
         show()
         rule.onNodeWithText("Sửa tại chỗ").performClick()
-        rule.onNodeWithContentDescription("Đóng").performClick()
+        rule.onNodeWithContentDescription("Quay lại").performClick()
         rule.waitForIdle()
         assertEquals("repaired_in_place", saved.single().action.wireValue)
         assertEquals(1, dismissed)
     }
 
     @Test
-    fun theWholeNoLabelRowToggles() {
+    fun theLabelPhotoIsOptionalWithoutAReasonBox() {
         show()
         rule.onNodeWithText("Thay bộ đèn").performClick()
-        rule.onNodeWithText("Không chụp được tem nhãn").performScrollTo().performClick()
-        rule.onNodeWithText("Lý do").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Ảnh tem nhãn").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Không chụp được tem nhãn").assertDoesNotExist()
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.luxmap.feature.workorder.data.entity.LocalWorkOrderEvidenceEntity
 import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
+import com.luxmap.feature.workorder.repairfixture.data.NO_LABEL_PHOTO_REASON
 import com.luxmap.feature.workorder.repairfixture.data.RepairFixtureRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -105,9 +106,58 @@ class RealWorkOrderCompletionRepositoryTest {
             repository.submitCompletion("WO-1", "repair", "Đã thay bộ đèn cột 1", null, null)
 
             assertEquals(listOf("P-1", "P-2"), changes.captured.map { it.poleId })
+            assertEquals(listOf(NO_LABEL_PHOTO_REASON, null), changes.captured.map { it.labelPhotoMissingReason })
             assertEquals(setOf("P-1"), labels.captured)
             assertTrue(Instant.parse(performed.captured) <= Instant.now())
             coVerify { repairFixtures.markSubmitted("WO-1") }
+        }
+
+    @Test
+    fun `a replacement with a label photo sends no missing-label reason`() =
+        runTest {
+            val dao = mockk<WorkOrderCompletionDao>(relaxed = true)
+            val evidence = mockk<WorkOrderEvidenceRepository> { coEvery { cached("WO-1") } returns emptyList() }
+            coEvery { repairFixtures.declarations("WO-1") } returns
+                listOf(
+                    FixtureDeclaration(
+                        "P-1",
+                        FixtureChangeAction.REPLACED,
+                        replacedOn = LocalDate.of(2026, 12, 11),
+                        lampWatt = 60,
+                        lampCount = 1,
+                    ),
+                )
+            coEvery { dao.evidenceForCompletion("WO-1", "fixture_label") } returns
+                listOf(
+                    LocalWorkOrderEvidenceEntity(
+                        clientOpId = "L-1",
+                        workOrderId = "WO-1",
+                        kind = "fixture_label",
+                        filePath = "/l",
+                        capturedAt = Instant.parse("2026-12-11T10:00:00Z"),
+                        lat = 10.0,
+                        lng = 106.0,
+                        uploadStatus = "pending",
+                        poleId = "P-1",
+                    ),
+                )
+            val changes = slot<List<FixtureChangeRequestDto>>()
+            coEvery { dao.stageEvidenceCompletion(any(), "after", false, any(), capture(changes), any()) } returns true
+            val repository =
+                RealWorkOrderCompletionRepository(
+                    dao,
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                    mockk(),
+                    evidence,
+                    tokenStore = mockk(relaxed = true),
+                    repairFixtureRepository = repairFixtures,
+                )
+
+            repository.submitCompletion("WO-1", "repair", "Đã thay bộ đèn cột 1", null, null)
+
+            assertEquals(null, changes.captured.single().labelPhotoMissingReason)
         }
 
     @Test

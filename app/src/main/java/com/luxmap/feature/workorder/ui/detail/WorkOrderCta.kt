@@ -57,7 +57,6 @@ internal fun workOrderCtaState(
     state: WorkOrderDetailUiState.Success,
     onStart: () -> Unit,
     onSubmit: () -> Unit,
-    onJumpToRequirement: (RequirementTarget) -> Unit = {},
     today: LocalDate = state.today,
 ): WorkOrderCtaState? {
     val detail = state.detail
@@ -104,31 +103,17 @@ internal fun workOrderCtaState(
                 hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         "complete" in detail.allowedActions && state.hasActiveLocalCompletion() -> null
-        "complete" in detail.allowedActions && kind == WorkOrderTaskKind.REPAIR -> {
-            val firstMissing = requirements.firstOrNull { !it.met }
-            if (submitLock == null && !state.isSubmitting && firstMissing?.target != null &&
-                firstMissing.actionLabel != null
-            ) {
-                WorkOrderCtaState(
-                    text = firstMissing.actionLabel,
-                    enabled = true,
-                    onClick = { onJumpToRequirement(firstMissing.target) },
-                    hint = firstMissing.hint,
-                    hintColor = LuxTheme.colors.dueToday,
-                )
-            } else {
-                WorkOrderCtaState(
-                    text = "Hoàn thành sửa chữa",
-                    enabled = canSubmitNow,
-                    onClick = onSubmit,
-                    hint = hint,
-                    hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
-                    requiresConfirmation = true,
-                    isLoading = state.isSubmitting,
-                    loadingText = "Đang lưu…",
-                )
-            }
-        }
+        "complete" in detail.allowedActions && kind == WorkOrderTaskKind.REPAIR ->
+            WorkOrderCtaState(
+                text = "Hoàn thành sửa chữa",
+                enabled = canSubmitNow,
+                onClick = onSubmit,
+                hint = hint,
+                hintColor = submitLock?.second ?: LuxTheme.colors.dueToday,
+                requiresConfirmation = true,
+                isLoading = state.isSubmitting,
+                loadingText = "Đang lưu…",
+            )
         "complete" in detail.allowedActions && kind == WorkOrderTaskKind.INSPECTION -> {
             val recordedCount = detail.faults.count { state.isFaultOutcomeComplete(it) }
             WorkOrderCtaState(

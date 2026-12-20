@@ -69,14 +69,22 @@ fun FixtureDeclaration.problems(context: FixtureContext): Set<FixtureField> =
         if (date == null || date > context.today || context.assignedOn?.let { date < it } == true) {
             add(FixtureField.REPLACED_ON)
         }
-        if (manufacturer.isBlank() || manufacturer.trim().length > MAX_NAME) add(FixtureField.MANUFACTURER)
+        if (manufacturer.trim().length > MAX_NAME) add(FixtureField.MANUFACTURER)
         if (lampModel.trim().length > MAX_NAME) add(FixtureField.LAMP_MODEL)
         if (lampCode.trim().length > MAX_CODE) add(FixtureField.LAMP_CODE)
         if (lampWatt == null || lampWatt !in 1..MAX_WATT) add(FixtureField.LAMP_WATT)
         if (lampCount == null || lampCount !in 1..MAX_COUNT) add(FixtureField.LAMP_COUNT)
         if (warrantyMonths != null && warrantyMonths !in 0..MAX_WARRANTY_MONTHS) add(FixtureField.WARRANTY)
-        val reason = labelPhotoMissingReason.trim()
-        if (reason.length > MAX_REASON || (!context.hasLabelPhoto && reason.isEmpty())) add(FixtureField.LABEL)
+        if (labelPhotoMissingReason.trim().length > MAX_REASON) add(FixtureField.LABEL)
+    }
+
+const val NO_LABEL_PHOTO_REASON = "Không chụp tem nhãn"
+
+fun FixtureDeclaration.withLabelFallback(hasLabelPhoto: Boolean): FixtureDeclaration =
+    if (action.installsFixture && !hasLabelPhoto && labelPhotoMissingReason.isBlank()) {
+        copy(labelPhotoMissingReason = NO_LABEL_PHOTO_REASON)
+    } else {
+        this
     }
 
 fun FixtureDeclaration.toRequestDto(): FixtureChangeRequestDto {

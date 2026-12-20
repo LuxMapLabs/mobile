@@ -321,7 +321,7 @@ private fun PoleGpsItem(
         listOfNotNull(
             polePositionLabel(reference.position, ident?.segmentLabel ?: ident?.segmentId),
             ident?.let { poleLampLabel(it.fixtureType, it.lampWatt, it.lampCount, it.fixtureCount) },
-        ).joinToString(" · ")
+        ).joinToString(", ")
     val photoFile = measurement?.photoFilePath?.let(::File)?.takeIf { it.exists() }
 
     Column(

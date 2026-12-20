@@ -73,7 +73,7 @@ class PoleListScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Thông số: Đèn LED, 100W × 2 · Nhạy cảm").assertExists()
+        composeRule.onNodeWithText("Thông số: Đèn LED, 100W × 2, Nhạy cảm").assertExists()
         assertTrue(composeRule.onAllNodesWithText("Trước cổng trường").fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithText("Bản đồ").performClick()
         assertEquals("POLE-1", mapped)

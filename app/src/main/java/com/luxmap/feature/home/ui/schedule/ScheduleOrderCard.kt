@@ -64,7 +64,7 @@ fun scheduleDateMark(
 }
 
 fun scheduleMetaLine(item: ScheduleItem): String =
-    if (item.faultCount > 0) "${item.workOrderId} · ${item.faultCount} sự cố" else item.workOrderId
+    if (item.faultCount > 0) "${item.workOrderId}, ${item.faultCount} sự cố" else item.workOrderId
 
 private val SYNC_STATUS =
     mapOf(

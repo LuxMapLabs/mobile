@@ -923,7 +923,7 @@ class WorkOrderDetailScreenTest {
                 poleReferences = listOf(PoleReference("P-1", 2, 10.0, 106.0, item)),
             ),
         )
-        composeRule.onNodeWithText("Cột số 2, S1 · Đèn LED, 100W × 2", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText("Cột số 2, S1, Đèn LED, 100W × 2", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("Gần trường/cầu", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("GPS cũ", useUnmergedTree = true).assertExists()
         composeRule.onNodeWithText("10.000000, 106.000000", useUnmergedTree = true).assertExists()
@@ -1268,7 +1268,7 @@ class WorkOrderDetailScreenTest {
         composeRule.onNode(onOverview and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(onOverview and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
         composeRule.onNode(onOverview and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).assertExists()
-        composeRule.onNode(onOverview and hasText("P-2 · cách tuyến 31.4 m")).assertExists()
+        composeRule.onNode(onOverview and hasText("P-2, cách tuyến 31.4 m")).assertExists()
         composeRule.onNodeWithText("5/6 cột trong báo cáo").assertExists()
 
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
@@ -1279,7 +1279,7 @@ class WorkOrderDetailScreenTest {
         composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNode(inSheet and hasText("P-2 · cách tuyến 31.4 m")).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(inSheet and hasText("P-2, cách tuyến 31.4 m")).performScrollTo().assertIsDisplayed()
     }
 
     @Test

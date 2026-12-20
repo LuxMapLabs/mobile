@@ -19,7 +19,7 @@ fun corridorPreviewLabel(check: CorridorCheck): String =
 fun outsideCorridorLabel(
     poleCode: String,
     distanceM: Double,
-): String = "$poleCode · cách tuyến ${metres(distanceM)}"
+): String = "$poleCode, cách tuyến ${metres(distanceM)}"
 
 fun previousDistanceLabel(distanceM: Double?): String? = distanceM?.let { "Lệch vị trí cũ ${metres(it)}" }
 
