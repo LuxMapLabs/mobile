@@ -54,7 +54,7 @@ class ScheduleOrderCardTest {
 
     @Test
     fun the_meta_line_adds_the_fault_count_only_when_there_are_faults() {
-        assertEquals("WO-1 · 4 sự cố", scheduleMetaLine(base.copy(faultCount = 4)))
+        assertEquals("WO-1, 4 sự cố", scheduleMetaLine(base.copy(faultCount = 4)))
         assertEquals("WO-1", scheduleMetaLine(base))
     }
 }

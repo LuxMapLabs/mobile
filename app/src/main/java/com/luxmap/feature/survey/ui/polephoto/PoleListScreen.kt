@@ -711,7 +711,7 @@ private fun PoleSpecsLine(pole: PoleListRowState) {
     if (parts.isEmpty() && note == null) return
     if (parts.isNotEmpty()) {
         Text(
-            text = parts.joinToString(" · "),
+            text = parts.joinToString(", "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

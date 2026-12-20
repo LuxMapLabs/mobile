@@ -331,7 +331,7 @@ private fun InspectionReportHistoryList(reports: List<IotInspectionReport>) {
                     )
                 }
                 Text(
-                    text = "Phiên bản ${report.revision} · ${DateFormatUtils.formatInstant(report.reportedAt)}",
+                    text = "Phiên bản ${report.revision}, ${DateFormatUtils.formatInstant(report.reportedAt)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -354,8 +354,8 @@ private fun InspectionReportHistoryList(reports: List<IotInspectionReport>) {
                         text =
                             buildString {
                                 append("Admin hoàn thành")
-                                report.completedAt?.let { append(" · ${DateFormatUtils.formatInstant(it)}") }
-                                report.completedBy?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                                report.completedAt?.let { append(", ${DateFormatUtils.formatInstant(it)}") }
+                                report.completedBy?.takeIf { it.isNotBlank() }?.let { append(", $it") }
                             },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,

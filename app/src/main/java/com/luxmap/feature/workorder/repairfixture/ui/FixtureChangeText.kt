@@ -66,7 +66,7 @@ fun FixtureDeclaration.summary(): String {
         0 -> parts += "Không bảo hành"
         else -> parts += "BH $warrantyMonths tháng"
     }
-    return parts.joinToString(" · ")
+    return parts.joinToString(", ")
 }
 
 fun newDeclaration(

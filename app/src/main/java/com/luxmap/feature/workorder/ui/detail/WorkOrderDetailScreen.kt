@@ -1225,8 +1225,8 @@ private fun EvidenceReconciliationActions(
                 outcomes.forEach { outcome ->
                     val summary =
                         buildString {
-                            append("${outcome.faultId} · ${inspectionOutcomeLabel(outcome.outcome)}")
-                            outcome.diagnosis?.let { append(" · ${inspectionDiagnosisLabel(it)}") }
+                            append("${outcome.faultId}: ${inspectionOutcomeLabel(outcome.outcome)}")
+                            outcome.diagnosis?.let { append(", ${inspectionDiagnosisLabel(it)}") }
                             outcome.diagnosisNote?.takeIf { it.isNotBlank() }?.let { append(" — $it") }
                         }
                     Text(summary)
@@ -1245,9 +1245,9 @@ private fun EvidenceReconciliationActions(
                         val report = activeByFault[fault.faultId]
                         val summary =
                             buildString {
-                                append("${fault.faultId} · ${inspectionOutcomeLabel(outcome)}")
+                                append("${fault.faultId}: ${inspectionOutcomeLabel(outcome)}")
                                 report?.let {
-                                    append(" · ${inspectionDiagnosisLabel(it.diagnosis)} — ${it.diagnosisNote}")
+                                    append(", ${inspectionDiagnosisLabel(it.diagnosis)} — ${it.diagnosisNote}")
                                 }
                             }
                         Text(summary)

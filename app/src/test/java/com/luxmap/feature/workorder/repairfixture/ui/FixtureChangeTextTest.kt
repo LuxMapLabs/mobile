@@ -64,8 +64,8 @@ class FixtureChangeTextTest {
                 lampCount = 2,
                 warrantyMonths = 24,
             )
-        assertEquals("Thay bộ đèn · Philips · 2 × 60W · BH 24 tháng", declaration.summary())
-        assertEquals("Thay bộ đèn · Philips · 2 × 60W · Không bảo hành", declaration.copy(warrantyMonths = 0).summary())
+        assertEquals("Thay bộ đèn, Philips, 2 × 60W, BH 24 tháng", declaration.summary())
+        assertEquals("Thay bộ đèn, Philips, 2 × 60W, Không bảo hành", declaration.copy(warrantyMonths = 0).summary())
         assertEquals("Sửa tại chỗ", FixtureDeclaration("P-1", FixtureChangeAction.REPAIRED_IN_PLACE).summary())
     }
 
