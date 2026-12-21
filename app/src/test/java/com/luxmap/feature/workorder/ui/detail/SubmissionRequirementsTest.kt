@@ -119,7 +119,7 @@ class SubmissionRequirementsTest {
         assertFalse(outside.canSubmit())
         assertFalse(outside.canSubmitNow(LocalDate.of(2026, 12, 18)))
         assertEquals(
-            "Còn 1 cột ngoài hành lang 25 m, cần đo lại",
+            "Còn 1 cột xa tuyến đường quá 25 m, cần đo lại",
             submitHint(null, outside.submissionRequirements().orEmpty(), outside.submissionNotes(), null),
         )
 

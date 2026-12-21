@@ -110,6 +110,7 @@ import com.luxmap.feature.workorder.data.sync.FaultOutcome
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsSection
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceAssetsViewModel
 import com.luxmap.feature.workorder.maintenance.ui.MaintenanceCompletionSection
+import com.luxmap.feature.workorder.polegps.ui.farFromRouteTitle
 import com.luxmap.feature.workorder.polegps.ui.measure.POLE_GPS_SOURCE_CAMERA
 import com.luxmap.feature.workorder.polegps.ui.measure.POLE_GPS_SOURCE_GALLERY
 import com.luxmap.feature.workorder.polegps.ui.measure.PoleGpsSourceSheet
@@ -692,7 +693,7 @@ private fun submitSummaryRows(
             SubmitSummaryRow(
                 LuxIcons.TriangleAlert,
                 if (outside > 0) MaterialTheme.colorScheme.error else primary,
-                "Ngoài hành lang 25 m",
+                farFromRouteTitle(),
                 poleCountLabel(outside),
             ),
             SubmitSummaryRow(LuxIcons.Save, primary, "Tệp PDF", state.poleAttachments.size.toString()),

@@ -109,10 +109,10 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
                     hint = "Cần đo ít nhất 1 cột",
                 ),
                 SubmitRequirement(
-                    label = "Mọi cột nằm trong hành lang ${ROUTE_CORRIDOR_METRES.toInt()} m",
+                    label = "Mọi cột cách tuyến đường không quá ${ROUTE_CORRIDOR_METRES.toInt()} m",
                     met = summary.outsideCorridor.isEmpty(),
                     hint =
-                        "Còn ${summary.outsideCorridor.size} cột ngoài hành lang " +
+                        "Còn ${summary.outsideCorridor.size} cột xa tuyến đường quá " +
                             "${ROUTE_CORRIDOR_METRES.toInt()} m, cần đo lại",
                 ),
                 SubmitRequirement(

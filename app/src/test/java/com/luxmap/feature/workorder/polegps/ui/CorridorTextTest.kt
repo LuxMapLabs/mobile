@@ -7,22 +7,24 @@ import org.junit.Test
 
 class CorridorTextTest {
     @Test
-    fun `inside shows the distance against the limit`() {
-        assertEquals("Cách tuyến 12.3 m, giới hạn 25 m", corridorListLabel(CorridorCheck.Inside(12.34)))
+    fun `inside shows the distance to the road`() {
+        assertEquals("Cách tuyến đường 12.3 m", corridorListLabel(CorridorCheck.Inside(12.34)))
     }
 
     @Test
-    fun `outside is labelled as outside the corridor`() {
+    fun `outside says how far from the road and the limit`() {
         assertEquals(
-            "Ngoài hành lang tuyến: cách tuyến 31.0 m, giới hạn 25 m",
+            "Cách tuyến đường 31.0 m, xa quá 25 m",
             corridorListLabel(CorridorCheck.Outside(31.0)),
         )
+        assertEquals("Xa tuyến đường quá 25 m", farFromRouteTitle())
+        assertEquals("P-2, cách tuyến đường 31.4 m", outsideCorridorLabel("P-2", 31.4))
     }
 
     @Test
     fun `unknown shows nothing in the list but explains itself on the measure screen`() {
         assertNull(corridorListLabel(CorridorCheck.Unknown))
-        assertEquals("Chưa kiểm tra được hành lang tuyến", corridorPreviewLabel(CorridorCheck.Unknown))
+        assertEquals("Chưa so được với tuyến đường", corridorPreviewLabel(CorridorCheck.Unknown))
     }
 
     @Test

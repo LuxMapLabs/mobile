@@ -366,13 +366,13 @@ fun PoleGpsMeasureRoute(
         }
         corridorWarning?.let { outside ->
             LuxConfirmDialog(
-                title = "Vị trí ngoài hành lang tuyến",
+                title = "Vị trí xa tuyến đường",
                 message =
-                    "Vị trí đo cách tuyến %.1f m, vượt %.0f m. ".format(
+                    "Vị trí đo cách tuyến đường %.1f m, xa quá %.0f m.".format(
                         Locale.ROOT,
                         outside.distanceM,
                         ROUTE_CORRIDOR_METRES,
-                    ) + "Quản lý có thể trả lại báo cáo. Hãy đứng sát cột rồi đo lại nếu có thể.",
+                    ),
                 confirmLabel = "Vẫn lưu vị trí này",
                 onConfirm = viewModel::confirmOutsideCorridor,
                 onDismiss = {
@@ -667,7 +667,7 @@ private fun MeasurementSummary(
                 }
             }
             if (corridor != null && corridor !is CorridorCheck.Outside) {
-                MeasurementRow("Hành lang tuyến", corridorPreviewLabel(corridor))
+                MeasurementRow("So với tuyến đường", corridorPreviewLabel(corridor))
             }
         }
     }

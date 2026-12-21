@@ -1198,29 +1198,27 @@ class WorkOrderDetailScreenTest {
     @Test
     fun pole_row_shows_the_corridor_line_and_no_gps_accuracy() {
         setContent(uiState = corridorState(CorridorCheck.Inside(12.3)))
-        composeRule.onNodeWithText("Cách tuyến 12.3 m, giới hạn 25 m").assertExists()
+        composeRule.onNodeWithText("Cách tuyến đường 12.3 m").assertExists()
         composeRule.onNodeWithText("Sai số GPS", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun pole_row_marks_a_position_outside_the_corridor() {
         setContent(uiState = corridorState(CorridorCheck.Outside(31.0)))
-        composeRule.onNodeWithText("Ngoài hành lang tuyến", substring = true).assertExists()
+        composeRule.onNodeWithText("Cách tuyến đường 31.0 m, xa quá 25 m").assertExists()
     }
 
     @Test
     fun pole_row_shows_no_corridor_line_when_it_cannot_be_checked() {
         setContent(uiState = corridorState(CorridorCheck.Unknown))
-        composeRule.onNodeWithText("Cách tuyến", substring = true).assertDoesNotExist()
-        composeRule.onNodeWithText("Ngoài hành lang tuyến", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Cách tuyến đường", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun submit_sheet_counts_the_poles_outside_the_corridor() {
+    fun submit_stays_locked_while_a_pole_is_far_from_the_route() {
         setContent(uiState = corridorState(CorridorCheck.Outside(31.0)))
-        composeRule.onNodeWithText("Nộp báo cáo").performClick()
-        composeRule.onNodeWithText("Nộp báo cáo?").assertExists()
-        composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
+        composeRule.onNodeWithText("Còn 1 cột xa tuyến đường quá 25 m, cần đo lại").assertExists()
+        composeRule.onNodeWithText("Nộp báo cáo").assertIsNotEnabled()
     }
 
     private val gpsTakenAt = Instant.parse("2026-12-01T19:00:00Z")
@@ -1235,7 +1233,10 @@ class WorkOrderDetailScreenTest {
         corridor: CorridorCheck = CorridorCheck.Inside(4.0),
     ) = PoleMeasurement(poleId, lat, 106.0, 4.0, gpsTakenAt, source, photoFilePath = photo, corridor = corridor)
 
-    private fun reworkState(isOnline: Boolean = true): WorkOrderDetailUiState.Success {
+    private fun reworkState(
+        isOnline: Boolean = true,
+        p2Corridor: CorridorCheck = CorridorCheck.Outside(31.4),
+    ): WorkOrderDetailUiState.Success {
         val order = listOf("P-3", "P-4", "P-5", "P-6", "P-1", "P-2")
         return WorkOrderDetailUiState.Success(
             detail =
@@ -1251,7 +1252,7 @@ class WorkOrderDetailScreenTest {
             poleMeasurements =
                 listOf(
                     gpsPole("P-1"),
-                    gpsPole("P-2", corridor = CorridorCheck.Outside(31.4)),
+                    gpsPole("P-2", corridor = p2Corridor),
                     gpsPole("P-3", lat = 10.0, source = MeasurementSource.SERVER, photo = null),
                     gpsPole("P-4", lat = 10.0, photo = null),
                     gpsPole("P-5", lat = 10.0, photo = null),
@@ -1261,14 +1262,13 @@ class WorkOrderDetailScreenTest {
 
     @Test
     fun a_reworked_gps_order_counts_new_kept_and_absent_poles_the_same_on_the_order_and_the_sheet() {
-        setContent(uiState = reworkState(), compact = true)
+        setContent(uiState = reworkState(p2Corridor = CorridorCheck.Inside(4.0)), compact = true)
 
         composeRule.onNode(onOverview and hasText("Cập nhật vị trí") and hasText("2 cột")).performScrollTo()
             .assertIsDisplayed()
         composeRule.onNode(onOverview and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(onOverview and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
         composeRule.onNode(onOverview and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).assertExists()
-        composeRule.onNode(onOverview and hasText("P-2, cách tuyến 31.4 m")).assertExists()
         composeRule.onNodeWithText("5/6 cột trong báo cáo").assertExists()
 
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
@@ -1276,10 +1276,18 @@ class WorkOrderDetailScreenTest {
         composeRule.onNode(inSheet and hasText("Cập nhật vị trí") and hasText("2 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Giữ từ lần trước") and hasText("3 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Chưa đưa vào báo cáo") and hasText("1 cột")).assertExists()
-        composeRule.onNode(inSheet and hasText("Ngoài hành lang 25 m") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("1 cột chưa đo sẽ vắng trong lần nộp này.")).performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNode(inSheet and hasText("P-2, cách tuyến 31.4 m")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun a_pole_far_from_the_route_is_named_on_the_order_and_locks_submit() {
+        setContent(uiState = reworkState(), compact = true)
+
+        composeRule.onNode(onOverview and hasText("P-2, cách tuyến đường 31.4 m")).performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Còn 1 cột xa tuyến đường quá 25 m, cần đo lại").assertExists()
+        composeRule.onNodeWithText("Nộp báo cáo").assertIsNotEnabled()
     }
 
     @Test
@@ -1310,18 +1318,6 @@ class WorkOrderDetailScreenTest {
         composeRule.onNode(inSheet and hasText("Cập nhật vị trí") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Giữ vị trí cũ") and hasText("1 cột")).assertExists()
         composeRule.onNode(inSheet and hasText("Giữ từ lần trước")).assertDoesNotExist()
-    }
-
-    @Test
-    fun an_outside_pole_in_the_submit_sheet_leads_back_to_its_row() {
-        setContent(uiState = reworkState(), compact = true)
-        composeRule.onNodeWithTag(poleGpsRowTag("P-2")).assertIsNotDisplayed()
-
-        composeRule.onNodeWithText("Nộp báo cáo").performClick()
-        composeRule.onNode(inSheet and hasContentDescription("Xem cột P-2")).performScrollTo().performClick()
-
-        composeRule.onNodeWithText("Nộp báo cáo?").assertDoesNotExist()
-        composeRule.onNodeWithTag(poleGpsRowTag("P-2")).assertIsDisplayed()
     }
 
     @Test
@@ -1359,7 +1355,7 @@ class WorkOrderDetailScreenTest {
 
     @Test
     fun the_submit_sheet_tells_an_offline_engineer_the_report_waits_for_signal() {
-        setContent(uiState = reworkState(isOnline = false))
+        setContent(uiState = reworkState(isOnline = false, p2Corridor = CorridorCheck.Inside(4.0)))
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
         composeRule.onNode(inSheet and hasText("Báo cáo được lưu trên máy và tự gửi khi có mạng.", substring = true))
             .performScrollTo()
@@ -1368,7 +1364,7 @@ class WorkOrderDetailScreenTest {
 
     @Test
     fun the_submit_sheet_has_no_offline_note_when_online() {
-        setContent(uiState = reworkState(isOnline = true))
+        setContent(uiState = reworkState(isOnline = true, p2Corridor = CorridorCheck.Inside(4.0)))
         composeRule.onNodeWithText("Nộp báo cáo").performClick()
         composeRule.onNodeWithText("Nộp báo cáo?").assertExists()
         composeRule.onNode(inSheet and hasText("tự gửi khi có mạng", substring = true)).assertDoesNotExist()
