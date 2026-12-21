@@ -49,6 +49,8 @@ import com.luxmap.core.ui.components.LuxBannerTone
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxChildTopBar
 import com.luxmap.core.ui.components.LuxCollapsibleSection
+import com.luxmap.core.ui.components.LuxSegment
+import com.luxmap.core.ui.components.LuxSegmented
 import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.EvidenceKind
@@ -57,6 +59,8 @@ import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import com.luxmap.feature.workorder.repairfixture.data.FixtureField
+import com.luxmap.feature.workorder.repairfixture.data.installAction
+import com.luxmap.feature.workorder.repairfixture.data.matchingFixture
 import com.luxmap.feature.workorder.repairfixture.data.oldFixtureStillUnderWarranty
 import com.luxmap.feature.workorder.repairfixture.data.problems
 import com.luxmap.feature.workorder.ui.detail.sections.CompletionEvidenceSection
@@ -83,13 +87,21 @@ fun FixtureDeclarationScreen(
     onSave: (FixtureDeclaration) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val hasFixture = pole?.let { it.fixtureId != null }
     var draft by rememberSaveable(stateSaver = FixtureDeclarationSaver) { mutableStateOf(initial) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
-    val current = draft
+    var askingOldFixture by rememberSaveable { mutableStateOf(false) }
+    val current = draft?.matchingFixture(hasFixture)
+    val installing = current?.action?.installsFixture == true
+    val oldFixtureUnanswered = askingOldFixture && !installing
     val problems = if (current != null && showErrors) current.problems(contextFor(current)) else emptySet()
+    val selectAction: (FixtureChangeAction) -> Unit = { action ->
+        askingOldFixture = false
+        draft = switchAction(current, action, poleId, pole, today)
+    }
 
     val close: () -> Unit = {
-        draft?.takeIf { it != initial }?.let(onSave)
+        draft?.matchingFixture(hasFixture)?.takeIf { it != initial }?.let(onSave)
         onDismiss()
     }
 
@@ -104,6 +116,7 @@ fun FixtureDeclarationScreen(
                     onCtaClick = {
                         val toSave = current ?: return@BottomActionBar
                         showErrors = true
+                        if (oldFixtureUnanswered) return@BottomActionBar
                         onSave(toSave)
                         if (toSave.problems(contextFor(toSave)).isEmpty()) onDismiss()
                     },
@@ -125,14 +138,34 @@ fun FixtureDeclarationScreen(
             ) {
                 CompletionFieldHeader(title = "Cách xử lý", required = true)
                 LuxCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = Spacing.xs)) {
-                    FixtureChangeAction.entries.forEach { action ->
-                        ActionOption(
-                            label = action.label(),
-                            selected = current?.action == action,
-                            onSelect = { draft = switchAction(current, action, poleId, pole, today) },
+                    ActionOption(
+                        label = FixtureChangeAction.REPAIRED_IN_PLACE.label(),
+                        selected = current?.action == FixtureChangeAction.REPAIRED_IN_PLACE && !askingOldFixture,
+                        onSelect = { selectAction(FixtureChangeAction.REPAIRED_IN_PLACE) },
+                    )
+                    ActionOption(
+                        label = INSTALL_OPTION_LABEL,
+                        selected = installing || askingOldFixture,
+                        onSelect = {
+                            when {
+                                hasFixture != null -> selectAction(installAction(hasFixture))
+                                !installing -> askingOldFixture = true
+                            }
+                        },
+                    )
+                    if (hasFixture == null && (installing || askingOldFixture)) {
+                        OldFixtureQuestion(
+                            selected = current?.action?.takeIf { installing },
+                            onSelect = selectAction,
                         )
                     }
+                    ActionOption(
+                        label = FixtureChangeAction.NOT_FIXED.label(),
+                        selected = current?.action == FixtureChangeAction.NOT_FIXED && !askingOldFixture,
+                        onSelect = { selectAction(FixtureChangeAction.NOT_FIXED) },
+                    )
                 }
+                if (showErrors && oldFixtureUnanswered) ErrorText(OLD_FIXTURE_UNANSWERED)
                 if (FixtureField.ACTION in problems) ErrorText(FixtureField.ACTION.message())
                 if (current != null && current.action.installsFixture) {
                     CompletionFieldHeader(title = "Bộ đèn mới", required = false)
@@ -504,3 +537,31 @@ private fun ActionOption(
         Text(text = label, style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+@Composable
+private fun OldFixtureQuestion(
+    selected: FixtureChangeAction?,
+    onSelect: (FixtureChangeAction) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(
+            text = "Cột này đang có bộ đèn không?",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LuxSegmented(
+            segments =
+                listOf(
+                    LuxSegment(FixtureChangeAction.REPLACED, "Có, thay bộ cũ"),
+                    LuxSegment(FixtureChangeAction.INSTALLED_NEW, "Chưa có đèn"),
+                ),
+            selected = selected,
+            onSelect = onSelect,
+        )
+    }
+}
+
+private const val OLD_FIXTURE_UNANSWERED = "Chọn cột này đang có bộ đèn hay chưa"

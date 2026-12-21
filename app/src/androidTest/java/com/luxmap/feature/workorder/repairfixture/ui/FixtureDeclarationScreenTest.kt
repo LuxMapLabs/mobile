@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.feature.survey.data.PoleListItem
 import com.luxmap.feature.workorder.data.EvidenceKind
+import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import org.junit.Assert.assertEquals
@@ -27,8 +28,10 @@ class FixtureDeclarationScreenTest {
     private val saved = mutableListOf<FixtureDeclaration>()
     private var dismissed = 0
     private val captured = mutableListOf<EvidenceKind>()
+    private val fittedPole =
+        PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1, fixtureId = "FX-1")
 
-    private fun show(pole: PoleListItem? = PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1)) {
+    private fun show(pole: PoleListItem? = fittedPole) {
         rule.setContent {
             LuxMapTheme {
                 FixtureDeclarationScreen(
@@ -61,7 +64,7 @@ class FixtureDeclarationScreenTest {
     @Test
     fun choosingReplacedShowsTheDateAndPrefillsTheWatt() {
         show()
-        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Ngày thay *").assertIsDisplayed()
         rule.onNodeWithText("Hôm nay, 11/12/2026").assertIsDisplayed()
         rule.onNode(hasSetTextAction() and hasText("100")).assertExists()
@@ -70,7 +73,7 @@ class FixtureDeclarationScreenTest {
     @Test
     fun aReplacementSavesWithOnlyTheRequiredFields() {
         show()
-        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Lưu khai báo").performClick()
         assertEquals("", saved.single().manufacturer)
         assertEquals(1, dismissed)
@@ -79,7 +82,7 @@ class FixtureDeclarationScreenTest {
     @Test
     fun savingWithoutAWattShowsTheErrorAndKeepsTheScreenOpen() {
         show(PoleListItem("P-1", 1, null, null, "out"))
-        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Lưu khai báo").performClick()
         rule.onNodeWithText("Công suất từ 1 đến 10000 W").performScrollTo().assertIsDisplayed()
         assertEquals(1, saved.size)
@@ -89,7 +92,7 @@ class FixtureDeclarationScreenTest {
     @Test
     fun theOptionalFieldsStayFoldedUntilOpened() {
         show()
-        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Hãng sản xuất").assertDoesNotExist()
         rule.onNodeWithText("Thông tin thêm").performScrollTo().performClick()
         rule.onNodeWithText("Hãng sản xuất").performScrollTo().assertIsDisplayed()
@@ -97,8 +100,8 @@ class FixtureDeclarationScreenTest {
 
     @Test
     fun anOldFixtureUnderWarrantyShowsTheReminder() {
-        show(PoleListItem("P-1", 1, null, null, "out", lampWatt = 100, lampCount = 1, warrantyExpiry = "2027-01-01"))
-        rule.onNodeWithText("Thay bộ đèn").performClick()
+        show(fittedPole.copy(warrantyExpiry = "2027-01-01"))
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNode(hasText("Mang bộ cũ về", substring = true)).performScrollTo().assertIsDisplayed()
     }
 
@@ -115,7 +118,7 @@ class FixtureDeclarationScreenTest {
     @Test
     fun theLabelPhotoIsOptionalWithoutAReasonBox() {
         show()
-        rule.onNodeWithText("Thay bộ đèn").performClick()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Ảnh tem nhãn").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Không chụp được tem nhãn").assertDoesNotExist()
     }
@@ -128,6 +131,48 @@ class FixtureDeclarationScreenTest {
         rule.onAllNodesWithText("Thêm ảnh")[0].performScrollTo().performClick()
         rule.onAllNodesWithText("Thêm ảnh")[1].performScrollTo().performClick()
         assertEquals(listOf(EvidenceKind.BEFORE, EvidenceKind.AFTER), captured)
+    }
+
+    @Test
+    fun theFourActionsShowAsThreeOptions() {
+        show()
+        rule.onNodeWithText("Sửa tại chỗ").assertExists()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).assertExists()
+        rule.onNodeWithText("Chưa sửa được").assertExists()
+        rule.onNodeWithText("Thay bộ đèn").assertDoesNotExist()
+        rule.onNodeWithText("Lắp mới").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPoleWithAFixtureIsSavedAsAReplacement() {
+        show()
+        rule.onNodeWithText("Thay bộ đèn hiện tại", substring = true).assertDoesNotExist()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
+        rule.onNodeWithText("Cột này đang có bộ đèn không?").assertDoesNotExist()
+        rule.onNodeWithText("Lưu khai báo").performClick()
+        assertEquals(FixtureChangeAction.REPLACED, saved.last().action)
+    }
+
+    @Test
+    fun aPoleWithoutAFixtureIsSavedAsANewInstall() {
+        show(fittedPole.copy(fixtureId = null))
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
+        rule.onNodeWithText("Lưu khai báo").performClick()
+        assertEquals(FixtureChangeAction.INSTALLED_NEW, saved.last().action)
+    }
+
+    @Test
+    fun aPoleOfUnknownFixtureAsksBeforeSaving() {
+        show(pole = null)
+        rule.onNodeWithText("Sửa tại chỗ").performClick()
+        rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
+        rule.onNodeWithText("Cột này đang có bộ đèn không?").assertIsDisplayed()
+        rule.onNodeWithText("Lưu khai báo").performClick()
+        rule.onNodeWithText("Chọn cột này đang có bộ đèn hay chưa").assertIsDisplayed()
+        assertEquals(0, saved.size)
+        rule.onNodeWithText("Chưa có đèn").performClick()
+        rule.onNodeWithText("Lưu khai báo").performClick()
+        assertEquals(FixtureChangeAction.INSTALLED_NEW, saved.last().action)
     }
 
     @Test
