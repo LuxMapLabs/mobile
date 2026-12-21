@@ -10,6 +10,7 @@ import com.luxmap.core.theme.Spacing
 import com.luxmap.core.ui.components.LuxCard
 import com.luxmap.core.ui.components.LuxSegment
 import com.luxmap.core.ui.components.LuxSegmented
+import com.luxmap.core.ui.components.LuxTextButton
 import com.luxmap.core.ui.icons.LuxIcons
 import com.luxmap.feature.workorder.polegps.data.ObservedLampState
 
@@ -17,7 +18,7 @@ internal fun ObservedLampState?.label(): String =
     when (this) {
         ObservedLampState.ON -> "Đèn sáng"
         ObservedLampState.OFF -> "Đèn tắt"
-        null -> "Không rõ"
+        null -> "Chưa ghi nhận"
     }
 
 @Composable
@@ -25,7 +26,6 @@ private fun lampStateSegments(): List<LuxSegment<ObservedLampState?>> =
     listOf(
         LuxSegment<ObservedLampState?>(ObservedLampState.ON, "Đèn sáng", LuxIcons.Lightbulb),
         LuxSegment<ObservedLampState?>(ObservedLampState.OFF, "Đèn tắt", LuxIcons.LightbulbOff),
-        LuxSegment<ObservedLampState?>(null, "Không rõ"),
     )
 
 // A pole that keeps its position (PG-24) is reported for its lamp state alone, so the state is required there.
@@ -43,13 +43,15 @@ internal fun LampStateCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            val segments = lampStateSegments()
             LuxSegmented(
-                segments = if (required) segments.filter { it.value != null } else segments,
+                segments = lampStateSegments(),
                 selected = selected,
                 onSelect = onSelect,
                 enabled = enabled,
             )
+            if (!required && selected != null) {
+                LuxTextButton(text = "Bỏ chọn", onClick = { onSelect(null) }, enabled = enabled)
+            }
         }
     }
 }
