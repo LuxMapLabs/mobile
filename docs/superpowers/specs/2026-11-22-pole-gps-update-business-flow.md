@@ -81,7 +81,7 @@ Cách tính: khoảng cách điểm → đường gấp khúc (`LINESTRING`/`MUL
 Màn chi tiết lệnh liệt kê từng cột: đã đo / chưa đo / ngoài hành lang. Nút nộp:
 
 - Còn cột chưa đo → hỏi xác nhận "Còn N cột chưa đo" (giữ quy tắc nộp một phần).
-- Có cột ngoài hành lang → hỏi xác nhận "N cột ngoài hành lang 25 m, Quản lý có thể trả lại", cho phép nộp.
+- Có cột ngoài hành lang → **khoá nút nộp** (quyết định của chủ dự án 2026-12-21, thay cho "hỏi xác nhận, cho phép nộp" trước đó). Gợi ý "Còn N cột ngoài hành lang 25 m, cần đo lại"; kỹ sư dùng "Đo lại" ở từng cột. Lúc đo, hộp thoại "Vẫn lưu vị trí này" vẫn còn, nhưng cột đó chặn nộp cho tới khi đo lại trong hành lang.
 - Payload `complete` **không đổi**.
 
 ### 4.4 Khi bị trả về
