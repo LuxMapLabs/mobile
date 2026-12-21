@@ -55,7 +55,13 @@ data class PoleAssetPhoto(
     val photoId: String,
     val createdAt: String,
     val thumbnailUrl: String,
+    val originalUrl: String = thumbnailUrl,
+    val isCover: Boolean = false,
 )
+
+fun List<PoleAssetPhoto>.newestFirst(): List<PoleAssetPhoto> = asReversed()
+
+fun List<PoleAssetPhoto>.mainPhoto(): PoleAssetPhoto? = firstOrNull { it.isCover } ?: lastOrNull()
 
 data class PoleLuminancePoint(
     val observedAt: String,
@@ -113,7 +119,17 @@ fun PoleDetailDto.toPoleDetail(): PoleDetail =
         lampCount = fixture?.lampCount,
         lifetimeAlert =
             fixture?.let { fixtureLifetimeAlert(it.ratedLifetimeHours, it.totalOnHours, it.remainingLifetimeHours) },
-        assetPhotos = assetPhotos.map { PoleAssetPhoto(it.photoId, it.createdAt, it.thumbnailUrl.toAbsoluteUrl()) },
+        assetPhotos =
+            assetPhotos.map {
+                val thumbnail = it.thumbnailUrl.toAbsoluteUrl()
+                PoleAssetPhoto(
+                    photoId = it.photoId,
+                    createdAt = it.createdAt,
+                    thumbnailUrl = thumbnail,
+                    originalUrl = it.originalUrl?.toAbsoluteUrl() ?: thumbnail,
+                    isCover = it.isCover,
+                )
+            },
     )
 
 private fun PoleDetailLuminancePointDto.toPoleLuminancePoint() =

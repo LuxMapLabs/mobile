@@ -748,13 +748,21 @@ internal fun PhotoViewerDialog(
     filePath: String,
     onDismiss: () -> Unit,
 ) {
+    PhotoViewerDialog(model = File(filePath), onDismiss = onDismiss)
+}
+
+@Composable
+internal fun PhotoViewerDialog(
+    model: Any,
+    onDismiss: () -> Unit,
+) {
     var scale by remember { mutableStateOf(1f) }
     var offsetX by remember { mutableStateOf(0f) }
     var offsetY by remember { mutableStateOf(0f) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim).testTag("photo_viewer")) {
             AsyncImage(
-                model = File(filePath),
+                model = model,
                 contentDescription = "Ảnh cột đèn phóng to",
                 contentScale = ContentScale.Fit,
                 modifier =
