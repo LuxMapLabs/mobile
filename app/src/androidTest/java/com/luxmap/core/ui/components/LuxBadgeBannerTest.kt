@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.luxmap.core.theme.LuxMapTheme
 import com.luxmap.core.theme.SyncStatus
 import com.luxmap.core.theme.badgeColors
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -85,6 +86,22 @@ class LuxBadgeBannerTest {
         composeRule.onNodeWithText("Cập nhật lúc 21:45", substring = true).assertExists()
         composeRule.onNodeWithText("Tải lại").assertHeightIsAtLeast(48.dp).performClick()
         assertTrue(acted)
+    }
+
+    @Test
+    fun a_banner_with_a_title_and_no_message_draws_only_the_title() {
+        composeRule.setContent {
+            LuxMapTheme {
+                LuxBanner(tone = LuxBannerTone.INFO, title = "Đã gửi báo cáo chờ Quản lý duyệt", message = "")
+            }
+        }
+        val texts =
+            composeRule
+                .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .map { it.text }
+        assertEquals(listOf("Đã gửi báo cáo chờ Quản lý duyệt"), texts)
     }
 
     @Test

@@ -100,7 +100,9 @@ fun LuxBanner(
                 if (title != null) {
                     Text(text = title, style = MaterialTheme.typography.titleSmall, color = style.content)
                 }
-                Text(text = message, style = MaterialTheme.typography.bodyMedium, color = style.content)
+                if (message.isNotBlank()) {
+                    Text(text = message, style = MaterialTheme.typography.bodyMedium, color = style.content)
+                }
             }
         }
         if (actionLabel != null && onAction != null) {
