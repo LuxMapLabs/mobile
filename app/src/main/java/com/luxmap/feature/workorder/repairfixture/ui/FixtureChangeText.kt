@@ -14,6 +14,8 @@ fun FixtureChangeAction.label(): String =
         FixtureChangeAction.NOT_FIXED -> "Chưa sửa được"
     }
 
+const val INSTALL_OPTION_LABEL = "Lắp bộ đèn mới"
+
 fun FixtureField.message(): String =
     when (this) {
         FixtureField.ACTION -> "Cách xử lý không khớp tình trạng bộ đèn của cột"
@@ -34,8 +36,8 @@ fun fixtureServerErrorMessage(code: String): String {
     FIELD_BY_WIRE[field]?.let { return it.message() }
     return when (code.substringBefore(':')) {
         "FIXTURE_CHANGES_REQUIRED" -> "Cột này chưa được khai báo."
-        "FIXTURE_NOT_IN_SERVICE" -> "Cột không còn bộ đèn đang lắp. Hãy chọn \"Lắp mới\"."
-        "FIXTURE_ALREADY_IN_SERVICE" -> "Cột đã có bộ đèn. Hãy chọn \"Thay bộ đèn\"."
+        "FIXTURE_NOT_IN_SERVICE" -> "Máy chủ báo cột này không còn bộ đèn. Tải lại lệnh rồi lưu lại khai báo."
+        "FIXTURE_ALREADY_IN_SERVICE" -> "Máy chủ báo cột này đã có bộ đèn. Tải lại lệnh rồi lưu lại khai báo."
         "FIXTURE_LABEL_REQUIRED" -> "Máy chủ chưa nhận ảnh tem nhãn. Mở lại cột này rồi lưu để gửi lại."
         "AFTER_EVIDENCE_REQUIRED" -> "Máy chủ chưa nhận ảnh sau sửa chữa của cột này. Chụp ảnh sau rồi lưu lại."
         "LAMP_CODE_TAKEN" -> "Mã đèn đã được dùng ở cột khác trong xã."

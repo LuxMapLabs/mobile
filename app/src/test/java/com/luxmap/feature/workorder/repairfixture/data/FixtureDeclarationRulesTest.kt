@@ -32,6 +32,17 @@ class FixtureDeclarationRulesTest {
         )
 
     @Test
+    fun `the merged install option follows whether the pole has a fixture`() {
+        val installed = replaced().copy(action = FixtureChangeAction.INSTALLED_NEW)
+        assertEquals(FixtureChangeAction.REPLACED, installed.matchingFixture(hasFixture = true).action)
+        assertEquals(FixtureChangeAction.INSTALLED_NEW, replaced().matchingFixture(hasFixture = false).action)
+        assertEquals(FixtureChangeAction.INSTALLED_NEW, installed.matchingFixture(hasFixture = null).action)
+        val repaired = replaced().copy(action = FixtureChangeAction.REPAIRED_IN_PLACE)
+        assertEquals(repaired, repaired.matchingFixture(hasFixture = false))
+        assertEquals(replaced(), replaced().matchingFixture(hasFixture = true))
+    }
+
+    @Test
     fun `a complete replacement has no problems`() {
         assertEquals(emptySet<FixtureField>(), replaced().problems(context))
     }

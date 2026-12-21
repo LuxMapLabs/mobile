@@ -107,6 +107,15 @@ fun FixtureDeclaration.toRequestDto(): FixtureChangeRequestDto {
     )
 }
 
+fun installAction(hasFixture: Boolean): FixtureChangeAction =
+    if (hasFixture) FixtureChangeAction.REPLACED else FixtureChangeAction.INSTALLED_NEW
+
+fun FixtureDeclaration.matchingFixture(hasFixture: Boolean?): FixtureDeclaration {
+    if (!action.installsFixture || hasFixture == null) return this
+    val expected = installAction(hasFixture)
+    return if (action == expected) this else copy(action = expected)
+}
+
 fun FixtureDeclaration.oldFixtureStillUnderWarranty(warrantyExpiry: String?): Boolean {
     if (action != FixtureChangeAction.REPLACED) return false
     val expiry = warrantyExpiry?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return false
