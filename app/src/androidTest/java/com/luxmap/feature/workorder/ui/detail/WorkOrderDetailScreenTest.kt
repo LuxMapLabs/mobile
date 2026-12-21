@@ -773,6 +773,21 @@ class WorkOrderDetailScreenTest {
     }
 
     @Test
+    fun the_repair_submit_sheet_counts_after_photos_but_not_before_photos() {
+        setContent(
+            uiState =
+                WorkOrderDetailUiState.Success(
+                    detail = repairDetail(allowedActions = listOf("complete")).copy(faults = emptyList()),
+                    reportNote = "Đã thay bóng đèn mới",
+                    serverAfterEvidenceCount = 1,
+                ),
+        )
+        composeRule.onNodeWithText("Hoàn thành sửa chữa").performClick()
+        composeRule.onNode(inSheet and hasText("Ảnh nghiệm thu")).assertExists()
+        composeRule.onNode(inSheet and hasText("Ảnh trước sửa chữa")).assertDoesNotExist()
+    }
+
+    @Test
     fun an_inspection_lists_each_fault_once_with_its_own_outcome_choice() {
         val faults = listOf(fault("FAULT-1", "POLE-0047"), fault("FAULT-2", "POLE-0048"))
         val state =
