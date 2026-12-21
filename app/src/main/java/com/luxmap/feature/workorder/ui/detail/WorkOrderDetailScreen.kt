@@ -720,12 +720,6 @@ private fun submitSummaryRows(
             SubmitSummaryRow(
                 LuxIcons.Camera,
                 primary,
-                "Ảnh trước sửa chữa",
-                "${state.localEvidence.count { it.kind == "before" }} ảnh",
-            ),
-            SubmitSummaryRow(
-                LuxIcons.Camera,
-                primary,
                 "Ảnh nghiệm thu",
                 "${state.localEvidence.count { it.kind == "after" }} ảnh",
             ),
@@ -738,12 +732,6 @@ private fun submitSummaryRows(
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 "Sự cố đã sửa",
                 state.detail.faults.size.toString(),
-            ),
-            SubmitSummaryRow(
-                LuxIcons.Camera,
-                primary,
-                "Ảnh trước sửa chữa",
-                "${state.localEvidence.count { it.kind == "before" }} ảnh",
             ),
             SubmitSummaryRow(
                 LuxIcons.Camera,
