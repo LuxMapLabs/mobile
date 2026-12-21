@@ -1,7 +1,6 @@
 package com.luxmap.feature.workorder.repairfixture.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -62,12 +61,13 @@ class FixtureDeclarationScreenTest {
     }
 
     @Test
-    fun choosingReplacedShowsTheDateAndPrefillsTheWatt() {
+    fun choosingReplacedShowsTheDateAndHidesTheKnownLampSpecs() {
         show()
         rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Ngày thay *").assertIsDisplayed()
         rule.onNodeWithText("Hôm nay, 11/12/2026").assertIsDisplayed()
-        rule.onNode(hasSetTextAction() and hasText("100")).assertExists()
+        rule.onNodeWithText("Công suất (W) *").assertDoesNotExist()
+        rule.onNodeWithText("Số bóng *").assertDoesNotExist()
     }
 
     @Test
@@ -76,6 +76,8 @@ class FixtureDeclarationScreenTest {
         rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
         rule.onNodeWithText("Lưu khai báo").performClick()
         assertEquals("", saved.single().manufacturer)
+        assertEquals(100, saved.single().lampWatt)
+        assertEquals(1, saved.single().lampCount)
         assertEquals(1, dismissed)
     }
 
@@ -83,6 +85,7 @@ class FixtureDeclarationScreenTest {
     fun savingWithoutAWattShowsTheErrorAndKeepsTheScreenOpen() {
         show(PoleListItem("P-1", 1, null, null, "out"))
         rule.onNodeWithText(INSTALL_OPTION_LABEL).performClick()
+        rule.onNodeWithText("Công suất (W) *").assertExists()
         rule.onNodeWithText("Lưu khai báo").performClick()
         rule.onNodeWithText("Công suất từ 1 đến 10000 W").performScrollTo().assertIsDisplayed()
         assertEquals(1, saved.size)

@@ -107,6 +107,11 @@ fun FixtureDeclaration.toRequestDto(): FixtureChangeRequestDto {
     )
 }
 
+fun hasValidLampSpecs(
+    lampWatt: Int?,
+    lampCount: Int?,
+): Boolean = lampWatt != null && lampWatt in 1..MAX_WATT && lampCount != null && lampCount in 1..MAX_COUNT
+
 fun installAction(hasFixture: Boolean): FixtureChangeAction =
     if (hasFixture) FixtureChangeAction.REPLACED else FixtureChangeAction.INSTALLED_NEW
 

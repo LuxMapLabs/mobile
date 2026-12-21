@@ -227,4 +227,13 @@ class FixtureDeclarationRulesTest {
         assertEquals(0, declaration.warrantyMonths)
         assertNull(report.copy(action = "unknown").toDeclaration())
     }
+
+    @Test
+    fun `lamp specs are known only when both are in range`() {
+        assertTrue(hasValidLampSpecs(80, 1))
+        assertFalse(hasValidLampSpecs(null, 1))
+        assertFalse(hasValidLampSpecs(80, null))
+        assertFalse(hasValidLampSpecs(0, 1))
+        assertFalse(hasValidLampSpecs(80, 5))
+    }
 }

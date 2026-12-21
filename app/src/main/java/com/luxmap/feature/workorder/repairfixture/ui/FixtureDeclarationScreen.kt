@@ -59,6 +59,7 @@ import com.luxmap.feature.workorder.repairfixture.data.FixtureChangeAction
 import com.luxmap.feature.workorder.repairfixture.data.FixtureContext
 import com.luxmap.feature.workorder.repairfixture.data.FixtureDeclaration
 import com.luxmap.feature.workorder.repairfixture.data.FixtureField
+import com.luxmap.feature.workorder.repairfixture.data.hasValidLampSpecs
 import com.luxmap.feature.workorder.repairfixture.data.installAction
 import com.luxmap.feature.workorder.repairfixture.data.matchingFixture
 import com.luxmap.feature.workorder.repairfixture.data.oldFixtureStillUnderWarranty
@@ -91,6 +92,8 @@ fun FixtureDeclarationScreen(
     var draft by rememberSaveable(stateSaver = FixtureDeclarationSaver) { mutableStateOf(initial) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var askingOldFixture by rememberSaveable { mutableStateOf(false) }
+    var revealLampFields by rememberSaveable { mutableStateOf(false) }
+    val showLampFields = revealLampFields || !hasValidLampSpecs(pole?.lampWatt, pole?.lampCount)
     val current = draft?.matchingFixture(hasFixture)
     val installing = current?.action?.installsFixture == true
     val oldFixtureUnanswered = askingOldFixture && !installing
@@ -118,7 +121,11 @@ fun FixtureDeclarationScreen(
                         showErrors = true
                         if (oldFixtureUnanswered) return@BottomActionBar
                         onSave(toSave)
-                        if (toSave.problems(contextFor(toSave)).isEmpty()) onDismiss()
+                        val saveProblems = toSave.problems(contextFor(toSave))
+                        if (FixtureField.LAMP_WATT in saveProblems || FixtureField.LAMP_COUNT in saveProblems) {
+                            revealLampFields = true
+                        }
+                        if (saveProblems.isEmpty()) onDismiss()
                     },
                 )
             },
@@ -176,6 +183,7 @@ fun FixtureDeclarationScreen(
                                 earliest = contextFor(current).assignedOn,
                                 today = today,
                                 problems = problems,
+                                showLampFields = showLampFields,
                                 onChange = { draft = it },
                             )
                             if (current.oldFixtureStillUnderWarranty(pole?.warrantyExpiry)) {
@@ -259,6 +267,7 @@ private fun RequiredFixtureFields(
     earliest: LocalDate?,
     today: LocalDate,
     problems: Set<FixtureField>,
+    showLampFields: Boolean,
     onChange: (FixtureDeclaration) -> Unit,
 ) {
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -311,6 +320,7 @@ private fun RequiredFixtureFields(
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Huỷ") } },
         ) { DatePicker(state = state) }
     }
+    if (!showLampFields) return
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         NumberField(
             label = "Công suất (W) *",
