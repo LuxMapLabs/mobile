@@ -84,14 +84,47 @@ class SubmissionRequirementsTest {
                     ),
             )
         val requirements = state.submissionRequirements().orEmpty()
-        assertEquals(4, requirements.size)
-        assertEquals(4, requirements.doneCount())
+        assertEquals(5, requirements.size)
+        assertEquals(5, requirements.doneCount())
         assertTrue(state.canSubmit())
         assertEquals(listOf("2 cột chưa đo, vẫn nộp được"), state.submissionNotes())
         assertEquals(
             "2 cột chưa đo, vẫn nộp được",
             submitHint(null, requirements, state.submissionNotes(), null),
         )
+    }
+
+    @Test
+    fun `a gps report with a pole outside the corridor cannot be sent until it is measured again`() {
+        fun state(corridor: CorridorCheck) =
+            WorkOrderDetailUiState.Success(
+                detail = detail("pole_gps_update", poleIds = listOf("P-1", "P-2")),
+                reportNote = note,
+                poleMeasurements =
+                    listOf("P-1" to CorridorCheck.Inside(3.0), "P-2" to corridor).map { (id, check) ->
+                        PoleMeasurement(
+                            poleId = id,
+                            lat = 10.5,
+                            lng = 106.0,
+                            accuracyM = 4.0,
+                            capturedAt = Instant.EPOCH,
+                            source = MeasurementSource.DEVICE,
+                            photoFilePath = photo.absolutePath,
+                            corridor = check,
+                        )
+                    },
+            )
+
+        val outside = state(CorridorCheck.Outside(7344.0))
+        assertFalse(outside.canSubmit())
+        assertFalse(outside.canSubmitNow(LocalDate.of(2026, 12, 18)))
+        assertEquals(
+            "Còn 1 cột xa tuyến đường quá 25 m, cần đo lại",
+            submitHint(null, outside.submissionRequirements().orEmpty(), outside.submissionNotes(), null),
+        )
+
+        assertTrue(state(CorridorCheck.Inside(24.9)).canSubmit())
+        assertTrue(state(CorridorCheck.Unknown).canSubmit())
     }
 
     @Test

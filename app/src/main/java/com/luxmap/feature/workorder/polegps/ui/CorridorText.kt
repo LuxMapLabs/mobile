@@ -6,19 +6,20 @@ import java.util.Locale
 
 fun corridorListLabel(check: CorridorCheck): String? =
     when (check) {
-        is CorridorCheck.Inside -> "Cách tuyến ${metres(check.distanceM)}, giới hạn ${limit(ROUTE_CORRIDOR_METRES)}"
+        is CorridorCheck.Inside -> "Cách tuyến đường ${metres(check.distanceM)}"
         is CorridorCheck.Outside ->
-            "Ngoài hành lang tuyến: cách tuyến ${metres(check.distanceM)}, giới hạn ${limit(ROUTE_CORRIDOR_METRES)}"
+            "Cách tuyến đường ${metres(check.distanceM)}, xa quá ${limit(ROUTE_CORRIDOR_METRES)}"
         CorridorCheck.Unknown -> null
     }
 
-fun corridorPreviewLabel(check: CorridorCheck): String =
-    corridorListLabel(check) ?: "Chưa kiểm tra được hành lang tuyến"
+fun corridorPreviewLabel(check: CorridorCheck): String = corridorListLabel(check) ?: "Chưa so được với tuyến đường"
+
+fun farFromRouteTitle(): String = "Xa tuyến đường quá ${limit(ROUTE_CORRIDOR_METRES)}"
 
 fun outsideCorridorLabel(
     poleCode: String,
     distanceM: Double,
-): String = "$poleCode, cách tuyến ${metres(distanceM)}"
+): String = "$poleCode, cách tuyến đường ${metres(distanceM)}"
 
 fun previousDistanceLabel(distanceM: Double?): String? = distanceM?.let { "Lệch vị trí cũ ${metres(it)}" }
 

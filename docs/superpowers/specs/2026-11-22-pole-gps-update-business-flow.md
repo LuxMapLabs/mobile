@@ -69,7 +69,7 @@ Hiển thị cho mẫu GPS hiện tại:
 | Kết quả | Điều kiện | Hành vi |
 |---|---|---|
 | Trong hành lang | `d ≤ 25` | Lưu bình thường |
-| Ngoài hành lang | `d > 25` | Cảnh báo đỏ, hỏi "Đo lại" / "Vẫn lưu vị trí này"; dòng cột trong danh sách gắn nhãn "Ngoài hành lang tuyến" |
+| Ngoài hành lang | `d > 25` | Cảnh báo đỏ, hỏi "Đo lại" / "Vẫn lưu vị trí này"; dòng cột trong danh sách ghi "Cách tuyến đường … m, xa quá 25 m" |
 | Không kiểm tra được | Tuyến chưa có hình, hoặc chưa tải được hình | Ghi rõ "Chưa kiểm tra được hành lang", lưu bình thường |
 
 Đề xuất **cảnh báo, không chặn cứng**, vì: (a) tài liệu BE không giao việc chặn cho mobile; (b) Quản lý có thể kéo chỉnh trên web; (c) hình tuyến có thể vẽ sai, cột thật vẫn đúng. Nếu nhóm muốn chặn, xem câu hỏi Q1.
@@ -81,7 +81,7 @@ Cách tính: khoảng cách điểm → đường gấp khúc (`LINESTRING`/`MUL
 Màn chi tiết lệnh liệt kê từng cột: đã đo / chưa đo / ngoài hành lang. Nút nộp:
 
 - Còn cột chưa đo → hỏi xác nhận "Còn N cột chưa đo" (giữ quy tắc nộp một phần).
-- Có cột ngoài hành lang → hỏi xác nhận "N cột ngoài hành lang 25 m, Quản lý có thể trả lại", cho phép nộp.
+- Có cột ngoài hành lang → **khoá nút nộp** (quyết định của chủ dự án 2026-12-21, thay cho "hỏi xác nhận, cho phép nộp" trước đó). Gợi ý "Còn N cột xa tuyến đường quá 25 m, cần đo lại"; kỹ sư dùng "Đo lại" ở từng cột. Lúc đo, hộp thoại "Vẫn lưu vị trí này" vẫn còn, nhưng cột đó chặn nộp cho tới khi đo lại trong hành lang.
 - Payload `complete` **không đổi**.
 
 ### 4.4 Khi bị trả về

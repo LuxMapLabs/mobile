@@ -72,10 +72,10 @@ import com.luxmap.feature.workorder.polegps.data.POLE_SHIFT_WARNING_METRES
 import com.luxmap.feature.workorder.polegps.data.PoleGpsAttachment
 import com.luxmap.feature.workorder.polegps.data.PoleMeasurement
 import com.luxmap.feature.workorder.polegps.data.PoleReference
-import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import com.luxmap.feature.workorder.polegps.data.keepsPosition
 import com.luxmap.feature.workorder.polegps.data.poleShiftMetres
 import com.luxmap.feature.workorder.polegps.ui.corridorListLabel
+import com.luxmap.feature.workorder.polegps.ui.farFromRouteTitle
 import com.luxmap.feature.workorder.polegps.ui.measure.label
 import com.luxmap.feature.workorder.polegps.ui.outsideCorridorLabel
 import com.luxmap.feature.workorder.polegps.ui.poleShiftLabel
@@ -672,7 +672,7 @@ internal fun PoleGpsOutsideList(
     if (outside.isEmpty()) return
     Column {
         Text(
-            "Ngoài hành lang ${"%.0f".format(Locale.ROOT, ROUTE_CORRIDOR_METRES)} m",
+            farFromRouteTitle(),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.error,
         )

@@ -3,6 +3,7 @@ package com.luxmap.feature.workorder.ui.detail
 import com.luxmap.core.ui.components.Requirement
 import com.luxmap.feature.workorder.data.MAX_DIAGNOSIS_NOTE_LENGTH
 import com.luxmap.feature.workorder.polegps.data.MeasurementSource
+import com.luxmap.feature.workorder.polegps.data.ROUTE_CORRIDOR_METRES
 import java.time.LocalDate
 
 internal enum class RequirementTarget {
@@ -106,6 +107,13 @@ internal fun WorkOrderDetailUiState.Success.submissionRequirements(): List<Submi
                     label = "Đo ít nhất 1 cột",
                     met = measuredOnDevice,
                     hint = "Cần đo ít nhất 1 cột",
+                ),
+                SubmitRequirement(
+                    label = "Mọi cột cách tuyến đường không quá ${ROUTE_CORRIDOR_METRES.toInt()} m",
+                    met = summary.outsideCorridor.isEmpty(),
+                    hint =
+                        "Còn ${summary.outsideCorridor.size} cột xa tuyến đường quá " +
+                            "${ROUTE_CORRIDOR_METRES.toInt()} m, cần đo lại",
                 ),
                 SubmitRequirement(
                     label = "Ghi chú báo cáo tối thiểu 10 ký tự",
