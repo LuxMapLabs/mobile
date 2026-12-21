@@ -36,15 +36,18 @@ class LuxCollapsibleSectionTest {
         val header = composeRule.onNodeWithText("Ghi chú & lịch sử")
         header.assert(isButton).assert(state("Đã thu gọn")).assertHeightIsAtLeast(48.dp)
         composeRule.onNodeWithText("Nội dung ghi chú").assertDoesNotExist()
+        composeRule.onNodeWithText("2 ghi chú", substring = true).assertExists()
 
         header.performClick()
         header.assert(state("Đã mở rộng"))
         composeRule.onNodeWithText("Nội dung ghi chú").assertExists()
+        composeRule.onNodeWithText("2 ghi chú", substring = true).assertDoesNotExist()
 
         header.performClick()
         header.assert(state("Đã thu gọn"))
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Nội dung ghi chú").assertDoesNotExist()
+        composeRule.onNodeWithText("2 ghi chú", substring = true).assertExists()
     }
 
     @Test
