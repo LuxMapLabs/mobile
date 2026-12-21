@@ -35,6 +35,8 @@ data class PoleAssetPhotoDto(
     @SerialName("photo_id") val photoId: String,
     @SerialName("created_at") val createdAt: String,
     @SerialName("thumbnail_url") val thumbnailUrl: String,
+    @SerialName("original_url") val originalUrl: String? = null,
+    @SerialName("is_cover") val isCover: Boolean = false,
 )
 
 @Serializable

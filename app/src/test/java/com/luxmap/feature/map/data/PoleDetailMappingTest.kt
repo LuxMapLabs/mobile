@@ -209,5 +209,40 @@ class PoleDetailMappingTest {
         assertTrue(
             detail.assetPhotos.single().thumbnailUrl.endsWith("/api/v1/assets/poles/POLE-1/photos/APH-1/thumbnail"),
         )
+        assertEquals(detail.assetPhotos.single().thumbnailUrl, detail.assetPhotos.single().originalUrl)
+    }
+
+    @Test
+    fun `asset photos keep the original url and the cover flag`() {
+        val dto =
+            minimalDto().copy(
+                assetPhotos =
+                    listOf(
+                        PoleAssetPhotoDto(
+                            photoId = "APH-1",
+                            createdAt = "2026-11-25T10:00:00Z",
+                            thumbnailUrl = "/api/v1/assets/poles/POLE-1/photos/APH-1/thumbnail",
+                            originalUrl = "/api/v1/assets/poles/POLE-1/photos/APH-1/original",
+                            isCover = true,
+                        ),
+                    ),
+            )
+
+        val photo = dto.toPoleDetail().assetPhotos.single()
+
+        assertTrue(photo.originalUrl.endsWith("/api/v1/assets/poles/POLE-1/photos/APH-1/original"))
+        assertTrue(photo.isCover)
+    }
+
+    @Test
+    fun `the main photo is the chosen cover, else the newest`() {
+        val old = PoleAssetPhoto("APH-1", "2026-12-01T00:00:00Z", "t1")
+        val newer = PoleAssetPhoto("APH-2", "2026-12-02T00:00:00Z", "t2")
+        val newest = PoleAssetPhoto("APH-3", "2026-12-03T00:00:00Z", "t3")
+
+        assertEquals("APH-3", listOf(old, newer, newest).mainPhoto()?.photoId)
+        assertEquals("APH-1", listOf(old.copy(isCover = true), newer, newest).mainPhoto()?.photoId)
+        assertNull(emptyList<PoleAssetPhoto>().mainPhoto())
+        assertEquals(listOf("APH-3", "APH-2", "APH-1"), listOf(old, newer, newest).newestFirst().map { it.photoId })
     }
 }

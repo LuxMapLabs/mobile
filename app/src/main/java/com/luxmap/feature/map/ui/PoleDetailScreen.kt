@@ -15,12 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HideImage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,14 +26,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil.compose.AsyncImage
 import com.luxmap.core.common.DateFormatUtils
 import com.luxmap.core.common.openInMaps
 import com.luxmap.core.theme.AssetCondition
@@ -57,7 +50,6 @@ import com.luxmap.core.ui.components.LuxSkeleton
 import com.luxmap.core.ui.components.LuxSummaryCard
 import com.luxmap.core.ui.components.StatusBadge
 import com.luxmap.core.ui.icons.LuxIcons
-import com.luxmap.feature.map.data.PoleAssetPhoto
 import com.luxmap.feature.map.data.PoleDetail
 import com.luxmap.feature.map.data.PoleDetailFault
 import com.luxmap.feature.map.data.PoleDetailFrame
@@ -434,52 +426,6 @@ private fun poleFaultTypeLabel(type: String): String =
         "iot_hardware_fault" -> "Lỗi phần cứng IoT"
         else -> type
     }
-
-@Composable
-private fun AssetPhotosSection(photos: List<PoleAssetPhoto>) {
-    if (photos.isEmpty()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(PHOTO_PLACEHOLDER_HEIGHT)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.HideImage,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(Spacing.xs))
-            Text(
-                text = "Chưa có ảnh cột đèn",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(text = "Ảnh cột đèn", style = MaterialTheme.typography.titleMedium)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            items(photos) { photo ->
-                Box(modifier = Modifier.size(FRAME_THUMBNAIL_SIZE).clip(MaterialTheme.shapes.small)) {
-                    AsyncImage(
-                        model = photo.thumbnailUrl,
-                        contentDescription = "Ảnh cột đèn ${DateFormatUtils.formatIsoDateOnly(photo.createdAt)}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
-            }
-        }
-    }
-}
-
-private val FRAME_THUMBNAIL_SIZE = 96.dp
-private val PHOTO_PLACEHOLDER_HEIGHT = 140.dp
 
 private fun sampleDetailDim() =
     PoleDetail(

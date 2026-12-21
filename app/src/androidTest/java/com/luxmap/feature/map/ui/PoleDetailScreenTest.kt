@@ -1,9 +1,11 @@
 package com.luxmap.feature.map.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -171,6 +173,53 @@ class PoleDetailScreenTest {
             }
         }
         composeRule.onNodeWithText("Đang tắt").assertExists()
+    }
+
+    @Test
+    fun the_newest_photo_is_shown_large_and_opens_full_screen() {
+        val photos =
+            listOf(
+                PoleAssetPhoto("APH-1", "2026-12-01T00:00:00Z", "http://x/1"),
+                PoleAssetPhoto("APH-2", "2026-12-03T00:00:00Z", "http://x/2"),
+            )
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleDetailScreen(uiState = PoleDetailUiState.Success(detail(assetPhotos = photos)), onBack = {})
+            }
+        }
+        composeRule.onNodeWithContentDescription("Ảnh cột đèn ngày 03/12/2026").performScrollTo().assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh cột đèn ngày 01/12/2026").assertDoesNotExist()
+        composeRule.onNodeWithText("Ảnh cột: 2/10").performScrollTo().assertExists()
+        composeRule.onNodeWithContentDescription("Ảnh cột đèn ngày 03/12/2026").performClick()
+        composeRule.onNodeWithTag("photo_viewer").assertExists()
+    }
+
+    @Test
+    fun see_all_lists_every_photo_newest_first() {
+        val photos =
+            listOf(
+                PoleAssetPhoto("APH-1", "2026-12-01T00:00:00Z", "http://x/1", isCover = true),
+                PoleAssetPhoto("APH-2", "2026-12-03T00:00:00Z", "http://x/2"),
+            )
+        composeRule.setContent {
+            LuxMapTheme {
+                PoleDetailScreen(uiState = PoleDetailUiState.Success(detail(assetPhotos = photos)), onBack = {})
+            }
+        }
+        composeRule.onNodeWithContentDescription("Ảnh cột đèn ngày 01/12/2026").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Xem tất cả").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ảnh cột đèn (2/10)").assertExists()
+        val dates =
+            composeRule
+                .onAllNodes(hasText("Ngày tải", substring = true), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+        assertEquals(
+            listOf("Ngày tải 03/12/2026", "Ngày tải 01/12/2026"),
+            dates.map { it.config[SemanticsProperties.Text].joinToString { text -> text.text } },
+        )
+        composeRule.onNodeWithText("Ảnh chính").assertExists()
+        composeRule.onNodeWithText("Ngày tải 03/12/2026").performClick()
+        composeRule.onNodeWithTag("photo_viewer").assertExists()
     }
 
     @Test
